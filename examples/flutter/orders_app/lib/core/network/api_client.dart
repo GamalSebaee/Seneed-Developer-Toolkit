@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 class ApiClient {
   ApiClient._();
 
-  static final Dio dio = Dio();
+  static final Dio dio = Dio(BaseOptions(baseUrl: const String.fromEnvironment('API_BASE_URL')));
 
   static void configure({required String baseUrl}) {
     dio.options.baseUrl = baseUrl;

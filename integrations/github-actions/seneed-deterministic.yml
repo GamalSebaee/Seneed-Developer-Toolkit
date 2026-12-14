@@ -25,7 +25,7 @@ jobs:
       - name: Check out Seneed DevKit (pin a release tag)
         uses: actions/checkout@v4
         with:
-          repository: OWNER/seneed-devkit   # replace OWNER
+          repository: GamalSebaee/Seneed-Developer-Toolkit
           ref: v0.1.0
           path: .seneed-devkit
           persist-credentials: false

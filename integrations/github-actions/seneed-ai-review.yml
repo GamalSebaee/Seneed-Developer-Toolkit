@@ -36,7 +36,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           plugin_marketplaces: |
-            https://github.com/OWNER/seneed-devkit.git
+            https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
           plugins: |
             seneed@seneed-devkit
           prompt: |

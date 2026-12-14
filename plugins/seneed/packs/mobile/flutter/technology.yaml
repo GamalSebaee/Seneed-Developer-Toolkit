@@ -11,9 +11,9 @@ capabilities:
   feature_detection: supported
   code_review: supported
   static_analysis: supported
-  documentation: planned
-  api_extraction: planned
-  model_extraction: planned
+  documentation: supported
+  api_extraction: supported
+  model_extraction: supported
   test_analysis: planned
 rules: rules
 defaults: defaults/standards.yaml

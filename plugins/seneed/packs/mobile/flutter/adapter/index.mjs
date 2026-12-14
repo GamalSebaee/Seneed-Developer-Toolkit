@@ -6,6 +6,7 @@ import { scanDart, parseDirectives, classifyDart } from './dart-source.mjs';
 import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
 import { matchAny } from '../../../../core/utilities/glob.mjs';
+import { extractDartApi, extractModels as extractDartModels } from '../extractors/dart-api.mjs';
 
 const VERSION = '0.1.0';
 const HOST_DIRS = ['android', 'ios', 'web', 'macos', 'linux', 'windows'];
@@ -450,6 +451,72 @@ const adapter = {
       }
     }
     return { checks, findings };
+  },
+
+  /** Consumed APIs (Dio, Retrofit, package:http). opts.featureOf(path) maps files to features. */
+  extractApiEndpoints(ctx, comp, opts = {}) {
+    const files = dartFiles(ctx, comp)
+      .map((p) => ({ path: p, text: ctx.read(p), feature: opts.featureOf?.(p) ?? null }))
+      .filter((x) => x.text != null);
+    return { technology: 'flutter', direction: 'consumed', ...extractDartApi(files) };
+  },
+
+  extractModels(ctx, comp) {
+    const files = dartFiles(ctx, comp).map((p) => ({ path: p, text: ctx.read(p) })).filter((x) => x.text != null);
+    return extractDartModels(files);
+  },
+
+  /** Deterministic facts for setup, onboarding and developer documentation. */
+  documentationFacts(ctx, comp) {
+    const doc = parsePubspec(ctx.read(join(comp.root, 'pubspec.yaml')) ?? '') ?? {};
+    const dev = Object.keys(doc.dev_dependencies ?? {});
+    const deps = Object.keys(doc.dependencies ?? {});
+    const hosts = (comp.claims ?? []).map((c) => c.split('/').pop());
+    const prerequisites = [
+      `Flutter SDK${doc.environment?.flutter ? ` ${doc.environment.flutter}` : ''} (Dart ${doc.environment?.sdk ?? 'per Flutter SDK'})`,
+    ];
+    if (hosts.includes('android')) prerequisites.push('Android Studio or the Android SDK command-line tools, with an emulator or device');
+    if (hosts.includes('ios')) prerequisites.push(`Xcode on macOS${ctx.exists(join(comp.root, 'ios/Podfile')) ? ' and CocoaPods' : ''}, with a simulator or device`);
+    // --dart-define keys read by the code.
+    const env = new Map();
+    for (const f of dartFiles(ctx, comp)) {
+      const text = ctx.read(f);
+      if (!text || !text.includes('fromEnvironment')) continue;
+      const { noComments } = scanDart(text);
+      for (const m of noComments.matchAll(/\b(String|bool|int)\.fromEnvironment\(\s*['"]([A-Za-z0-9_]+)['"]/g)) {
+        const line = noComments.slice(0, m.index).split('\n').length;
+        if (!env.has(m[2])) env.set(m[2], { name: m[2], type: m[1], source: `${f}:${line}` });
+      }
+    }
+    const defines = [...env.values()].map((e) => `--dart-define=${e.name}=<value>`).join(' ');
+    const commands = [{ purpose: 'Install dependencies', command: 'flutter pub get' }];
+    if (dev.includes('build_runner')) commands.push({ purpose: 'Generate code (json_serializable, freezed, ...)', command: 'dart run build_runner build --delete-conflicting-outputs' });
+    if (ctx.exists(join(comp.root, 'l10n.yaml'))) commands.push({ purpose: 'Generate localizations', command: 'flutter gen-l10n' });
+    commands.push({ purpose: 'Run the app', command: `flutter run${defines ? ' ' + defines : ''}` });
+    commands.push({ purpose: 'Static analysis', command: 'flutter analyze' });
+    commands.push({ purpose: 'Format', command: 'dart format .' });
+    commands.push({ purpose: 'Unit and widget tests', command: 'flutter test' });
+    if (ctx.files.some((x) => x.startsWith(join(comp.root, 'integration_test/')))) commands.push({ purpose: 'Integration tests', command: 'flutter test integration_test' });
+    if (hosts.includes('android')) commands.push({ purpose: 'Android release build', command: `flutter build appbundle --release${defines ? ' ' + defines : ''}` });
+    if (hosts.includes('ios')) commands.push({ purpose: 'iOS release build', command: `flutter build ipa --release${defines ? ' ' + defines : ''}` });
+    const debugging = ['Flutter DevTools: run `dart devtools` or open it from your IDE while `flutter run` is active.', 'Device logs: `flutter logs`.'];
+    if (deps.includes('flutter_bloc') || deps.includes('bloc')) {
+      const observer = dartFiles(ctx, comp).find((f) => /extends\s+BlocObserver/.test(ctx.read(f) ?? ''));
+      debugging.push(observer ? `Bloc transitions are logged by the BlocObserver in \`${observer}\`.` : 'Add a BlocObserver to log Bloc events and transitions while debugging.');
+    }
+    if (deps.includes('dio')) debugging.push('HTTP traffic: add a Dio LogInterceptor in debug builds (never log tokens or personal data).');
+    return {
+      technology: 'flutter',
+      name: doc.name ?? comp.name,
+      description: doc.description ?? null,
+      version: doc.version ?? null,
+      prerequisites,
+      commands,
+      environment: [...env.values()],
+      debugging,
+      test_dirs: ['test', 'integration_test'].filter((d) => ctx.files.some((x) => x.startsWith(join(comp.root, d + '/')))),
+      sources: [join(comp.root, 'pubspec.yaml'), ...[...env.values()].map((e) => e.source.split(':')[0])],
+    };
   },
 
   generatePlatformContext(ctx, comp) {

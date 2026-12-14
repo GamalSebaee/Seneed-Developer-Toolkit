@@ -34,14 +34,20 @@ test('review routing errors never fall back to another operation', () => {
   assert.equal(route('review', 'pr 1 branch x').status, 'error');
 });
 
-test('operation commands: menu, planned, suggestions, extra args', () => {
+test('operation commands: menu, availability, suggestions, extra args', () => {
   const docs = route('docs', '');
   assert.equal(docs.status, 'menu');
   assert.ok(docs.operations.some((o) => o.name === 'onboarding'));
-  const planned = route('api', 'openapi');
-  assert.equal(planned.status, 'planned');
-  assert.equal(planned.implemented, false);
-  assert.match(planned.message, /not implemented/);
+  assert.equal(route('api', 'openapi').status, 'ok');
+  assert.equal(route('docs', 'onboarding').status, 'ok');
+  const imp = route('api', 'import spec.yaml --as baseline');
+  assert.equal(imp.status, 'ok');
+  assert.equal(imp.params.path, 'spec.yaml');
+  assert.equal(imp.flags.as, 'baseline');
+  assert.equal(route('api', 'import').status, 'error');
+  const diff = route('api', 'diff baseline latest');
+  assert.equal(diff.params.from, 'baseline');
+  assert.equal(diff.params.to, 'latest');
   const typo = route('api', 'swager');
   assert.equal(typo.status, 'error');
   assert.equal(typo.suggestion, '/seneed:api swagger');

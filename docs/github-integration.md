@@ -31,4 +31,4 @@ Templates live in [integrations/github-actions](../integrations/github-actions).
 - **Cost:** every run uses Anthropic API tokens, roughly proportional to the changed code and the
   number of agents selected. Use `concurrency` (included) and draft-PR skipping to limit runs.
 
-Replace `OWNER` in both templates and pin the toolkit version.
+Both templates fetch the toolkit from `GamalSebaee/Seneed-Developer-Toolkit`; pin a release tag or commit instead of the default branch for reproducible runs.

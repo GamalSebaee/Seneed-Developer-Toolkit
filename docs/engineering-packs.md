@@ -45,9 +45,9 @@ supported, so the core never needs technology-specific conditions.
 
 | Technology | Detection | Conventions | Review rules | Static tools | Docs | API |
 |---|---|---|---|---|---|---|
-| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ⏳ | ⏳ |
-| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | ⏳ | ⏳ |
-| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | ⏳ | ⏳ |
+| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http |
+| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | 🟡 | 🟡 Retrofit (Kotlin, Java) |
+| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | 🟡 | 🟡 URLSession, Alamofire, Moya / endpoint enums |
 
 ## Future packs
 

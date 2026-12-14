@@ -6,6 +6,7 @@ import { stripCLike, lineAt } from '../../../../core/utilities/source.mjs';
 import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
 import { matchAny } from '../../../../core/utilities/glob.mjs';
+import { extractKotlinApi, extractKotlinModels } from '../extractors/kotlin-api.mjs';
 
 const VERSION = '0.1.0';
 const GENERATED = ['**/build/**', '**/generated/**', '**/R.java', '**/BuildConfig.java', '**/*_Impl.kt', '**/*_Factory.java', '**/Hilt_*.java'];
@@ -197,6 +198,42 @@ const adapter = {
       architecture,
       provenance: { 'naming.files': src.length ? 'detected' : 'default', ...(architecture.forbidden_dependencies ? { 'architecture.forbidden_dependencies': 'inferred' } : {}) },
       evidence: { 'naming.files': src.length ? `${pascal} of ${src.length} Kotlin/Java files use PascalCase` : 'Kotlin/Java default' },
+    };
+  },
+
+  /** Consumed APIs: Retrofit interfaces (Kotlin, Java) and their DTOs. opts.featureOf(path) maps files to features. */
+  extractApiEndpoints(ctx, comp, opts = {}) {
+    const files = ctx.files
+      .filter((f) => under(comp.root, f) && /\.(kt|java)$/.test(f) && !matchAny(GENERATED, f))
+      .map((p) => ({ path: p, text: ctx.read(p), feature: opts.featureOf?.(p) ?? null }))
+      .filter((x) => x.text != null);
+    const gradle = ctx.files.filter((f) => under(comp.root, f) && /build\.gradle(\.kts)?$/.test(f)).map((p) => ({ path: p, text: ctx.read(p) ?? '' }));
+    return { technology: 'android', direction: 'consumed', ...extractKotlinApi(files, { gradle }) };
+  },
+
+  extractModels(ctx, comp) {
+    const files = ctx.files.filter((f) => under(comp.root, f) && /\.(kt|java)$/.test(f) && !matchAny(GENERATED, f)).map((p) => ({ path: p, code: stripCLike(ctx.read(p) ?? '', { keepStrings: true }) }));
+    return extractKotlinModels(files);
+  },
+
+  documentationFacts(ctx, comp) {
+    const gradle = gradleText(ctx, comp.root);
+    const sdk = gradle.match(/compileSdk(?:Version)?\s*=?\s*(\d+)/)?.[1];
+    const wrapper = ctx.exists(comp.root === '.' ? 'gradlew' : `${comp.root}/gradlew`) ? './gradlew' : 'gradle';
+    return {
+      technology: 'android',
+      name: comp.name,
+      prerequisites: ['JDK 17 (or the version required by the Android Gradle plugin)', `Android SDK${sdk ? ` platform ${sdk}` : ''} (Android Studio recommended)`],
+      commands: [
+        { purpose: 'Build a debug APK', command: `${wrapper} assembleDebug` },
+        { purpose: 'Unit tests', command: `${wrapper} test` },
+        { purpose: 'Android Lint', command: `${wrapper} lint` },
+        { purpose: 'Install on a device', command: `${wrapper} installDebug` },
+      ],
+      environment: [],
+      debugging: ['Logcat in Android Studio, or `adb logcat`.', 'Layout Inspector and Profiler in Android Studio.'],
+      test_dirs: [],
+      sources: ctx.files.filter((f) => f.startsWith(comp.root === '.' ? '' : comp.root + '/') && /build\.gradle(\.kts)?$/.test(f)),
     };
   },
 

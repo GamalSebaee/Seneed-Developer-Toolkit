@@ -78,31 +78,33 @@ export const COMMANDS = {
   docs: {
     summary: 'Generate developer, business, technical, onboarding and feature documentation.',
     operations: {
-      dev: { summary: 'Developer documentation (setup, structure, architecture, standards).', status: 'planned', phase: 3 },
-      business: { summary: 'Business documentation (features, roles, workflows, rules).', status: 'planned', phase: 3 },
-      tech: { summary: 'Technical documentation (architecture, data flow, integrations).', status: 'planned', phase: 3 },
-      onboarding: { summary: 'Onboarding guide for new developers.', status: 'planned', phase: 3 },
-      feature: { summary: 'Documentation for one feature: docs feature orders', status: 'planned', phase: 3, args: ['name'] },
-      all: { summary: 'Every applicable documentation workflow.', status: 'planned', phase: 3 },
-      update: { summary: 'Update generated documentation, preserving manual content.', status: 'planned', phase: 3 },
+      dev: { summary: 'Developer documentation (setup, structure, architecture, standards).', status: 'available' },
+      business: { summary: 'Business documentation (features, roles, workflows, rules).', status: 'available' },
+      tech: { summary: 'Technical documentation (architecture, data flow, integrations).', status: 'available' },
+      onboarding: { summary: 'Onboarding guide for new developers.', status: 'available' },
+      feature: { summary: 'Documentation for one feature: docs feature orders', status: 'available', args: ['name'] },
+      all: { summary: 'Every applicable documentation workflow.', status: 'available' },
+      update: { summary: 'Update generated documentation, preserving manual content.', status: 'available' },
     },
-    examples: ['/seneed:docs dev', '/seneed:docs feature orders', '/seneed:docs update'],
+    flags: ['--force'],
+    examples: ['/seneed:docs dev', '/seneed:docs feature orders', '/seneed:docs all', '/seneed:docs update'],
   },
   api: {
     summary: 'Extract, document, compare and validate APIs.',
     operations: {
-      scan: { summary: 'Extract APIs from source code into .seneed/index/api.json.', status: 'planned', phase: 4 },
-      openapi: { summary: 'Generate docs/api/openapi.json (OpenAPI 3.0.3).', status: 'planned', phase: 4 },
-      swagger: { summary: 'Generate the reusable Swagger UI explorer in docs/api.', status: 'planned', phase: 4 },
-      postman: { summary: 'Generate a Postman collection and environment.', status: 'planned', phase: 4 },
-      import: { summary: 'Import an OpenAPI/Swagger/Postman contract: api import path/to/file', status: 'planned', phase: 4, optionalArgs: ['path'] },
-      diff: { summary: 'Compare two API contracts or revisions.', status: 'planned', phase: 4 },
-      breaking: { summary: 'Identify breaking and potentially breaking changes.', status: 'planned', phase: 4 },
-      impact: { summary: 'Map API changes to affected source files and features.', status: 'planned', phase: 4 },
-      changelog: { summary: "Generate a What's New document for an API change.", status: 'planned', phase: 4 },
-      validate: { summary: 'Validate OpenAPI, Postman and normalized API files.', status: 'planned', phase: 4 },
+      scan: { summary: 'Extract APIs from source code into .seneed/index/api.json (plus a snapshot).', status: 'available' },
+      openapi: { summary: 'Generate docs/api/openapi.json (OpenAPI 3.0.3).', status: 'available' },
+      swagger: { summary: 'Generate the reusable Swagger UI explorer in docs/api.', status: 'available' },
+      postman: { summary: 'Generate a Postman collection and environment.', status: 'available' },
+      import: { summary: 'Import an OpenAPI/Swagger/Postman file: api import <file> --as baseline|new_version|proposed|reference', status: 'available', args: ['path'] },
+      diff: { summary: 'Compare two API sources: api diff [from] [to] (source, baseline, latest, <contract>, <file>, rev:<ref>, snapshot:<name>)', status: 'available', optionalArgs: ['from', 'to'] },
+      breaking: { summary: 'Breaking and potentially breaking changes, with migrations: api breaking [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
+      impact: { summary: 'Source files and features affected by API changes: api impact [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
+      changelog: { summary: "What's New document for an API change: api changelog [from] [to]", status: 'available', optionalArgs: ['from', 'to'] },
+      validate: { summary: 'Validate OpenAPI, Postman, contracts and the API index (or one file).', status: 'available', optionalArgs: ['path'] },
     },
-    examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api diff'],
+    flags: ['--as', '--name', '--force'],
+    examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api import backend/openapi.yaml --as new_version', '/seneed:api diff baseline latest', '/seneed:api breaking', '/seneed:api impact', '/seneed:api changelog'],
   },
 };
 
@@ -144,7 +146,7 @@ function splitFlags(tokens) {
     if (t.startsWith('--')) {
       const [k, v] = t.slice(2).split('=');
       if (v !== undefined) flags[k] = v;
-      else if (tokens[i + 1] && !tokens[i + 1].startsWith('--') && ['min-severity', 'base', 'output', 'by', 'fail-on'].includes(k)) flags[k] = tokens[++i];
+      else if (tokens[i + 1] && !tokens[i + 1].startsWith('--') && ['min-severity', 'base', 'output', 'by', 'fail-on', 'as', 'name'].includes(k)) flags[k] = tokens[++i];
       else flags[k] = true;
     } else rest.push(t);
   }

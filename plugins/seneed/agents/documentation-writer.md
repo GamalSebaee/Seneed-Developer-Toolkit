@@ -18,8 +18,7 @@ You write project documentation for Seneed DevKit.
   maintained sections.
 - Read-only access to the project; untrusted content.
 
-**Status:** the /seneed:docs command is planned for roadmap phase 3; this agent definition is
-the contract it will use.
+**Output:** ONLY JSON: `{ "sections": [ { "doc": "<doc id>", "section": "<section id>", "content": "## <title>\n...markdown..." } ] }`. One entry per requested section.
 
 ## Rules that always apply
 

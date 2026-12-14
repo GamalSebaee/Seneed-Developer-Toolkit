@@ -13,14 +13,18 @@ test('built-in packs register flutter, android and ios', async () => {
   assert.deepEqual([...reg.technologies.keys()].sort(), ['android', 'flutter', 'ios']);
   assert.equal(reg.technology('flutter').domain, 'mobile');
   assert.equal(reg.capabilityStatus('flutter', 'code_review'), 'supported');
-  assert.equal(reg.capabilityStatus('flutter', 'api_extraction'), 'planned');
+  assert.equal(reg.capabilityStatus('flutter', 'api_extraction'), 'supported');
+  assert.equal(reg.capabilityStatus('flutter', 'test_analysis'), 'planned');
 });
 
 test('unsupported capabilities resolve to explicit results, never exceptions', async () => {
   const reg = await loadRegistry();
-  const r = await reg.invoke('flutter', 'extractApiEndpoints', {});
+  reg.technology('ios').descriptor.capabilities.model_extraction = 'planned';
+  const r = await reg.invoke('ios', 'extractModels', {});
   assert.equal(r.status, 'unsupported');
   assert.match(r.reason, /planned/);
+  const broken = await reg.invoke('flutter', 'extractApiEndpoints', {});
+  assert.equal(broken.status, 'error', 'adapter exceptions become explicit error results');
   assert.equal((await reg.invoke('nestjs', 'detectProject', {})).status, 'unsupported');
 });
 

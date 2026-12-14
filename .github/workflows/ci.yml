@@ -29,3 +29,5 @@ jobs:
         run: npm test
       - name: Deterministic review evaluation
         run: node tests/evaluation/run-eval.mjs
+      - name: API change evaluation
+        run: node tests/evaluation/run-api-eval.mjs

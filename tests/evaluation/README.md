@@ -1,4 +1,4 @@
-# Review evaluation
+# Evaluation
 
 ## Deterministic evaluation (automated)
 
@@ -6,6 +6,15 @@
 of the sample Flutter app and measures detected, missed, false-positive and duplicate findings
 plus review duration. CI runs it on every change. These cases are **synthetic**: they show the
 rules work as designed, not how much review effort is saved in practice.
+
+## API change evaluation (automated)
+
+`node tests/evaluation/run-api-eval.mjs` applies the seeded backend contract changes in
+`api-cases.json` to a v1 contract for the sample app and checks that each change is reported with
+the right classification (breaking, potentially breaking, non-breaking), taking into account the
+fields the app actually reads and sends. It reports correctly classified, misclassified, missed and
+unexpected changes and fails on any of them. CI runs it on every change. Like the review cases, these
+are synthetic: they pin the classification rules, they do not measure real-world accuracy.
 
 ## AI-assisted and end-to-end evaluation (manual protocol)
 

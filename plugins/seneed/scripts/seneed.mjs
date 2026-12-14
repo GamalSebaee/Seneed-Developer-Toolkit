@@ -291,6 +291,32 @@ async function main() {
     return 0;
   }
 
+  if (command === 'docs-apply') {
+    let planArg = null;
+    const inputs = [];
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--plan') planArg = rest[++i];
+      else if (rest[i] === '--input') inputs.push(rest[++i]);
+    }
+    if (!planArg || !inputs.length) fail('Usage: seneed docs-apply --plan <plan.json> --input <sections.json> [--input ...]', 1);
+    const planFile = path.resolve(projectRoot, planArg);
+    if (!exists(planFile)) fail(`Plan not found: ${planArg}`, 1);
+    const payloads = [];
+    for (const f of inputs) {
+      try {
+        const d = JSON.parse(fs.readFileSync(path.resolve(projectRoot, f), 'utf8'));
+        payloads.push(...(Array.isArray(d) ? d : [d]));
+      } catch (e) {
+        fail(`Cannot read ${f}: ${e.message}`, 1);
+      }
+    }
+    const reg = await registryFor(projectRoot);
+    const { applyAiSections } = await import('../modules/documentation/index.mjs');
+    const res = applyAiSections({ projectRoot, registry: reg, planFile, inputs: payloads });
+    print(res, [`docs-apply: ${res.status}`, `written: ${res.written.length}`, ...res.rejected.map((r) => `rejected ${r.key}: ${r.reason}`), ...res.warnings.map((w) => `warning: ${w}`), ...(res.not_written.length ? [`not written: ${res.not_written.join(', ')}`] : [])].join('\n'));
+    return 0;
+  }
+
   if (command === 'report') {
     const id = rest[0] ?? 'latest';
     const p = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews', `${id}.md`);
@@ -346,6 +372,63 @@ async function main() {
       print({ ...res, warnings: execution.warnings, execution }, [`${r.group}: ${res.status}${res.reason ? ` (${res.reason})` : ''}`, res.summary ? YAML.stringify(res.summary) : '', ...(execution.warnings ?? []).map((w) => `note: ${w}`), ...(res.limitations ?? []).map((l) => `limitation: ${l}`)].filter(Boolean).join('\n'));
       return 0;
     }
+    if (r.group === 'docs') {
+      const docs = await import('../modules/documentation/index.mjs');
+      const res = r.operation === 'update'
+        ? await docs.updateDocs({ projectRoot, registry: reg, op, force: Boolean(r.flags.force) })
+        : await docs.generateDocs({ projectRoot, registry: reg, operation: r.operation, params: r.params, op, force: Boolean(r.flags.force) });
+      const execution = op.finish(res.status === 'skipped' ? 'skipped' : res.status);
+      writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
+      print({ ...res, execution }, docsText(r, res));
+      return res.status === 'failed' ? 2 : 0;
+    }
+    if (r.group === 'api') {
+      const api = await import('../modules/api/index.mjs');
+      const args = { projectRoot, registry: reg, op, from: r.params.from, to: r.params.to };
+      let res;
+      switch (r.operation) {
+        case 'scan': {
+          const idx = await api.scanApi(args);
+          res = { status: 'completed', endpoints: idx.endpoints.map((e) => ({ id: e.id, feature: e.feature, request: e.request_model, response: e.response_model, confidence: e.confidence, unresolved: e.unresolved, source: e.source ? `${e.source.file}:${e.source.line ?? ''}` : null })), models: Object.keys(idx.models), base_urls: idx.base_urls.map((b) => b.value), authentication: idx.metadata.authentication, notes: idx.metadata.notes, file: '.seneed/index/api.json' };
+          break;
+        }
+        case 'openapi': {
+          const g = await api.generateOpenApi(args);
+          res = { status: 'completed', file: g.file, paths: Object.keys(g.doc.paths).length, schemas: Object.keys(g.doc.components.schemas).length, warnings: g.validation.warnings };
+          break;
+        }
+        case 'swagger': {
+          const g = await api.generateSwagger(args);
+          res = { status: 'completed', explorer: g.explorer, openapi: g.file, environments: g.environments, command: g.command, url: g.url };
+          break;
+        }
+        case 'postman':
+          res = { status: 'completed', ...(await api.generatePostman(args)) };
+          break;
+        case 'import':
+          res = { status: 'completed', ...api.importContract({ projectRoot, file: r.params.path, as: r.flags.as, name: r.flags.name, force: Boolean(r.flags.force), op }) };
+          break;
+        case 'diff':
+          res = { status: 'completed', ...(await api.diffCommand(args)) };
+          break;
+        case 'breaking':
+          res = { status: 'completed', ...(await api.breakingCommand(args)) };
+          break;
+        case 'impact':
+          res = { status: 'completed', ...(await api.impactCommand(args)) };
+          break;
+        case 'changelog':
+          res = { status: 'completed', ...(await api.changelogCommand(args)) };
+          break;
+        case 'validate':
+          res = api.validateCommand({ projectRoot, file: r.params.path });
+          break;
+      }
+      const execution = op.finish(res.status === 'invalid' ? 'completed' : res.status === 'skipped' ? 'skipped' : 'completed');
+      writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
+      print({ ...res, execution }, apiText(r.operation, res));
+      return res.status === 'invalid' ? 2 : 0;
+    }
     if (r.group === 'review') {
       const { runReview } = await import('../modules/review/engine.mjs');
       const { report, contextBundle } = await runReview({ projectRoot, registry: reg, route: r, op });
@@ -374,6 +457,66 @@ function writeExecution(projectRoot, execution, enabled) {
   } catch {
     /* best effort */
   }
+}
+
+function apiText(op, res) {
+  const L = [];
+  switch (op) {
+    case 'scan':
+      L.push(`API scan: ${res.endpoints.length} endpoint(s), ${res.models.length} model(s) -> ${res.file}`);
+      for (const e of res.endpoints) L.push(`  ${e.id.padEnd(40)} ${(e.feature ?? '-').padEnd(12)} req ${e.request ?? '-'}  res ${e.response ?? '-'}  [${e.confidence}]${e.unresolved.length ? '  unresolved: ' + e.unresolved.join('; ') : ''}`);
+      if (res.base_urls.length) L.push(`base URLs: ${res.base_urls.join(', ')}`);
+      if (res.authentication) L.push(`authentication: ${res.authentication.scheme} (${res.authentication.source.file}:${res.authentication.source.line})`);
+      for (const n of res.notes ?? []) L.push(`note: ${n}`);
+      break;
+    case 'openapi':
+      L.push(`OpenAPI written: ${res.file} (${res.paths} paths, ${res.schemas} schemas, valid)`);
+      break;
+    case 'swagger':
+      L.push(`API explorer: ${res.explorer}`, `Run:  ${res.command}`, `Open: ${res.url}`);
+      if (!res.environments) L.push('note: no api.environments configured; the explorer uses the servers in openapi.json.');
+      break;
+    case 'postman':
+      L.push(`Postman: ${res.files.join(', ')} (${res.requests} requests; set {{baseUrl}} and {{token}} in Postman)`);
+      break;
+    case 'import':
+      L.push(`Imported ${res.kind}${res.classification ? ` as ${res.classification}` : ''}: ${res.file}${res.endpoints != null ? ` (${res.endpoints} endpoints, ${res.models} models)` : ''}`);
+      if (res.validation && !res.validation.valid) L.push(`source document has problems: ${res.validation.errors.join('; ')}`);
+      for (const n of [...(res.notes ?? []), ...(res.note ? [res.note] : [])]) L.push(`note: ${n}`);
+      break;
+    case 'diff':
+    case 'breaking':
+    case 'impact':
+    case 'changelog': {
+      L.push(`${res.from}  ->  ${res.to}`);
+      const s = res.summary;
+      L.push(`breaking ${s.breaking} | potentially breaking ${s.potentially_breaking} | non-breaking ${s.non_breaking} | informational ${s.informational} | unknown ${s.unknown}`);
+      const list = op === 'breaking' ? res.breaking : op === 'diff' ? res.changes : [];
+      for (const c of list) L.push(`  ${c.id} ${c.classification.padEnd(21)} ${(c.endpoint ?? '').padEnd(34)} ${c.kind}${c.field ? ' ' + c.field : ''}`);
+      if (op === 'impact') for (const r of res.impact) L.push(`  ${r.endpoint}: ${r.client_usage ? `${r.confirmed.length} file(s), features ${r.features.join(', ') || '-'}` : 'not used by the client'}`);
+      L.push(`Report: ${res.reports?.markdown ?? res.files?.join(', ')}`);
+      break;
+    }
+    case 'validate':
+      if (res.status === 'skipped') L.push(res.message);
+      for (const r of res.results) L.push(`${r.valid ? 'valid  ' : 'INVALID'} ${r.file}${r.kind ? ` (${r.kind})` : ''}${r.errors.length ? '\n    - ' + r.errors.join('\n    - ') : ''}`);
+      break;
+  }
+  return L.join('\n');
+}
+
+function docsText(r, res) {
+  if (res.status === 'skipped') return `docs ${r.operation}: skipped: ${res.message}`;
+  const lines = [`docs ${r.operation}: ${res.status} (output: ${res.output}/)`];
+  if (res.written.length) lines.push(`written: ${res.written.join(', ')}`);
+  if (res.unchanged.length) lines.push(`unchanged: ${res.unchanged.length} file(s)`);
+  for (const s of res.skipped) lines.push(`skipped ${s.file}: ${s.reason}`);
+  if (res.preserved.length) lines.push(`kept hand-edited sections: ${res.preserved.join(', ')}`);
+  if (res.pending_ai) lines.push(`AI sections pending: ${res.pending_ai} (plan: ${res.plan})`);
+  if (res.new_features?.length) lines.push(`features without docs: ${res.new_features.join(', ')} (run /seneed:docs feature <name>)`);
+  for (const e of res.errors ?? []) lines.push(`error: ${e}`);
+  for (const n of res.notes ?? []) lines.push(`note: ${n}`);
+  return lines.join('\n');
 }
 
 function initText(res) {

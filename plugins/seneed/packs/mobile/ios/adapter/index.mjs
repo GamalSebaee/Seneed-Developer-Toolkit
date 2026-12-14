@@ -5,6 +5,8 @@
 import { stripCLike, lineAt } from '../../../../core/utilities/source.mjs';
 import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
+import { matchAny } from '../../../../core/utilities/glob.mjs';
+import { extractSwiftApi, extractSwiftModels } from '../extractors/swift-api.mjs';
 
 const VERSION = '0.1.0';
 const GENERATED = ['**/Pods/**', '**/DerivedData/**', '**/*.generated.swift', '**/R.generated.swift', '**/Generated/**', '**/.build/**'];
@@ -154,6 +156,42 @@ const adapter = {
       architecture: { pattern: adapter.detectArchitecture(ctx, comp).pattern },
       provenance: { 'naming.files': src.length ? 'detected' : 'default' },
       evidence: { 'naming.files': src.length ? `${pascal} of ${src.length} Swift files use PascalCase` : 'Swift API Design Guidelines default' },
+    };
+  },
+
+  /** Consumed APIs: URLSession, Alamofire and endpoint enums / Moya targets, with Codable models. */
+  extractApiEndpoints(ctx, comp, opts = {}) {
+    const files = ctx.files
+      .filter((f) => under(comp.root, f) && f.endsWith('.swift') && !matchAny(GENERATED, f))
+      .map((p) => ({ path: p, text: ctx.read(p), feature: opts.featureOf?.(p) ?? null }))
+      .filter((x) => x.text != null);
+    const res = extractSwiftApi(files);
+    if (ctx.files.some((f) => under(comp.root, f) && /\.(m|mm)$/.test(f))) res.notes.push('Objective-C networking code is not extracted.');
+    return { technology: 'ios', direction: 'consumed', ...res };
+  },
+
+  extractModels(ctx, comp) {
+    const files = ctx.files.filter((f) => under(comp.root, f) && f.endsWith('.swift') && !matchAny(GENERATED, f)).map((p) => ({ path: p, code: stripCLike(ctx.read(p) ?? '', { charLiterals: false, keepStrings: true }) }));
+    return extractSwiftModels(files);
+  },
+
+  documentationFacts(ctx, comp) {
+    const pods = ctx.files.some((f) => under(comp.root, f) && f.endsWith('Podfile'));
+    const ws = ctx.files.find((f) => under(comp.root, f) && /\.xcworkspace\//.test(f))?.match(/([^/]+\.xcworkspace)/)?.[1];
+    const proj = ctx.files.find((f) => under(comp.root, f) && /\.xcodeproj\//.test(f))?.match(/([^/]+\.xcodeproj)/)?.[1];
+    const commands = [];
+    if (pods) commands.push({ purpose: 'Install CocoaPods dependencies', command: 'pod install' });
+    commands.push({ purpose: 'Open in Xcode', command: `open ${ws ?? proj ?? 'Package.swift'}` });
+    commands.push({ purpose: 'Run tests', command: `xcodebuild test ${ws ? `-workspace ${ws}` : proj ? `-project ${proj}` : ''} -scheme <Scheme> -destination 'platform=iOS Simulator,name=iPhone 15'`.replace(/\s+/g, ' ') });
+    return {
+      technology: 'ios',
+      name: comp.name,
+      prerequisites: [`Xcode (macOS)${pods ? ', CocoaPods' : ''}`],
+      commands,
+      environment: [],
+      debugging: ['Xcode debugger and Instruments (Leaks, Time Profiler).', 'Console.app for device logs.'],
+      test_dirs: [],
+      sources: ctx.files.filter((f) => under(comp.root, f) && /(Podfile|Package\.swift)$/.test(f)),
     };
   },
 

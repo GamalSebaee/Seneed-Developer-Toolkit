@@ -1,18 +1,26 @@
 ---
 name: docs
-description: Seneed DevKit documentation generator (developer, business, technical, onboarding, feature, all, update). Use when the user runs /seneed:docs.
-argument-hint: "[dev | business | tech | onboarding | feature <name> | all | update]"
-allowed-tools: Bash(node:*)
+description: Generate project documentation with Seneed DevKit (developer, business, technical, onboarding, feature, all) or update previously generated documentation while preserving manual edits. Use when the user runs /seneed:docs or asks Seneed to document the project or a feature.
+argument-hint: "[dev | business | tech | onboarding | feature <name> | all | update] [--force]"
+allowed-tools: Read, Grep, Glob, Write, Bash(node:*)
 ---
 
 # /seneed:docs
 
 Arguments: `$ARGUMENTS`
 
-1. Route: `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" docs $ARGUMENTS`.
-2. Show the output:
-   - With no arguments it lists the operations and examples.
-   - Unsupported arguments return an error with the closest supported operation.
-   - Operations marked planned are recognised but **not implemented in this release** (roadmap
-     phase 3). Say so plainly. Do not generate documentation by other means under this command,
-     and do not present anything as Seneed-generated documentation.
+1. Route: `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" route docs $ARGUMENTS`.
+   - `status: "menu"` (no arguments): show the operations and examples, ask which one to run, stop.
+   - `status: "error"`: show `message` and `suggestion`, stop.
+2. Generate the deterministic parts:
+
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" docs $ARGUMENTS --json
+   ```
+
+   Never add `--force` yourself: it overwrites sections a developer edited by hand.
+3. If `pending_ai` > 0 and `plan` is set, Read
+   `${CLAUDE_PLUGIN_ROOT}/modules/documentation/workflows/ai-docs.md` and follow it.
+4. Report briefly: the output folder, files written or unchanged, documents skipped because they
+   are manually maintained, hand-edited sections that were kept, warnings, and for `update`
+   features that have no documentation yet. Do not paste document contents.

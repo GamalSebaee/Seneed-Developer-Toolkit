@@ -56,12 +56,37 @@ Flags: `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fa
 
 Without a baseline (feature/file/dir/all), findings have `introduced_by_change: null`.
 
-## /seneed:docs, /seneed:api
+## /seneed:docs `dev | business | tech | onboarding | feature <name> | all | update [--force]`
 
-Recognised, listed with their operations, and answered with "not implemented in this release
-(phase 3 / phase 4)". They never fall back to other behaviour.
+Writes Markdown under `documentation.output` (default `docs/`). Deterministic sections are
+written immediately; sections that need prose are listed in a plan
+(`.seneed/cache/docs/<id>/plan.json`) that the skill hands to the `documentation-writer` agent and
+applies with `docs-apply`. Generated content lives between `<!-- seneed:begin <id> -->` and
+`<!-- seneed:end <id> -->`; a section edited by hand is kept on `update` unless `--force` is
+given, and text outside the markers is never changed. `update` refreshes every document
+generated before and reports features without documentation. `feature <name>` with an unknown
+name fails and lists the known features.
+
+## /seneed:api
+
+| Operation | Arguments | Writes |
+|---|---|---|
+| `scan` | | `.seneed/index/api.json`, `.seneed/api/snapshots/<commit>-<hash>.json` |
+| `openapi` | | `<api.output>/openapi.json` |
+| `swagger` | | `<api.output>/`: `openapi.json`, `index.html`, `assets/`, `environments.json`, `README.md` |
+| `postman` | | `<api.output>/postman_collection.json`, `postman_environment.json` |
+| `import` | `<file> --as baseline\|new_version\|proposed\|reference [--name <n>] [--force]` | `.seneed/api/contracts/<name>.json`, `registry.json`, `.seneed/api/imports/<time>-<file>` |
+| `diff`, `breaking`, `impact` | `[from] [to]` | `.seneed/reports/api/API-*.md` and `.json` |
+| `changelog` | `[from] [to]` | `<api.output>/changelog/<date>-<id>.md` and `.json` |
+| `validate` | `[file]` | nothing (exit code 2 when a file is invalid) |
+
+Sources for `from` / `to`: `source`, `baseline`, `latest`, an imported contract name, a file
+path, `rev:<git-ref>`, `snapshot:<name>`. Defaults: baseline vs latest import, else baseline vs
+source, else last snapshot vs source. `import` without `--as` is refused; replacing the baseline
+needs `--force` and archives the previous one.
 
 ## CLI-only commands
 
 `seneed.mjs doctor`, `selftest`, `version`, `report [id|latest]`,
-`findings merge --report <id> --input <file>...` (used by the review skill).
+`findings merge --report <id> --input <file>...` (used by the review skill),
+`docs-apply --plan <plan.json> --input <sections.json>...` (used by the docs skill).

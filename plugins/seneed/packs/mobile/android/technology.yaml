@@ -11,9 +11,9 @@ capabilities:
   feature_detection: partial
   code_review: partial
   static_analysis: partial
-  documentation: planned
-  api_extraction: planned
-  model_extraction: planned
+  documentation: partial
+  api_extraction: partial
+  model_extraction: partial
 rules: rules
 defaults: defaults/standards.yaml
 agents:

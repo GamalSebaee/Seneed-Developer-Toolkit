@@ -22,18 +22,18 @@ node /path/to/seneed-devkit/plugins/seneed/scripts/seneed.mjs doctor
 Inside Claude Code:
 
 ```
-/plugin marketplace add OWNER/seneed-devkit
+/plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit
 /plugin install seneed@seneed-devkit
 ```
 
-`OWNER/seneed-devkit` is the GitHub repository that holds `.claude-plugin/marketplace.json`
+`GamalSebaee/Seneed-Developer-Toolkit` is the GitHub repository that holds `.claude-plugin/marketplace.json`
 (marketplace name `seneed-devkit`, plugin name `seneed`).
 
 ### Private repositories
 
 Claude Code clones marketplaces with your local git credentials. Make sure `git clone
-https://github.com/OWNER/seneed-devkit.git` works in a terminal first: use `gh auth login` or a
-credential helper. SSH works too: `/plugin marketplace add git@github.com:OWNER/seneed-devkit.git`.
+https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git` works in a terminal first: use `gh auth login` or a
+credential helper. SSH works too: `/plugin marketplace add git@github.com:GamalSebaee/Seneed-Developer-Toolkit.git`.
 
 ### Updates
 
@@ -57,7 +57,7 @@ Project data lives in each project's `.seneed/` folder; delete it to remove all 
 ## Local development installation
 
 ```bash
-git clone https://github.com/OWNER/seneed-devkit.git
+git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
 cd your-project
 claude --plugin-dir /absolute/path/seneed-devkit/plugins/seneed
 ```

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!--
+  Seneed DevKit API explorer (reusable template; do not edit per project).
+  Loads ./openapi.json and ./environments.json from this folder.
+  Swagger UI is bundled locally in ./assets (see assets/VERSION and assets/LICENSE).
+  Safety: requests are only sent when you press "Execute"; production environments
+  have Try It Out disabled unless environments.json sets "allow_production_testing": true.
+  Tokens you enter are kept in memory only (persistAuthorization is off).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Explorer · Seneed DevKit</title>
+  <link rel="icon" href="assets/favicon-32x32.png">
+  <link rel="stylesheet" href="assets/swagger-ui.css">
+  <style>
+    :root { --seneed: #0f766e; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fafafa; }
+    .seneed-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 10px 20px; background: #fff; border-bottom: 3px solid var(--seneed); position: sticky; top: 0; z-index: 10; }
+    .seneed-bar h1 { font-size: 16px; margin: 0; color: #111; }
+    .seneed-bar label { font-size: 13px; color: #374151; display: flex; gap: 6px; align-items: center; }
+    .seneed-bar select, .seneed-bar input { font-size: 13px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; }
+    .seneed-bar a { font-size: 13px; color: var(--seneed); }
+    .seneed-badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #ecfdf5; color: #065f46; }
+    .seneed-badge.prod { background: #fef2f2; color: #991b1b; }
+    .seneed-note { font-size: 12px; color: #6b7280; padding: 6px 20px; background: #fffbeb; border-bottom: 1px solid #fde68a; }
+    .seneed-error { margin: 40px auto; max-width: 720px; padding: 16px 20px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; font-size: 14px; }
+    .swagger-ui .topbar { display: none; }
+  </style>
+</head>
+<body>
+  <div class="seneed-bar">
+    <h1 id="title">API Explorer</h1>
+    <label>Environment <select id="env" aria-label="Environment"></select></label>
+    <span id="env-badge" class="seneed-badge"></span>
+    <label>Search <input id="search" type="search" placeholder="path, tag or summary" aria-label="Filter operations"></label>
+    <a href="openapi.json" download>Download openapi.json</a>
+  </div>
+  <div id="note" class="seneed-note" hidden></div>
+  <div id="swagger"></div>
+  <script src="assets/swagger-ui-bundle.js"></script>
+  <script>
+    (async function () {
+      const $ = (id) => document.getElementById(id);
+      const fail = (msg) => { $('swagger').innerHTML = '<div class="seneed-error"></div>'; $('swagger').firstChild.textContent = msg; };
+      let spec, envs;
+      try {
+        spec = await (await fetch('openapi.json', { cache: 'no-store' })).json();
+      } catch (e) {
+        return fail('Could not load openapi.json. Serve this folder over HTTP (for example: python -m http.server 8080 --bind 127.0.0.1) instead of opening the file directly.');
+      }
+      try {
+        envs = await (await fetch('environments.json', { cache: 'no-store' })).json();
+      } catch (e) {
+        envs = { environments: [], allow_production_testing: false };
+      }
+      const list = (envs.environments || []).filter((e) => e && e.base_url);
+      const allowProd = envs.allow_production_testing === true;
+      $('title').textContent = (spec.info && spec.info.title) || 'API Explorer';
+      if (spec.info && /not\*\* an authoritative|observed in client/i.test(spec.info.description || '')) {
+        $('note').hidden = false;
+        $('note').textContent = 'This specification was generated from client source code (observed usage). It is not an authoritative backend contract: status codes, required fields and server behaviour may differ.';
+      }
+      const sel = $('env');
+      if (!list.length) list.push({ name: 'From specification', base_url: null, production: false });
+      for (const [i, e] of list.entries()) {
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = e.name + (e.production ? ' (production)' : '');
+        sel.appendChild(o);
+      }
+      const def = list.findIndex((e) => e.name === envs.default_environment);
+      sel.value = String(def >= 0 ? def : list.findIndex((e) => !e.production) >= 0 ? list.findIndex((e) => !e.production) : 0);
+
+      let ui;
+      function render() {
+        const env = list[Number(sel.value)];
+        const prodLocked = env.production && !allowProd;
+        const badge = $('env-badge');
+        badge.className = 'seneed-badge' + (env.production ? ' prod' : '');
+        badge.textContent = env.production ? (prodLocked ? 'Production: Try it out disabled' : 'Production: requests enabled') : 'Try it out enabled';
+        const s = JSON.parse(JSON.stringify(spec));
+        if (env.base_url) s.servers = [{ url: env.base_url, description: env.name }];
+        ui = SwaggerUIBundle({
+          spec: s,
+          dom_id: '#swagger',
+          deepLinking: true,
+          filter: $('search').value || true,
+          displayRequestDuration: true,
+          persistAuthorization: false,
+          tryItOutEnabled: false,
+          supportedSubmitMethods: prodLocked ? [] : ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'],
+          requestInterceptor: (req) => {
+            if (prodLocked) throw new Error('Requests to production are disabled by Seneed DevKit configuration.');
+            return req;
+          },
+          docExpansion: 'list',
+          defaultModelsExpandDepth: 1,
+        });
+      }
+      sel.addEventListener('change', render);
+      $('search').addEventListener('change', render);
+      render();
+    })();
+  </script>
+</body>
+</html>

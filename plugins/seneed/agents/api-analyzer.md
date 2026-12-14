@@ -18,8 +18,10 @@ expose them.
    handling; auth headers missing or attached to the wrong hosts; hard-coded base URLs or
    environments; pagination parameters dropped; breaking changes to requests sent by existing
    app versions.
-3. If `.seneed/api/contracts/` holds an approved contract, compare against it and cite it in
-   `references`; otherwise report contract questions as `clarification`.
+3. If `.seneed/api/contracts/registry.json` lists an approved `baseline`, compare the changed
+   code against that contract (`.seneed/api/contracts/baseline.json`, normalized) and cite it in
+   `references`. `.seneed/index/api.json` holds what the client code calls today. Without a
+   baseline, report contract questions as `clarification`.
 4. Category is `api`.
 
 **Limitations:** observed client usage is not an authoritative backend contract.

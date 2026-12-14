@@ -20,15 +20,19 @@ plugins/seneed/                     the installable plugin (everything needed at
 │   └── utilities/                   paths, globs, naming, secrets, source scanning
 ├── modules/
 │   ├── project-intelligence/        init, scan, sync
-│   └── review/                      engine, checkers, agent selection, report, merge, workflows
+│   ├── review/                      engine, checkers, agent selection, report, merge, workflows
+│   ├── documentation/               facts, document specs, markers (merge/preserve), AI plans
+│   └── api/                         orchestration, OpenAPI/Postman generation, importers, diff, impact, validation
 ├── packs/
 │   ├── common/                      technology-independent rules
 │   └── mobile/{shared,flutter,android,ios}
 └── schemas/                         config, standards, pack, technology, rule, finding, report, execution, index, api-index
 ```
 
-`modules/documentation`, `modules/api` and `tools/*` (Swagger explorer, converters) are not
-created yet: they arrive with roadmap phases 3 and 4.
+`tools/swagger-explorer` holds the Swagger UI explorer template (Swagger UI pinned and bundled
+locally) and a small static server. API extraction lives in each technology's adapter
+(`packs/mobile/<tech>/extractors`) and produces the normalized API index; everything after that
+(generation, comparison, impact) is technology-independent.
 
 ## Execution model
 
@@ -68,4 +72,4 @@ schemas can therefore be reused from other AI tools or from CI (see `integration
 
 All documents are versioned (`schema_version: 1`) and validated with JSON Schema (draft-07, Ajv):
 `config`, `standards`, `pack`, `technology`, `rule`, `finding`, `review-report`, `execution`,
-`project-index`, `ai-findings`, `api-index` (API index is defined for phase 4).
+`project-index`, `ai-findings`, `api-index` (the normalized API index used by `/seneed:api`).

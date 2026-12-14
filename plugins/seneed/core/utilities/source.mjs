@@ -3,7 +3,8 @@
 // newlines preserved, so declaration/import matching ignores commented-out or
 // quoted text and line numbers stay exact. Block comments may nest (Kotlin, Swift).
 
-export function stripCLike(src, { nestedComments = true, tripleQuotes = true, charLiterals = true } = {}) {
+/** keepStrings: blank comments only, leaving string literals intact (API extractors read literal paths). */
+export function stripCLike(src, { nestedComments = true, tripleQuotes = true, charLiterals = true, keepStrings = false } = {}) {
   const n = src.length;
   let code = '';
   let i = 0;
@@ -52,14 +53,14 @@ export function stripCLike(src, { nestedComments = true, tripleQuotes = true, ch
         j++;
       }
       const lit = src.slice(i, j);
-      code += lit[0] + blank(lit.slice(1, -1)) + (lit.length > 1 ? lit[lit.length - 1] : '');
+      code += keepStrings ? lit : lit[0] + blank(lit.slice(1, -1)) + (lit.length > 1 ? lit[lit.length - 1] : '');
       i = j;
       continue;
     }
     if (charLiterals && c === "'") {
       const m = src.slice(i, i + 8).match(/^'(?:\\.[^']*|[^'\\\n])'/);
       if (m) {
-        code += "'" + blank(m[0].slice(1, -1)) + "'";
+        code += keepStrings ? m[0] : "'" + blank(m[0].slice(1, -1)) + "'";
         i += m[0].length;
         continue;
       }

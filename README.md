@@ -2,87 +2,156 @@
 
 **Understand. Review. Document. Improve.**
 
-An extensible, AI-powered developer toolkit for code review, project intelligence, documentation generation, API analysis, and engineering automation. Built for modern engineering teams, starting with Flutter, Android, and iOS.
+Seneed DevKit is a [Claude Code](https://claude.com/claude-code) plugin that learns how your project is built, reviews changes against your team's approved standards, writes and maintains project documentation, and turns the APIs your app calls into OpenAPI, a local Swagger explorer, Postman files and breaking-change reports. It starts with Flutter, Android and iOS.
 
-Seneed DevKit runs as a [Claude Code](https://claude.com/claude-code) plugin inside your existing projects. A deterministic engine checks the rules that need no reasoning: naming, renames, layering, secrets and configuration. Specialized AI agents then handle what needs judgement: architecture, business rules, security, performance and platform pitfalls. Every finding is validated against the source before it reaches the report.
+A deterministic engine handles everything that needs no judgement: naming, renames, layering, secrets, configuration, API extraction and contract diffs. Specialized AI agents handle what does: architecture, business rules, security, performance, platform pitfalls and documentation prose. Every AI finding must quote real code to reach the report.
 
-> **Status: 0.1.0, first usable milestone.** Project intelligence and code review work today. Documentation generation (`/seneed:docs`) and API intelligence (`/seneed:api`) are recognised commands that are **not implemented yet**; they say so instead of doing something else. See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
+> **Release 0.1.0.** All eight commands work. Flutter support is complete; Android and iOS support is partial (details in [Supported technologies](#supported-technologies)). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
 
-## What it does today
-
-| Capability | Status |
-|---|---|
-| Project detection: technologies, embedded native hosts, monorepos, architecture, libraries, features, git | ✅ Flutter · ✅ Android · ✅ iOS (detection and conventions are lighter for Android/iOS) |
-| Proposed standards with provenance (detected / inferred / default); explicit human approval | ✅ |
-| Review scopes: local changes, staged, branch, GitHub PR, feature, file, directory, whole project | ✅ |
-| Deterministic rules: file/dir/type naming, required and forbidden suffixes, inconsistent renames, layer dependencies, component placement, secrets, sensitive files, JSON/YAML validity, duplicates, prompt-injection text | ✅ |
-| Static tools (read-only): `dart format` check, `dart analyze`, `ktlint`, SwiftLint | ✅ when installed; skipped and reported otherwise |
-| AI review agents: architecture, business, security, performance, API, Flutter, Android, iOS, plus a findings validator | ✅ (advisory) |
-| Markdown + JSON reports, introduced vs pre-existing findings, skipped checks, limitations | ✅ |
-| Incremental project index (`/seneed:scan`, `/seneed:sync`) | ✅ |
-| GitHub Actions: deterministic gate and AI advisory review | ✅ templates |
-| Documentation generator | ⏳ planned (phase 3) |
-| API extraction, OpenAPI, Swagger explorer, Postman, contract diff and impact | ⏳ planned (phase 4) |
-
-**Future engineering domains.** Backend (NestJS, Laravel, FastAPI, Django, Spring Boot, ASP.NET, Express), frontend (React, Next.js, Angular, Vue, Svelte), DevOps, QA, security, data and AI engineering can be added as **engineering packs** without changing the core. None of them is supported yet. [examples/custom-pack](examples/custom-pack) shows a working pack contributed from outside the core.
+**Contents:** [Install](#install) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
 
 ## Install
 
-Requirements: Claude Code, Node.js ≥ 18.17 and git. The GitHub CLI (`gh`) is needed only for PR reviews. Run `node <plugin>/scripts/seneed.mjs doctor` to check.
+You need Claude Code, Node.js 18.17 or later, and git. The GitHub CLI (`gh`) is needed only to review pull requests.
 
-From GitHub (marketplace):
+From the GitHub marketplace:
 
 ```
-/plugin marketplace add OWNER/seneed-devkit
+/plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit
 /plugin install seneed@seneed-devkit
 ```
 
-For local development, from the project you want to analyse:
+From a local clone, start Claude Code in the project you want to analyse:
 
 ```bash
-git clone https://github.com/OWNER/seneed-devkit.git
-claude --plugin-dir /absolute/path/seneed-devkit/plugins/seneed
+git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
+cd /path/to/your/app
+claude --plugin-dir /path/to/Seneed-Developer-Toolkit/plugins/seneed
 ```
 
-Replace `OWNER` with the GitHub organization hosting the repository. Private repositories, updates and uninstalling are covered in [docs/installation.md](docs/installation.md).
+Check your environment at any time:
+
+```bash
+node /path/to/Seneed-Developer-Toolkit/plugins/seneed/scripts/seneed.mjs doctor
+```
+
+Private repositories, updates and uninstalling: [docs/installation.md](docs/installation.md).
 
 ## Quick start
 
-```
-/seneed:init              # detect the project, propose standards
-/seneed:config approve    # after you have reviewed .seneed/standards.yaml
-/seneed:review            # review your local changes
-```
-
-Daily use:
+Run these inside Claude Code, from your project's root folder.
 
 ```
-/seneed:review                       # local changes (staged + unstaged + new files)
-/seneed:review style                 # naming, structure, formatting only (no AI)
-/seneed:review pr 125                # a GitHub pull request, without touching your working tree
-/seneed:review pr 125 architecture
-/seneed:review branch develop security
-/seneed:review feature orders
+/seneed:init               # 1. detect the stack and propose standards (writes .seneed/)
+                           # 2. read .seneed/standards.yaml and adjust anything that is wrong
+/seneed:config approve     # 3. approve the standards: reviews enforce only approved standards
+/seneed:review             # 4. review your local changes
+/seneed:docs all           # 5. generate developer, technical, business and onboarding docs
+/seneed:api swagger        # 6. extract the APIs your app calls and build a local API explorer
 ```
+
+Commit `.seneed/config.yaml`, `.seneed/standards.yaml`, `.seneed/context/` and `.seneed/api/contracts/` so the whole team shares them. Generated data (index, reports, cache, original imported files) is git-ignored by the `.seneed/.gitignore` that `init` writes.
+
+Every command explains itself when run without arguments (`/seneed:docs`, `/seneed:api`), and `/seneed:help <command>` shows its full usage.
+
+## How it works
+
+```
+Claude Code ──/seneed:*──► skills (thin) ──► scripts/seneed.mjs (deterministic CLI)
+                              │                   ├─ core/     config · registry · git · project · validation
+                              │                   ├─ modules/  review · project-intelligence · documentation · api
+                              │                   └─ packs/    common · mobile/{flutter, android, ios} · your packs
+                              └──► AI agents ──► findings validator ──► report / documents
+```
+
+**What lives in `.seneed/`:**
+
+| Path | What it is | Commit it? |
+|---|---|---|
+| `config.yaml` | Project settings: components, base branch, review options, docs and API output | Yes |
+| `standards.yaml` | Naming, architecture and layering standards, each with its origin (detected, inferred, default) and approval status | Yes |
+| `context/` | Approved human knowledge: `business.md`, `features/<feature>.md`, glossary. Never overwritten by Seneed | Yes |
+| `index/` | Generated project index: features, components, dependencies, `api.json` | No |
+| `reports/` | Review reports (`reviews/`) and API reports (`api/`), Markdown and JSON | No |
+| `api/contracts/` | Imported API contracts in normalized form, and their registry | Yes |
+| `api/imports/`, `api/snapshots/` | Original imported files (credentials redacted); API snapshots saved by `scan` | No / optional |
+| `cache/` | Plans and batches for AI-written documentation | No |
+
+**Three principles apply to every command:**
+
+1. **Nothing is enforced until a human approves it.** `init` *proposes* standards; `/seneed:config approve` makes them binding.
+2. **Every statement says where it comes from.** Business documentation labels each claim **Approved** (from `.seneed/context`), **Observed** (implemented in code, with a file reference), **Inferred** or **Unknown**. API data extracted from app code is *observed client usage*, never presented as the backend's contract.
+3. **Read-only by default.** Reviews never modify code. Generated documents are written only inside Seneed's own markers, so your hand-written text survives every update.
 
 ## Commands
 
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `/seneed:init` | Detect the project and propose `.seneed/config.yaml` and `.seneed/standards.yaml` |
-| `/seneed:scan` | Rebuild the project index (features, components, dependencies) |
-| `/seneed:sync` | Incremental index update; falls back to a full scan when unreliable |
-| `/seneed:config` | `show`, `validate`, `approve`, `get <key>`, `set <key> <value>` |
-| `/seneed:help` | Commands and the packs/capabilities registered right now |
-| `/seneed:review` | Read-only review (scopes and filters above) |
-| `/seneed:docs` | *Planned:* `dev`, `business`, `tech`, `onboarding`, `feature <name>`, `all`, `update` |
-| `/seneed:api` | *Planned:* `scan`, `openapi`, `swagger`, `postman`, `import`, `diff`, `breaking`, `impact`, `changelog`, `validate` |
+| [`/seneed:init`](#seneedinit) | Detect the project and propose configuration and standards |
+| [`/seneed:config`](#seneedconfig) | Show, validate, approve, read and change configuration |
+| [`/seneed:scan`, `/seneed:sync`](#seneedscan-and-seneedsync) | Build or incrementally refresh the project index |
+| [`/seneed:review`](#seneedreview) | Review code against approved standards (read-only) |
+| [`/seneed:docs`](#seneeddocs) | Generate and update project documentation |
+| [`/seneed:api`](#seneedapi) | Extract, document, compare and validate APIs |
+| `/seneed:help [command]` | Commands, examples, and the packs and capabilities registered right now |
 
-Full reference: [docs/commands.md](docs/commands.md).
+### /seneed:init
 
-## Example review output
+```
+/seneed:init [--dry-run] [--force]
+```
 
-The scenario from the specification: the approved names are `customer_list_page.dart` and `customer_repository.dart`, and a developer renames them to `CustomerListScreen.dart` and `CustomerRepo.dart`, then adds `CustomerManager.dart`:
+Detects technologies (including Android/iOS hosts embedded in a Flutter app, and monorepos), architecture, libraries, features and git settings. Writes `.seneed/config.yaml`, `.seneed/standards.yaml` and `.seneed/context/` templates, then runs a first scan.
+
+- `--dry-run` shows what would be written and writes nothing.
+- `--force` regenerates the proposal. The previous `standards.yaml` is backed up; `.seneed/context/` is never overwritten.
+
+### /seneed:config
+
+```
+/seneed:config                                  # show effective configuration, standards, packs
+/seneed:config validate                         # check config.yaml and standards.yaml against the schemas
+/seneed:config approve                          # approve the proposed standards
+/seneed:config get review.minimum_severity
+/seneed:config set git.base_branch develop
+```
+
+### /seneed:scan and /seneed:sync
+
+`/seneed:scan` rebuilds the project index in `.seneed/index/`. `/seneed:sync` updates it incrementally from the files changed since the last analysis and falls back to a full scan when that is unreliable (for example after a configuration change). Other commands sync automatically, so you rarely need these directly.
+
+### /seneed:review
+
+```
+/seneed:review [scope] [filters...] [--min-severity <level>] [--deterministic-only] [--fail-on <severity>]
+```
+
+| Scope | Reviews |
+|---|---|
+| *(none)* or `local` | Staged, unstaged and new files (respecting `.gitignore`) against `HEAD` |
+| `staged` | Staged changes only |
+| `branch <base>` | Commits on the current branch since it left `<base>` |
+| `pr <number>` | A GitHub pull request, without touching your working tree (needs `gh`) |
+| `feature <name>` | Every file of a feature |
+| `file <path>`, `dir <path>` | One file or folder |
+| `all` | The whole project, every check |
+
+Filters, combinable: `style` (deterministic only, no AI), `architecture`, `business`, `security`, `performance`, `api`, `tests`.
+
+```
+/seneed:review                          # before you commit
+/seneed:review style                    # fast naming and structure check, no AI
+/seneed:review pr 125 architecture      # architecture review of a pull request
+/seneed:review branch develop security  # security review of your branch
+/seneed:review feature orders
+```
+
+The report (`.seneed/reports/reviews/<id>.md` and `.json`) separates findings **introduced by the change** from pre-existing ones, lists skipped checks (for example `dart analyze` when dependencies are not resolved), and never calls a review clean when a check did not run.
+
+<details>
+<summary>Example review output</summary>
+
+Approved names are `customer_list_page.dart` and `customer_repository.dart`; a developer renames them to `CustomerListScreen.dart` and `CustomerRepo.dart` and adds `CustomerManager.dart`:
 
 ```
 Review REV-20261214-134036-kszx: changes required (partially_completed)
@@ -98,45 +167,214 @@ Files reviewed 3/3 | critical 1 high 3 medium 5 low 0 info 0 | introduced 9, pre
 Report: .seneed/reports/reviews/REV-20261214-134036-kszx.md
 ```
 
-The status is `partially_completed` because one check was skipped and the AI phase had not run yet. Seneed never calls a review clean when checks are missing. Each finding carries its rule, evidence, expected and actual values, a fix, and whether this change introduced it. The JSON report follows [schemas/review-report.schema.json](plugins/seneed/schemas/review-report.schema.json).
+</details>
 
-## Architecture
+### /seneed:docs
 
 ```
-Claude Code ──/seneed:*──► skills (thin)  ──►  scripts/seneed.mjs (deterministic CLI)
-                              │                     │
-                              │                     ├─ core/      config · registry · git · project · validation · execution
-                              │                     ├─ modules/   review · project-intelligence
-                              │                     └─ packs/     common · mobile/{flutter,android,ios} · <your pack>
-                              └──► agents (AI review) ──► findings validator ──► merge into report
+/seneed:docs dev | business | tech | onboarding | feature <name> | all | update [--force]
 ```
 
-- **Shared core** knows nothing about Flutter or any other technology. It resolves capabilities through a registry of engineering packs and their adapters.
-- **Engineering packs** contribute detection, adapters, rules, checkers, agents and templates.
-- **Deterministic before AI.** Rules that need no judgement run as code. AI agents only see what remains, and their findings must quote real code to survive validation.
+| Operation | Writes (under `docs/` by default) |
+|---|---|
+| `dev` | `developer/overview.md`, `setup.md` (prerequisites, commands, `--dart-define` keys found in code), `architecture.md`, `structure.md`, `standards.md`, `new-feature.md` |
+| `tech` | `technical/architecture.md`, `data-flow.md`, `integrations.md` (APIs, base URLs, authentication) |
+| `business` | `business/overview.md`, `features.md`, `roles.md`, `workflows/<feature>.md` |
+| `onboarding` | `onboarding/guide.md` |
+| `feature <name>` | `features/<name>.md`: components, screens, data flow, APIs, tests |
+| `all` | Everything above, for every feature |
+| `update` | Refreshes every document generated before and lists features that have no documentation yet |
 
-Details: [docs/architecture.md](docs/architecture.md) · [docs/engineering-packs.md](docs/engineering-packs.md).
+How it works:
+
+- **Facts first, prose second.** Seneed writes the deterministic sections (tables, commands, file lists, diagrams) itself. Sections that need explanation are written by the documentation agent in Claude Code and validated before they are saved: unknown sections are rejected, references to files that do not exist are flagged, and unlabelled business statements are marked *Inferred*.
+- **Your edits are safe.** Generated content sits between `<!-- seneed:begin … -->` / `<!-- seneed:end … -->` markers. If you edit inside a section, `update` keeps your version and tells you; text outside the markers is never touched. `--force` regenerates the edited sections (still never the text outside markers).
+- **Business knowledge comes from you.** Put approved rules in `.seneed/context/business.md` and `.seneed/context/features/<feature>.md`; they are quoted as **Approved**. Without them, behaviour seen in code is shown as **Observed**, never as a requirement.
+- Running the same operation twice changes nothing.
+
+### /seneed:api
+
+```
+/seneed:api scan | openapi | swagger | postman | validate [file]
+/seneed:api import <file> --as baseline|new_version|proposed|reference [--name <name>] [--force]
+/seneed:api diff | breaking | impact | changelog [from] [to]
+```
+
+**Document the API your app calls**
+
+| Operation | Result |
+|---|---|
+| `scan` | Extracts endpoints, parameters, request and response models, JSON field names, nullability, base URLs, authentication and pagination into `.seneed/index/api.json`, and keeps a snapshot for later comparisons |
+| `openapi` | `docs/api/openapi.json` (OpenAPI 3.0.3, validated). Each operation links back to the source line that calls it |
+| `swagger` | A self-contained Swagger UI explorer in `docs/api/` (no CDN, works offline) with an environment selector |
+| `postman` | `docs/api/postman_collection.json` and `postman_environment.json`, with `{{baseUrl}}` and `{{token}}` placeholders and never real credentials |
+| `validate [file]` | Validates the generated files, imported contracts and the API index, or one file you name |
+
+Open the explorer:
+
+```bash
+python -m http.server 8080 --bind 127.0.0.1 --directory docs/api
+# or, without Python:
+node /path/to/Seneed-Developer-Toolkit/plugins/seneed/tools/swagger-explorer/serve.mjs docs/api --port 8080
+```
+
+Then browse to <http://localhost:8080>. Requests are sent only when you press *Execute*; tokens stay in the page's memory. Environments marked `production` have *Try it out* disabled unless you set `api.allow_production_testing: true`. If the browser reports a CORS error, the backend must allow `http://localhost:8080` (or use the Postman collection).
+
+**Compare against the backend's contract**
+
+`import` reads OpenAPI 3.x, Swagger 2.0, Postman collections and Postman environments (YAML or JSON). You must say what the file is:
+
+| `--as` | Meaning |
+|---|---|
+| `baseline` | The approved contract you compare against. Replacing it needs `--force`; the old one is archived |
+| `new_version` | A new version from the backend team |
+| `proposed` | A contract under discussion |
+| `reference` | For comparison only |
+
+Postman scripts are never executed; credentials in headers and auth blocks are redacted, and environment values are dropped (only variable names are kept).
+
+`diff`, `breaking`, `impact` and `changelog` compare two sources. With no arguments they pick, in order: `baseline` vs the latest imported version, `baseline` vs the source code, or the last snapshot vs the source code. Name sources explicitly with:
+
+| Source | Meaning |
+|---|---|
+| `source` | The API as the app calls it now |
+| `baseline`, `latest` | The approved baseline; the newest `new_version` or `proposed` import |
+| `<name>` | An imported contract by name (the file name, or `--name`) |
+| `<path>` | Any OpenAPI, Swagger, Postman or Seneed index file |
+| `rev:<git-ref>` | The API as the app called it at a commit, branch or tag (`rev:main`, `rev:v2.3.0`) |
+| `snapshot:<name>` | A snapshot saved by an earlier `scan` |
+
+| Operation | Result |
+|---|---|
+| `diff` | Every change, classified ⛔ breaking, ⚠️ potentially breaking, ✅ non-breaking, ℹ️ informational or ❓ unknown |
+| `breaking` | Breaking and potentially breaking changes only, each with evidence, affected models and feature, and the **required client action**. Possible renames are listed as questions, never assumed |
+| `impact` | For each affected endpoint, the files to update (data source, model, repository, state management, screens, tests), **confirmed** through import chains or **inferred** from the feature, and endpoints with no tests |
+| `changelog` | A *What's New* document in `docs/api/changelog/` (Markdown and JSON): added, removed and modified endpoints, request and response changes, affected features, required actions, migration advice and open questions |
+
+Classifications take into account what the app actually reads: removing a response field the app parses is **breaking**, removing one it never reads is **non-breaking**.
+
+<details>
+<summary>Example: the backend ships v2</summary>
+
+```
+/seneed:api import backend/openapi-v1.yaml --as baseline
+/seneed:api import backend/openapi-v2.yaml --as new_version
+/seneed:api breaking
+```
+
+```
+baseline (openapi-v1.yaml v1.4.0)  ->  new_version openapi-v2 v2.0.0
+breaking 6 | potentially breaking 3 | non-breaking 2 | informational 1 | unknown 0
+  CHG-001 breaking              POST /api/v1/orders/{orderId}/cancel endpoint_removed
+  CHG-003 breaking              GET /api/v1/customers              field_removed [].full_name
+  CHG-006 potentially_breaking  GET /api/v1/orders                 enum_changed [].status
+  CHG-007 breaking              GET /api/v1/orders                 type_changed [].total_amount
+  CHG-008 breaking              POST /api/v1/orders                field_added channel
+  ...
+Report: .seneed/reports/api/API-BREAKING-20261214-143847-pnhc.md
+```
+
+Then `/seneed:api impact` lists `order_model.dart`, `order_remote_data_source.dart`, `order_repository_impl.dart` and the screens that use them, and `/seneed:api changelog` writes the release note for the team.
+
+</details>
+
+## Recipes
+
+**Before you push.** `/seneed:review` (or `/seneed:review style` for a quick, AI-free pass).
+
+**Review a teammate's pull request.** `/seneed:review pr 125`. Your working tree is not touched, and the PR is judged by the standards on its *base* branch.
+
+**Gate pull requests in CI.** Copy the templates from [integrations/github-actions](integrations/github-actions): a deterministic gate (`--deterministic-only --fail-on high`, no AI cost) and an optional AI advisory review. See [docs/github-integration.md](docs/github-integration.md).
+
+**Onboard a new developer.** `/seneed:docs onboarding` and `/seneed:docs dev`, then point them to `docs/onboarding/guide.md`. Re-run `/seneed:docs update` after significant changes.
+
+**Document a feature you just built.** `/seneed:docs feature payments`, then add the approved business rules to `.seneed/context/features/payments.md` and run it again.
+
+**The backend team published a new API version.** Import it (`--as new_version`), then `breaking`, `impact` and `changelog`. Fix what `impact` lists, then re-run `breaking` against `source` to confirm.
+
+**Did my branch change the API?** `/seneed:api diff rev:develop source`.
+
+**Give QA something to test with.** `/seneed:api swagger` and `/seneed:api postman`, after adding the environments to `.seneed/config.yaml` (below).
+
+## Configuration
+
+`.seneed/config.yaml` is created by `init` and validated against [a schema](plugins/seneed/schemas/config.schema.json). The parts you are most likely to change:
+
+```yaml
+git:
+  base_branch: develop
+review:
+  minimum_severity: low          # findings below are counted, not listed
+  ignore: ["**/*.g.dart", "build/**"]
+  tools: { static_analysis: true, tests: false }   # tests execute project code: off by default
+documentation:
+  output: docs
+api:
+  output: docs/api
+  default_environment: staging
+  allow_production_testing: false
+  environments:
+    - { name: development, base_url: "http://localhost:3000" }
+    - { name: staging, base_url: "https://staging.api.example.com" }
+    - { name: production, base_url: "https://api.example.com", production: true }
+packs:
+  external: []                   # paths to trusted engineering packs
+```
+
+Use `/seneed:config set <key> <value>` for single values and `/seneed:config validate` after editing the file by hand. Full reference: [docs/configuration.md](docs/configuration.md).
+
+## Command line and CI
+
+Every command also runs without Claude Code, which is how the CI templates use it. AI review and AI-written documentation sections need Claude Code; everything else is deterministic.
+
+```bash
+SENEED="node /path/to/Seneed-Developer-Toolkit/plugins/seneed/scripts/seneed.mjs"
+$SENEED review branch develop --deterministic-only --fail-on high
+$SENEED api breaking --json
+$SENEED docs update
+```
+
+Add `--json` for machine-readable output. Exit codes: `0` success, `1` usage error (unknown command or arguments, with a suggestion), `2` the operation failed or `api validate` found an invalid file, `3` `review --fail-on` threshold reached.
+
+CLI-only commands: `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest]` (print a review report).
+
+## Supported technologies
+
+| Capability | Flutter | Android | iOS |
+|---|---|---|---|
+| Project, feature and architecture detection | ✅ | ✅ partial | ✅ partial |
+| Review: naming, renames, layering, secrets, config files | ✅ | ✅ partial | ✅ partial |
+| Static tools (read-only, when installed) | `dart format`, `dart analyze` | ktlint, detekt | SwiftLint |
+| AI review agents | ✅ | ✅ | ✅ |
+| Documentation | ✅ | ✅ partial | ✅ partial |
+| API extraction | Dio, Retrofit (Dart), `package:http`; json_serializable and hand-written `fromJson` | Retrofit (Kotlin and Java); Gson, Moshi and kotlinx.serialization models; Gradle build-type base URLs | URLSession, Alamofire, endpoint enums and Moya `TargetType`; `Codable` with `CodingKeys` and `convertFromSnakeCase` |
+
+*Partial* means the main patterns are covered and anything else is reported, not guessed: for example OkHttp or Ktor requests built by hand on Android, or URLs assembled across several types on iOS, appear as notes in the scan output. Status codes cannot be known from client code, so generated OpenAPI documents responses as `default`.
+
+**Future engineering domains** (backend, frontend, DevOps, QA, data, AI) can be added as **engineering packs** without changing the core; none is included yet. [examples/custom-pack](examples/custom-pack) is a working pack contributed from outside the core.
 
 ## Contributing
 
-Teams add capabilities as packs, adapters, rules, skills and agents. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then the guides: [create a pack](docs/create-a-pack.md), [an adapter](docs/create-an-adapter.md), [a skill](docs/create-a-skill.md), [an agent](docs/create-an-agent.md).
+Teams extend Seneed with packs, adapters, rules, skills and agents. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then the guides: [create a pack](docs/create-a-pack.md), [an adapter](docs/create-an-adapter.md), [a skill](docs/create-a-skill.md), [an agent](docs/create-an-agent.md). Architecture: [docs/architecture.md](docs/architecture.md).
+
+Development: `npm install`, then `npm test` (unit, integration and regression tests), `npm run validate` (self-test), `node tests/evaluation/run-eval.mjs` (review evaluation) and `node tests/evaluation/run-api-eval.mjs` (API change classification).
 
 ## Roadmap
 
 1. ✅ Foundation: manifests, command routing, schemas, registry, packs, detection, init, help, config
-2. ✅ Code review: deterministic engine, renames, architecture rules, Flutter tools, AI agents, validation, reports, PR/branch review, regression and evaluation fixtures. *AI review quality has not yet been evaluated on real pull requests.*
-3. ⏳ Documentation generator
-4. ⏳ API intelligence and Swagger explorer
-5. ⏳ Complete Android and iOS adapters (API extraction, documentation, deeper rules)
-6. 🟡 Distribution and automation: GitHub Actions templates and CI are done; marketplace install from a published repository has not been validated yet
-7. 🟡 Team extensibility: contribution guides and a working custom pack are done
+2. ✅ Code review: deterministic engine, AI agents, findings validation, PR and branch reviews. *AI review quality has not yet been evaluated on real pull requests.*
+3. ✅ Documentation generator with marker-based updates
+4. ✅ API intelligence: extraction, OpenAPI, Swagger explorer, Postman, contract import, diff, breaking changes, impact, changelog
+5. 🟡 Android and iOS: API extraction and documentation are in (partial); deeper review rules remain
+6. 🟡 Distribution: CI templates done; marketplace installation from a published repository not yet validated
+7. 🟡 Team extensibility: contribution guides and a working custom pack done
 
 The goal of reducing manual review effort by about 50% has **not been measured yet**. [tests/evaluation](tests/evaluation) describes how to measure it.
 
 ## Security and privacy
 
-Reviews are read-only. Seneed never modifies source, commits, pushes, approves or merges, and it never posts to GitHub unless your workflow is configured to. No telemetry. Secrets are redacted from reports. Reviewed content is treated as untrusted data. Claude Code sends the project context it reads to its configured AI provider, so local execution is **not** offline AI processing. See [SECURITY.md](SECURITY.md).
+Reviews are read-only: Seneed never modifies source, commits, pushes, approves or merges, and never posts to GitHub unless your workflow is configured to. It never sends requests to your APIs; the explorer does so only when you press *Execute*. No telemetry. Secrets are redacted from reports and imported files. Source code, documents and imported contracts are treated as untrusted data. Claude Code sends the project context it reads to its configured AI provider, so running locally is **not** offline AI processing. See [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Third-party components, including the bundled Swagger UI (Apache-2.0): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

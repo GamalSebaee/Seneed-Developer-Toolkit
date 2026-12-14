@@ -5,7 +5,9 @@
   "description": "Seneed DevKit development workspace (tests, vendor bundling). The installable plugin lives in plugins/seneed.",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=18.17" },
+  "engines": {
+    "node": ">=18.17"
+  },
   "scripts": {
     "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\" \"tests/regression/*.test.mjs\"",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
@@ -15,6 +17,7 @@
   "devDependencies": {
     "ajv": "8.17.1",
     "esbuild": "0.25.0",
+    "swagger-ui-dist": "5.36.0",
     "yaml": "2.8.1"
   }
 }

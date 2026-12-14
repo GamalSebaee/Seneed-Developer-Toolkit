@@ -4,8 +4,8 @@ _Last updated: 2026-12-14 · toolkit 0.1.0_
 
 ## Current phase
 
-**Phase 2 (Code Review) complete for the deterministic engine and the AI orchestration
-contract.** This is the first usable release milestone. Phases 3–4 have not started.
+**Phases 3 (Documentation) and 4 (API intelligence) complete; phase 5 partially done** (API
+extraction and documentation facts for Android and iOS). All eight commands are implemented.
 
 ## Phase status
 
@@ -13,9 +13,9 @@ contract.** This is the first usable release milestone. Phases 3–4 have not st
 |---|---|---|
 | 1 Foundation | ✅ Done | Manifests, routing, schemas, registry, packs, detection, init, help, config, Flutter adapter |
 | 2 Code review | ✅ Done* | *AI review quality is not yet evaluated on real PRs (see Known limitations) |
-| 3 Documentation | ⏳ Not started | `/seneed:docs` routes and reports "planned"; `documentation-writer` agent contract exists |
-| 4 API intelligence | ⏳ Not started | `/seneed:api` routes and reports "planned"; `api-index.schema.json` defined |
-| 5 Android / iOS expansion | 🟡 Partial | Detection, naming, renames, classification, layer rules (Android), ktlint / SwiftLint; no API extraction or docs |
+| 3 Documentation | ✅ Done | dev, business, tech, onboarding, feature, all, update; markers preserve manual edits; AI sections via plan + `docs-apply`. *AI prose quality not yet reviewed on real projects* |
+| 4 API intelligence | ✅ Done | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate; lossless OpenAPI and Postman round trips |
+| 5 Android / iOS expansion | 🟡 Partial | Done: detection, naming, renames, classification, layer rules (Android), ktlint / SwiftLint, API extraction (Retrofit; URLSession, Alamofire, Moya), documentation facts. Remaining: deeper platform rules, feature/placement conventions, iOS module layering |
 | 6 Distribution and automation | 🟡 Partial | Marketplace + plugin manifests validated by `claude plugin validate`; CI (3 OS × Node 18/22) and release workflows; Actions templates. Not done: install from a published GitHub repo, update flow |
 | 7 Team extensibility | 🟡 Mostly done | Pack, adapter, skill and agent guides; working external pack (`examples/custom-pack`) with tests |
 
@@ -47,16 +47,22 @@ contract.** This is the first usable release milestone. Phases 3–4 have not st
 - AI orchestration: deterministic agent selection, context bundle, 8 shared + 3 platform
   agents, findings validator agent, deterministic merge validation
 - GitHub Actions templates, CI, release workflow, issue and PR templates
-- Tests: 54 automated tests (unit 28, integration 16, regression 10) and a deterministic
-  evaluation harness
+- Documentation module: facts from the index and adapters (`documentationFacts`), document
+  specs, marker-based merge with hand-edit detection, AI plans and validated `docs-apply`
+- API module: extractors per technology (Dart, Kotlin/Java, Swift) into the normalized index;
+  OpenAPI 3.0.3 and Postman generation; OpenAPI/Swagger 2.0/Postman importers with credential
+  redaction; diff with client-usage-aware classification, migrations and rename hints; impact
+  through import chains; changelog; validation; snapshots and `rev:` comparisons
+- Swagger explorer: Swagger UI 5.36.0 bundled locally, environment selector, production lock,
+  static server (`tools/swagger-explorer/serve.mjs`)
+- Tests: 69 automated tests (unit 34, integration 25, regression 10), a deterministic review
+  evaluation and an API change evaluation
 
 ## Pending tasks
 
-- Phase 3: documentation module (dev, business, tech, onboarding, feature, all, update),
-  templates, preservation markers, Mermaid diagrams
-- Phase 4: API extraction (Dio/Retrofit/http, then Android and iOS), OpenAPI 3.0.3, Swagger
-  explorer (pinned, locally bundled Swagger UI), Postman collections, import, diff, breaking,
-  impact, changelog, validate
+- API extraction beyond the covered clients: OkHttp/Ktor built by hand (Android), URLs assembled
+  across types (iOS), Objective-C; request/response models for endpoint-enum cases
+- Review AI-written documentation on real projects
 - Phase 5: Android and iOS feature/placement conventions, platform-specific deterministic rules,
   iOS module-level layering
 - Navigation index (`index/navigation.json`)
@@ -78,8 +84,11 @@ contract.** This is the first usable release milestone. Phases 3–4 have not st
 | 8 | AI findings need verbatim evidence; fabricated evidence is rejected | Evidence-based findings; validation is deterministic and auditable |
 | 9 | Static tools only on working-tree scopes; build and test tools never auto-run | Running them on other revisions needs a checkout; build scripts and tests execute project code |
 | 10 | Repository prefix from `git rev-parse --show-prefix` | Robust against Windows 8.3 short paths and symlinks (found by tests) |
-| 11 | Spec layout adjustments: `modules/documentation`, `modules/api`, `tools/*` not created yet | No empty placeholders; they arrive with phases 3–4 |
+| 11 | API extraction lives in adapters (`packs/<domain>/<tech>/extractors`); everything after the normalized index is shared | New technologies get OpenAPI, Postman, diff and impact for free |
 | 12 | `review all` = whole-project scope with all checks | The spec lists it next to scopes; filters cover the "all checks" sense |
+| 13 | Postman generation and contract diffs implemented in Seneed, not openapi-to-postman / oasdiff | Classification must use the fields the app reads; no extra runtime dependencies |
+| 14 | `import` requires `--as`; replacing the baseline requires `--force` and archives it | Which contract is authoritative is a human decision |
+| 15 | Generated documents are merged by section markers with content hashes | Re-running never destroys hand-written text; edits are detected, not guessed |
 
 ## Supported capabilities (0.1.0)
 
@@ -99,6 +108,10 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
   syntax (macros, very complex generics) may be misclassified.
 - Android and iOS support is partial (see the table above). Swift module imports cannot be
   checked by path-based layer rules.
+- API data extracted from client code is observed usage, not the backend contract; status codes
+  are unknown and documented as `default`. Postman examples cannot carry enums, so enum
+  differences against a Postman import are reported as non-breaking.
+- The Swagger explorer is subject to the backend's CORS policy.
 - Static tools run only for working-tree scopes; PR/branch reviews list them as skipped.
 - Business review depends on documented rules; without them it only produces clarification requests.
 - Rename detection for uncommitted moves uses ≥ 50% line similarity.
@@ -108,12 +121,13 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  54 tests, 54 pass, 0 fail
+npm test                                  69 tests, 69 pass, 0 fail
 node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 28 rules, 15 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed
 claude plugin validate .                  passed (marketplace)
-node tests/evaluation/run-eval.mjs        5 synthetic cases: 14/14 detected, 0 missed, 0 false positives, 0 duplicates, mean 2.4 s
+node tests/evaluation/run-eval.mjs        5 synthetic cases: 14/14 detected, 0 missed, 0 false positives, 0 duplicates, mean 2.3 s
+node tests/evaluation/run-api-eval.mjs    11 synthetic cases: 16/16 correctly classified, 0 misclassified, 0 missed, 0 unexpected
 ```
 
 The evaluation cases are synthetic seeded issues, not real pull requests.
@@ -122,6 +136,8 @@ The evaluation cases are synthetic seeded issues, not real pull requests.
 
 1. Load the plugin in Claude Code (`claude --plugin-dir …/plugins/seneed`) on a real Flutter
    project and run `/seneed:init`, `/seneed:config approve` and `/seneed:review`, including the AI phase.
-2. Publish the repository, then validate `/plugin marketplace add OWNER/seneed-devkit` and updates.
+2. Publish the repository, then validate `/plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit` and updates.
 3. Run the AI evaluation protocol on about 20 real PRs per team.
-4. Start phase 3 (documentation), then phase 4 (API intelligence and Swagger explorer).
+4. Run `/seneed:docs all` and `/seneed:api` on a real project and review the generated documents
+   and API files with the team.
+5. Finish phase 5: deeper Android and iOS review rules and conventions.
