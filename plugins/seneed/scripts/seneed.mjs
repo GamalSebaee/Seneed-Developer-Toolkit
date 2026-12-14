@@ -294,7 +294,7 @@ async function main() {
 
   if (command === 'setup') {
     const targets = [];
-    const o = { launcher: 'npx', source: undefined, dryRun: false, force: false };
+    const o = { launcher: 'auto', source: undefined, dryRun: false, force: false };
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
       if (a === '--launcher') o.launcher = rest[++i];
@@ -303,7 +303,7 @@ async function main() {
       else if (a.startsWith('--source=')) o.source = a.slice(9);
       else if (a === '--dry-run') o.dryRun = true;
       else if (a === '--force') o.force = true;
-      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher npx|local] [--source <npm spec>] [--dry-run] [--force]`, 1);
+      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher auto|global|npx|local] [--source <npm spec>] [--dry-run] [--force]`, 1);
       else targets.push(a.toLowerCase());
     }
     const { setupAgents } = await import('../modules/integrations/setup.mjs');
@@ -315,7 +315,7 @@ async function main() {
     }
     print(res, [
       `Seneed setup${res.dry_run ? ' (dry run: nothing written)' : ''} for: ${res.agents.join(', ')}`,
-      `MCP server: ${[res.launcher.command, ...res.launcher.args].join(' ')}`,
+      `MCP server (${res.launcher.kind}): ${[res.launcher.command, ...res.launcher.args].join(' ')}`,
       ...res.written.map((f) => `  ${res.dry_run ? 'would write' : 'written  '} ${f}`),
       ...(res.unchanged.length ? [`  unchanged  ${res.unchanged.length} file(s)`] : []),
       ...res.skipped.map((x) => `  skipped    ${x.file}: ${x.reason}`),

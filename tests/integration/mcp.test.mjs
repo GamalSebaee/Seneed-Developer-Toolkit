@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { tempProject, cli, read, write, commitAll, initApproved, cleanup, FLUTTER_EXAMPLE, PLUGIN_ROOT } from '../helpers.mjs';
+import { setupAgents, isGlobalInstall } from '../../plugins/seneed/modules/integrations/setup.mjs';
 
 const SERVER = path.join(PLUGIN_ROOT, 'mcp', 'server.mjs');
 
@@ -138,7 +139,9 @@ test('setup: writes agent files, merges existing configs, keeps user content, is
     assert.match(agents, /seneed_review/);
     const cursor = JSON.parse(read(dir, '.cursor/mcp.json'));
     assert.deepEqual(Object.keys(cursor.mcpServers), ['other', 'seneed']);
-    assert.deepEqual(cursor.mcpServers.seneed.args, ['-y', '--package=github:GamalSebaee/Seneed-Developer-Toolkit', 'seneed-mcp']);
+    const npxArgs = ['-y', '--package=github:GamalSebaee/Seneed-Developer-Toolkit', 'seneed-mcp'];
+    assert.equal(r.json.launcher.kind, 'npx', 'a clone defaults to npx');
+    assert.deepEqual(cursor.mcpServers.seneed, { ...(process.platform === 'win32' ? { command: 'cmd', args: ['/c', 'npx', ...npxArgs] } : { command: 'npx', args: npxArgs }), env: { SENEED_PROJECT_ROOT: '${workspaceFolder}' } });
     assert.equal(read(dir, '.vscode/mcp.json'), '{\n  // comment\n  "servers": {}\n}\n', 'JSON with comments is never rewritten');
     assert.ok(r.json.manual.some((m) => m.agent === 'copilot' && m.snippet.includes('seneed-mcp')));
     assert.ok(r.json.manual.some((m) => m.agent === 'codex' && m.snippet.startsWith('codex mcp add seneed --')));
@@ -180,6 +183,26 @@ test('setup: the generated MCP configuration starts a working server (local laun
     });
     p.stdin.end();
     assert.equal(out.result.serverInfo.name, 'seneed');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('setup: launchers for a global npm install, npx and Windows', () => {
+  const dir = tempProject(null, { gitInit: false });
+  try {
+    assert.equal(isGlobalInstall('/usr/lib/node_modules/seneed/plugins/seneed'.split('/').join(path.sep)), true);
+    assert.equal(isGlobalInstall('C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\seneed\\plugins\\seneed'.split('\\').join(path.sep)), true);
+    assert.equal(isGlobalInstall('/home/me/.npm/_npx/1a2b/node_modules/seneed/plugins/seneed'.split('/').join(path.sep)), false, 'a temporary npx copy is not an install');
+    assert.equal(isGlobalInstall(PLUGIN_ROOT), false, 'a clone is not an install');
+    const mac = setupAgents({ projectRoot: dir, targets: ['cursor'], launcher: 'global', platform: 'darwin', dryRun: true });
+    assert.deepEqual([mac.launcher.command, mac.launcher.args], ['seneed-mcp', []]);
+    const win = setupAgents({ projectRoot: dir, targets: ['cursor'], launcher: 'global', platform: 'win32', dryRun: true });
+    assert.deepEqual([win.launcher.command, win.launcher.args], ['cmd', ['/c', 'seneed-mcp']]);
+    assert.ok(win.notes.some((n) => n.includes('npm install -g seneed')));
+    const npx = setupAgents({ projectRoot: dir, targets: ['codex'], launcher: 'npx', platform: 'linux', dryRun: true });
+    assert.equal(npx.manual[0].snippet, 'codex mcp add seneed -- npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed-mcp');
+    assert.throws(() => setupAgents({ projectRoot: dir, launcher: 'docker' }), /--launcher must be one of/);
   } finally {
     cleanup(dir);
   }

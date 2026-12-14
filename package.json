@@ -1,14 +1,38 @@
 {
-  "name": "seneed-devkit",
+  "name": "seneed",
   "version": "0.1.0",
-  "private": true,
-  "description": "Seneed DevKit: project-aware code review, documentation and API intelligence for any AI coding agent (MCP server, CLI, Claude Code plugin).",
-  "type": "module",
-  "license": "MIT",
+  "description": "Project-aware code review, documentation and API intelligence (OpenAPI, Swagger, Postman, breaking changes) for any AI coding agent: MCP server, CLI and Claude Code plugin. Flutter, Android, iOS.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "ai-agents",
+    "code-review",
+    "documentation",
+    "openapi",
+    "swagger",
+    "postman",
+    "api",
+    "flutter",
+    "android",
+    "ios",
+    "cursor",
+    "copilot",
+    "claude-code",
+    "gemini-cli",
+    "codex",
+    "windsurf"
+  ],
+  "homepage": "https://github.com/GamalSebaee/Seneed-Developer-Toolkit#readme",
+  "bugs": {
+    "url": "https://github.com/GamalSebaee/Seneed-Developer-Toolkit/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git"
   },
+  "license": "MIT",
+  "author": "Gamal Sebaee",
+  "type": "module",
   "bin": {
     "seneed": "plugins/seneed/scripts/seneed.mjs",
     "seneed-mcp": "plugins/seneed/mcp/server.mjs"
@@ -22,11 +46,15 @@
   "engines": {
     "node": ">=18.17"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\" \"tests/regression/*.test.mjs\"",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "vendor": "node scripts/build-vendor.mjs",
-    "validate": "node plugins/seneed/scripts/seneed.mjs selftest"
+    "validate": "node plugins/seneed/scripts/seneed.mjs selftest",
+    "prepublishOnly": "node plugins/seneed/scripts/seneed.mjs selftest && node plugins/seneed/scripts/sync-pack-agents.mjs --check"
   },
   "devDependencies": {
     "ajv": "8.17.1",

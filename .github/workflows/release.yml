@@ -1,11 +1,17 @@
 name: release
 
+# Push a tag like v0.2.0 (matching package.json, plugin.json and marketplace.json) to
+# test, create the GitHub release and publish the `seneed` package to npm.
+# npm publishing needs the repository secret NPM_TOKEN (an npm "Automation" or
+# granular access token with publish rights); without it the publish step is skipped.
+
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: write
+  id-token: write # npm provenance
 
 jobs:
   release:
@@ -15,15 +21,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Tag matches plugin and marketplace versions
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package, plugin and marketplace versions
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          node -e "const p=require('./plugins/seneed/.claude-plugin/plugin.json');const m=require('./.claude-plugin/marketplace.json');if(p.version!=='$TAG'||m.plugins[0].version!=='$TAG'){console.error('version mismatch: tag $TAG, plugin '+p.version+', marketplace '+m.plugins[0].version);process.exit(1)}"
+          node -e "const n=require('./package.json');const p=require('./plugins/seneed/.claude-plugin/plugin.json');const m=require('./.claude-plugin/marketplace.json');const v={package:n.version,plugin:p.version,marketplace:m.plugins[0].version};if(Object.values(v).some((x)=>x!=='$TAG')){console.error('version mismatch: tag $TAG, '+JSON.stringify(v));process.exit(1)}"
       - run: node plugins/seneed/scripts/seneed.mjs selftest
       - run: npm test
+      - name: Package contents
+        run: npm pack --dry-run
       - name: Create GitHub release from CHANGELOG
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           awk "/^## \\[${GITHUB_REF_NAME#v}\\]/{f=1;next}/^## \\[/{f=0}f" CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN is not set: skipping npm publish."
+            exit 0
+          fi
+          npm publish --provenance --access public

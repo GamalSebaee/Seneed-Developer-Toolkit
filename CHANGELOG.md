@@ -13,8 +13,11 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - `seneed setup`: writes `AGENTS.md` and per-agent MCP configs and commands for Cursor, GitHub
   Copilot (VS Code), Gemini CLI and Windsurf, prints the user-level step for Windsurf and Codex,
   and optionally configures Claude Code without the plugin. Merges existing files.
-- npm `bin` entries (`seneed`, `seneed-mcp`): run with
-  `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed`.
+- npm package `seneed` with `seneed` and `seneed-mcp` commands: `npm install -g seneed`, then
+  `seneed setup`; no clone or npx needed. `setup` detects a global install and configures agents
+  to start the installed server (`--launcher auto|global|npx|local`; `cmd /c` on Windows).
+- Release workflow publishes to npm (with provenance) when `NPM_TOKEN` is set, after checking
+  that the tag matches the package, plugin and marketplace versions.
 - `/seneed:docs`: developer, business, technical, onboarding and per-feature documentation,
   `all` and `update`. Deterministic sections plus AI-written sections planned for the
   `documentation-writer` agent and applied with `docs-apply` (validated: planned sections only,

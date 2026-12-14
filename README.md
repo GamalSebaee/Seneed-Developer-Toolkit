@@ -18,13 +18,17 @@ You need Node.js 18.17 or later and git, plus an AI coding agent. The GitHub CLI
 
 ### Cursor, Copilot, Windsurf, Codex, Gemini and other agents
 
-From your project's root folder:
+Install Seneed once per machine, then connect each project:
 
 ```bash
-npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup
+npm install -g seneed     # once per machine
+cd /path/to/your/app
+seneed setup              # once per project
 ```
 
-This adds Seneed's MCP server to each agent's project configuration, an `AGENTS.md` section explaining how to use it, and commands in each agent's own format (for example `/seneed-review` in Cursor and Copilot, `/seneed:review` in Gemini CLI). Windsurf and Codex keep MCP servers in user settings, so `setup` prints the one entry or command to add. Reload the agent, then ask it to *run seneed_help*. Then ask in plain words ("review my changes with Seneed") or use the commands; the steps below are the same, through the agent instead of slash commands.
+No clone and no `npx` are needed. If the npm package is not available to you yet, install the same thing straight from GitHub: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`. To try Seneed without installing anything, `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup` also works. Update with `npm update -g seneed`.
+
+`setup` adds Seneed's MCP server to each agent's project configuration, an `AGENTS.md` section explaining how to use it, and commands in each agent's own format (for example `/seneed-review` in Cursor and Copilot, `/seneed:review` in Gemini CLI). Windsurf and Codex keep MCP servers in user settings, so `setup` prints the one entry or command to add. Reload the agent, then ask it to *run seneed_help*. Then ask in plain words ("review my changes with Seneed") or use the commands; the steps below are the same, through the agent instead of slash commands.
 
 Details, options and how the AI review works outside Claude Code: [docs/ai-agents.md](docs/ai-agents.md).
 
@@ -345,10 +349,10 @@ Use `/seneed:config set <key> <value>` for single values and `/seneed:config val
 Every command also runs without any AI agent, which is how the CI templates use it. AI review and AI-written documentation sections need an AI agent (Claude Code or any MCP client); everything else is deterministic.
 
 ```bash
-SENEED="node /path/to/Seneed-Developer-Toolkit/plugins/seneed/scripts/seneed.mjs"
-$SENEED review branch develop --deterministic-only --fail-on high
-$SENEED api breaking --json
-$SENEED docs update
+npm install -g seneed
+seneed review branch develop --deterministic-only --fail-on high
+seneed api breaking --json
+seneed docs update
 ```
 
 Add `--json` for machine-readable output. Exit codes: `0` success, `1` usage error (unknown command or arguments, with a suggestion), `2` the operation failed or `api validate` found an invalid file, `3` `review --fail-on` threshold reached.

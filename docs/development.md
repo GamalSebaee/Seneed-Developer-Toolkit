@@ -25,3 +25,25 @@ Conventions:
 - Runtime code must not need `npm install`. Add a dependency only if it is bundled into
   `vendor/deps.mjs`, pinned, and its license is recorded in `THIRD_PARTY_NOTICES.md`.
 - Keep `IMPLEMENTATION.md` and `CHANGELOG.md` current.
+
+## Releasing (GitHub release and npm package `seneed`)
+
+One-time setup:
+
+1. Create an npm account (or organization) that will own the package, with two-factor
+   authentication.
+2. First publish from your machine, so the package name is yours:
+   `npm login`, then `npm publish` from the repository root. `prepublishOnly` runs the self-test
+   and the pack-agents check; `npm publish --dry-run` shows the 112 files that will be published
+   (the plugin, README, LICENSE and notices only: no tests or examples).
+3. On npmjs.com create a granular access token with publish rights for `seneed` and add it to
+   the GitHub repository as the secret `NPM_TOKEN` (Settings › Secrets and variables › Actions).
+
+Each release:
+
+1. Set the same version in `package.json`, `plugins/seneed/.claude-plugin/plugin.json` and
+   `.claude-plugin/marketplace.json`, and add a `## [x.y.z]` section to `CHANGELOG.md`.
+2. Commit, then `git tag vx.y.z && git push origin main vx.y.z`.
+3. The `release` workflow checks that the versions match the tag, runs the self-test and tests,
+   creates the GitHub release from the changelog and publishes to npm with provenance (skipped
+   with a warning if `NPM_TOKEN` is missing). Users update with `npm update -g seneed`.

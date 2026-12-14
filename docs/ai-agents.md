@@ -13,13 +13,19 @@ plugin is one integration among several; the engine, rules and validation are th
 | Commands | `/seneed-review`-style commands in each agent's own format | Generated per agent |
 | Claude Code plugin | `/seneed:*` skills and parallel subagents | Claude Code only |
 
-## Set up a project
+## Install and set up a project
 
-From the project root (Node.js 18.17+ and git required):
+Node.js 18.17+ and git are required. Install once per machine, then run `setup` in each project:
 
 ```bash
-npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup
+npm install -g seneed
+cd /path/to/your/app
+seneed setup
 ```
+
+Before the npm package is available, `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`
+installs the same thing from GitHub. Without installing:
+`npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup`.
 
 This writes, merging with anything already there:
 
@@ -35,10 +41,13 @@ This writes, merging with anything already there:
 
 Choose agents explicitly with `seneed setup cursor copilot`. Options:
 
-- `--launcher npx` (default): configs start the server with
-  `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed-mcp`, so the files can be
-  committed and work for every teammate. The first start downloads the toolkit; later starts use
-  npm's cache.
+- `--launcher auto` (default): `global` when `seneed` was installed with `npm install -g`,
+  otherwise `npx`.
+- `--launcher global`: configs start the installed `seneed-mcp` command. Fast and offline; every
+  teammate needs `npm install -g seneed` once.
+- `--launcher npx`: configs start the server with
+  `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed-mcp`: nothing to install,
+  the first start downloads the toolkit and later starts use npm's cache.
 - `--launcher local`: configs point to this machine's installation (`node /abs/path/server.mjs`).
   Faster and offline, but the files contain a local path: do not commit them.
 - `--source <npm spec>`: another source for the npx launcher, e.g. a fork or a tag:
@@ -50,8 +59,10 @@ example `.vscode/mcp.json` with comments) is never rewritten: the entry to add i
 
 Then restart or reload the agent and ask it to *run seneed_help* to check the connection.
 
-**Windows:** if an agent cannot start `npx`, change the server's `command` to `cmd` and prepend
-`"/c", "npx"` to `args`.
+**Windows:** agents start MCP servers without a shell, and npm commands on Windows are `.cmd`
+files, so on Windows `setup` writes `"command": "cmd", "args": ["/c", "seneed-mcp"]` (or
+`npx`). These files then only work on Windows: in mixed teams, let each developer run
+`seneed setup` and keep the MCP config files out of git, or commit the version for your main OS.
 
 ## Use it
 
