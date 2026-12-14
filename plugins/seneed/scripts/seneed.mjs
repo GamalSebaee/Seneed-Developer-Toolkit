@@ -202,6 +202,7 @@ async function selftest() {
   }
   const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api'];
   for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
+  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/integrations/setup.mjs']) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
   const d = reg.describe();
   print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
   return problems.length ? 2 : 0;
@@ -288,6 +289,40 @@ async function main() {
     const { report, summary } = mergeFindings({ projectRoot, registry: reg, reportFile, inputs: payloads });
     const s = reviewSummary(report, null);
     print({ ...s, merge: summary }, `${reviewText(s)}\nMerged: ${summary.accepted} accepted, ${summary.duplicates} duplicates, ${summary.rejected.length} rejected.`);
+    return 0;
+  }
+
+  if (command === 'setup') {
+    const targets = [];
+    const o = { launcher: 'npx', source: undefined, dryRun: false, force: false };
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === '--launcher') o.launcher = rest[++i];
+      else if (a.startsWith('--launcher=')) o.launcher = a.slice(11);
+      else if (a === '--source') o.source = rest[++i];
+      else if (a.startsWith('--source=')) o.source = a.slice(9);
+      else if (a === '--dry-run') o.dryRun = true;
+      else if (a === '--force') o.force = true;
+      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher npx|local] [--source <npm spec>] [--dry-run] [--force]`, 1);
+      else targets.push(a.toLowerCase());
+    }
+    const { setupAgents } = await import('../modules/integrations/setup.mjs');
+    let res;
+    try {
+      res = setupAgents({ projectRoot, targets, ...o });
+    } catch (e) {
+      fail(e.message, 1);
+    }
+    print(res, [
+      `Seneed setup${res.dry_run ? ' (dry run: nothing written)' : ''} for: ${res.agents.join(', ')}`,
+      `MCP server: ${[res.launcher.command, ...res.launcher.args].join(' ')}`,
+      ...res.written.map((f) => `  ${res.dry_run ? 'would write' : 'written  '} ${f}`),
+      ...(res.unchanged.length ? [`  unchanged  ${res.unchanged.length} file(s)`] : []),
+      ...res.skipped.map((x) => `  skipped    ${x.file}: ${x.reason}`),
+      ...res.manual.flatMap((m) => ['', `${m.agent}: ${m.reason} (${m.file}):`, m.snippet]),
+      '',
+      ...res.notes.map((n) => `note: ${n}`),
+    ].join('\n'));
     return 0;
   }
 

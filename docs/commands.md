@@ -89,4 +89,6 @@ needs `--force` and archives the previous one.
 
 `seneed.mjs doctor`, `selftest`, `version`, `report [id|latest]`,
 `findings merge --report <id> --input <file>...` (used by the review skill),
-`docs-apply --plan <plan.json> --input <sections.json>...` (used by the docs skill).
+`docs-apply --plan <plan.json> --input <sections.json>...` (used by the docs skill),
+`setup [agents...] [--launcher npx|local] [--source <spec>] [--dry-run] [--force]` (connect AI
+coding agents; see [ai-agents.md](ai-agents.md)). The MCP server is `mcp/server.mjs` (`seneed-mcp`).

@@ -2,9 +2,23 @@
   "name": "seneed-devkit",
   "version": "0.1.0",
   "private": true,
-  "description": "Seneed DevKit development workspace (tests, vendor bundling). The installable plugin lives in plugins/seneed.",
+  "description": "Seneed DevKit: project-aware code review, documentation and API intelligence for any AI coding agent (MCP server, CLI, Claude Code plugin).",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git"
+  },
+  "bin": {
+    "seneed": "plugins/seneed/scripts/seneed.mjs",
+    "seneed-mcp": "plugins/seneed/mcp/server.mjs"
+  },
+  "files": [
+    "plugins/seneed/",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "engines": {
     "node": ">=18.17"
   },

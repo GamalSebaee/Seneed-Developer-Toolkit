@@ -6,6 +6,15 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- Support for any AI coding agent: an MCP server (`seneed-mcp`, no dependencies) exposing every
+  operation as a tool, prompts, and agent-neutral instructions for the AI review and docs phases
+  (`seneed_instructions`, `seneed_review_submit`, `seneed_docs_apply`), with the same
+  deterministic validation of AI findings as the Claude Code plugin.
+- `seneed setup`: writes `AGENTS.md` and per-agent MCP configs and commands for Cursor, GitHub
+  Copilot (VS Code), Gemini CLI and Windsurf, prints the user-level step for Windsurf and Codex,
+  and optionally configures Claude Code without the plugin. Merges existing files.
+- npm `bin` entries (`seneed`, `seneed-mcp`): run with
+  `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed`.
 - `/seneed:docs`: developer, business, technical, onboarding and per-feature documentation,
   `all` and `update`. Deterministic sections plus AI-written sections planned for the
   `documentation-writer` agent and applied with `docs-apply` (validated: planned sections only,

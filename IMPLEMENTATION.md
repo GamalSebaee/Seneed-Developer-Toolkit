@@ -16,7 +16,7 @@ extraction and documentation facts for Android and iOS). All eight commands are 
 | 3 Documentation | ✅ Done | dev, business, tech, onboarding, feature, all, update; markers preserve manual edits; AI sections via plan + `docs-apply`. *AI prose quality not yet reviewed on real projects* |
 | 4 API intelligence | ✅ Done | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate; lossless OpenAPI and Postman round trips |
 | 5 Android / iOS expansion | 🟡 Partial | Done: detection, naming, renames, classification, layer rules (Android), ktlint / SwiftLint, API extraction (Retrofit; URLSession, Alamofire, Moya), documentation facts. Remaining: deeper platform rules, feature/placement conventions, iOS module layering |
-| 6 Distribution and automation | 🟡 Partial | Marketplace + plugin manifests validated by `claude plugin validate`; CI (3 OS × Node 18/22) and release workflows; Actions templates. Not done: install from a published GitHub repo, update flow |
+| 6 Distribution and automation | 🟡 Partial | Any AI coding agent: MCP server, `seneed setup` (AGENTS.md; Cursor, Copilot, Gemini, Windsurf, Codex, Claude), npx bins. Marketplace + plugin manifests validated by `claude plugin validate`; CI (3 OS × Node 18/22), release workflow, Actions templates. Not done: tested inside Cursor/Copilot/Windsurf/Codex/Gemini, marketplace install and update flow |
 | 7 Team extensibility | 🟡 Mostly done | Pack, adapter, skill and agent guides; working external pack (`examples/custom-pack`) with tests |
 
 ## Completed tasks
@@ -55,7 +55,7 @@ extraction and documentation facts for Android and iOS). All eight commands are 
   through import chains; changelog; validation; snapshots and `rev:` comparisons
 - Swagger explorer: Swagger UI 5.36.0 bundled locally, environment selector, production lock,
   static server (`tools/swagger-explorer/serve.mjs`)
-- Tests: 69 automated tests (unit 34, integration 25, regression 10), a deterministic review
+- Tests: 74 automated tests (unit 34, integration 30, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -89,6 +89,8 @@ extraction and documentation facts for Android and iOS). All eight commands are 
 | 13 | Postman generation and contract diffs implemented in Seneed, not openapi-to-postman / oasdiff | Classification must use the fields the app reads; no extra runtime dependencies |
 | 14 | `import` requires `--as`; replacing the baseline requires `--force` and archives it | Which contract is authoritative is a human decision |
 | 15 | Generated documents are merged by section markers with content hashes | Re-running never destroys hand-written text; edits are detected, not guessed |
+| 16 | Agent support through MCP + AGENTS.md, hand-rolled MCP server with no SDK | Every major coding agent speaks MCP; no runtime dependency; tools reuse the CLI so behaviour is identical |
+| 17 | AI phases outside Claude Code use portable workflows and the same submit-then-validate path | The model may differ per agent; validation of findings against the source does not |
 
 ## Supported capabilities (0.1.0)
 
@@ -121,7 +123,7 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  69 tests, 69 pass, 0 fail
+npm test                                  74 tests, 74 pass, 0 fail
 node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 28 rules, 15 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed

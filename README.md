@@ -2,17 +2,33 @@
 
 **Understand. Review. Document. Improve.**
 
-Seneed DevKit is a [Claude Code](https://claude.com/claude-code) plugin that learns how your project is built, reviews changes against your team's approved standards, writes and maintains project documentation, and turns the APIs your app calls into OpenAPI, a local Swagger explorer, Postman files and breaking-change reports. It starts with Flutter, Android and iOS.
+Seneed DevKit is a developer toolkit for AI coding agents. It learns how your project is built, reviews changes against your team's approved standards, writes and maintains project documentation, and turns the APIs your app calls into OpenAPI, a local Swagger explorer, Postman files and breaking-change reports. It starts with Flutter, Android and iOS.
+
+**Works with any AI coding agent.** Seneed ships as an MCP server for Cursor, GitHub Copilot (VS Code), Windsurf, OpenAI Codex, Gemini CLI, Cline and other MCP clients, as a [Claude Code](https://claude.com/claude-code) plugin, and as a plain command-line tool for scripts and CI. The rules, checks and reports are the same everywhere.
 
 A deterministic engine handles everything that needs no judgement: naming, renames, layering, secrets, configuration, API extraction and contract diffs. Specialized AI agents handle what does: architecture, business rules, security, performance, platform pitfalls and documentation prose. Every AI finding must quote real code to reach the report.
 
 > **Release 0.1.0.** All eight commands work. Flutter support is complete; Android and iOS support is partial (details in [Supported technologies](#supported-technologies)). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
 
-**Contents:** [Install](#install) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
+**Contents:** [Install](#install) · [Other AI agents](#cursor-copilot-windsurf-codex-gemini-and-other-agents) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
 
 ## Install
 
-You need Claude Code, Node.js 18.17 or later, and git. The GitHub CLI (`gh`) is needed only to review pull requests.
+You need Node.js 18.17 or later and git, plus an AI coding agent. The GitHub CLI (`gh`) is needed only to review pull requests.
+
+### Cursor, Copilot, Windsurf, Codex, Gemini and other agents
+
+From your project's root folder:
+
+```bash
+npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup
+```
+
+This adds Seneed's MCP server to each agent's project configuration, an `AGENTS.md` section explaining how to use it, and commands in each agent's own format (for example `/seneed-review` in Cursor and Copilot, `/seneed:review` in Gemini CLI). Windsurf and Codex keep MCP servers in user settings, so `setup` prints the one entry or command to add. Reload the agent, then ask it to *run seneed_help*. Then ask in plain words ("review my changes with Seneed") or use the commands; the steps below are the same, through the agent instead of slash commands.
+
+Details, options and how the AI review works outside Claude Code: [docs/ai-agents.md](docs/ai-agents.md).
+
+### Claude Code
 
 From the GitHub marketplace:
 
@@ -39,7 +55,7 @@ Private repositories, updates and uninstalling: [docs/installation.md](docs/inst
 
 ## Quick start
 
-Run these inside Claude Code, from your project's root folder.
+Run these from your project's root folder. They are shown as Claude Code commands; in other agents use the generated commands or ask the agent ("initialize Seneed", "review my changes with Seneed").
 
 ```
 /seneed:init               # 1. detect the stack and propose standards (writes .seneed/)
@@ -57,11 +73,12 @@ Every command explains itself when run without arguments (`/seneed:docs`, `/sene
 ## How it works
 
 ```
-Claude Code ──/seneed:*──► skills (thin) ──► scripts/seneed.mjs (deterministic CLI)
-                              │                   ├─ core/     config · registry · git · project · validation
-                              │                   ├─ modules/  review · project-intelligence · documentation · api
-                              │                   └─ packs/    common · mobile/{flutter, android, ios} · your packs
-                              └──► AI agents ──► findings validator ──► report / documents
+Claude Code ──/seneed:*──► skills (thin) ─────┐
+Cursor · Copilot · Windsurf                    ├──► scripts/seneed.mjs (deterministic CLI)
+Codex · Gemini · Cline ──MCP──► mcp/server.mjs ┘        ├─ core/     config · registry · git · project · validation
+                                                        ├─ modules/  review · project-intelligence · documentation · api
+                                                        └─ packs/    common · mobile/{flutter, android, ios} · your packs
+AI phase (any agent): role instructions ──► JSON results ──► Seneed validates against the source ──► report / documents
 ```
 
 **What lives in `.seneed/`:**
@@ -187,7 +204,7 @@ Report: .seneed/reports/reviews/REV-20261214-134036-kszx.md
 
 How it works:
 
-- **Facts first, prose second.** Seneed writes the deterministic sections (tables, commands, file lists, diagrams) itself. Sections that need explanation are written by the documentation agent in Claude Code and validated before they are saved: unknown sections are rejected, references to files that do not exist are flagged, and unlabelled business statements are marked *Inferred*.
+- **Facts first, prose second.** Seneed writes the deterministic sections (tables, commands, file lists, diagrams) itself. Sections that need explanation are written by your AI agent (the documentation-writer role) and validated before they are saved: unknown sections are rejected, references to files that do not exist are flagged, and unlabelled business statements are marked *Inferred*.
 - **Your edits are safe.** Generated content sits between `<!-- seneed:begin … -->` / `<!-- seneed:end … -->` markers. If you edit inside a section, `update` keeps your version and tells you; text outside the markers is never touched. `--force` regenerates the edited sections (still never the text outside markers).
 - **Business knowledge comes from you.** Put approved rules in `.seneed/context/business.md` and `.seneed/context/features/<feature>.md`; they are quoted as **Approved**. Without them, behaviour seen in code is shown as **Observed**, never as a requirement.
 - Running the same operation twice changes nothing.
@@ -325,7 +342,7 @@ Use `/seneed:config set <key> <value>` for single values and `/seneed:config val
 
 ## Command line and CI
 
-Every command also runs without Claude Code, which is how the CI templates use it. AI review and AI-written documentation sections need Claude Code; everything else is deterministic.
+Every command also runs without any AI agent, which is how the CI templates use it. AI review and AI-written documentation sections need an AI agent (Claude Code or any MCP client); everything else is deterministic.
 
 ```bash
 SENEED="node /path/to/Seneed-Developer-Toolkit/plugins/seneed/scripts/seneed.mjs"
@@ -336,7 +353,7 @@ $SENEED docs update
 
 Add `--json` for machine-readable output. Exit codes: `0` success, `1` usage error (unknown command or arguments, with a suggestion), `2` the operation failed or `api validate` found an invalid file, `3` `review --fail-on` threshold reached.
 
-CLI-only commands: `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest]` (print a review report).
+CLI-only commands: `setup` (connect AI agents, see [docs/ai-agents.md](docs/ai-agents.md)), `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest]` (print a review report).
 
 ## Supported technologies
 
@@ -373,7 +390,7 @@ The goal of reducing manual review effort by about 50% has **not been measured y
 
 ## Security and privacy
 
-Reviews are read-only: Seneed never modifies source, commits, pushes, approves or merges, and never posts to GitHub unless your workflow is configured to. It never sends requests to your APIs; the explorer does so only when you press *Execute*. No telemetry. Secrets are redacted from reports and imported files. Source code, documents and imported contracts are treated as untrusted data. Claude Code sends the project context it reads to its configured AI provider, so running locally is **not** offline AI processing. See [SECURITY.md](SECURITY.md).
+Reviews are read-only: Seneed never modifies source, commits, pushes, approves or merges, and never posts to GitHub unless your workflow is configured to. It never sends requests to your APIs; the explorer does so only when you press *Execute*. No telemetry. Secrets are redacted from reports and imported files. Source code, documents and imported contracts are treated as untrusted data. Your AI agent sends the project context it reads to its configured AI provider, so running locally is **not** offline AI processing. The MCP server itself makes no network calls (the npx launcher downloads the toolkit from GitHub on first use). See [SECURITY.md](SECURITY.md).
 
 ## License
 
