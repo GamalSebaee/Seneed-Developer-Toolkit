@@ -1,0 +1,73 @@
+// GitHub pull-request metadata through the GitHub CLI (gh). Read-only:
+// this module never comments, approves, requests changes or merges.
+import { execFileSync } from 'node:child_process';
+import { runGit, revParse } from './git.mjs';
+
+export class GitHubError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'GitHubError';
+    this.code = 'E_GITHUB';
+  }
+}
+
+export function isGhAvailable() {
+  try {
+    execFileSync('gh', ['--version'], { stdio: 'ignore', windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const PR_FIELDS = 'number,title,url,state,baseRefName,headRefName,baseRefOid,headRefOid,changedFiles,additions,deletions,isCrossRepository,files';
+
+/** Retrieves PR metadata. `runner` is injectable for tests. */
+export function fetchPullRequest(cwd, number, { runner } = {}) {
+  const run =
+    runner ??
+    ((args) =>
+      execFileSync('gh', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 * 1024 * 1024 }));
+  if (!runner && !isGhAvailable()) {
+    throw new GitHubError('GitHub CLI (gh) is not installed or not on PATH. Install it from https://cli.github.com and run `gh auth login`, or review the branch with /seneed:review branch <base>.');
+  }
+  let out;
+  try {
+    out = run(['pr', 'view', String(number), '--json', PR_FIELDS]);
+  } catch (e) {
+    const msg = String(e.stderr ?? e.message).trim();
+    throw new GitHubError(`Could not read pull request #${number}: ${msg}`);
+  }
+  const pr = JSON.parse(out);
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    state: pr.state,
+    base_ref: pr.baseRefName,
+    head_ref: pr.headRefName,
+    base_sha: pr.baseRefOid,
+    head_sha: pr.headRefOid,
+    changed_files: pr.changedFiles,
+    is_cross_repository: pr.isCrossRepository,
+    files: (pr.files ?? []).map((f) => f.path),
+  };
+}
+
+/**
+ * Makes sure the PR's base and head commits exist locally. Fetching only adds
+ * objects and updates FETCH_HEAD: it does not touch branches or the working tree.
+ */
+export function ensureCommits(cwd, pr, remote = 'origin') {
+  const fetched = [];
+  if (!revParse(cwd, pr.head_sha)) {
+    runGit(cwd, ['fetch', '--no-tags', '--quiet', remote, `pull/${pr.number}/head`]);
+    fetched.push(`pull/${pr.number}/head`);
+  }
+  if (!revParse(cwd, pr.base_sha)) {
+    runGit(cwd, ['fetch', '--no-tags', '--quiet', remote, pr.base_ref]);
+    fetched.push(pr.base_ref);
+  }
+  const missing = [pr.head_sha, pr.base_sha].filter((s) => !revParse(cwd, s));
+  return { fetched, missing };
+}

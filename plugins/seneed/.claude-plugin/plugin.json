@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "seneed",
+  "displayName": "Seneed DevKit",
+  "version": "0.1.0",
+  "description": "Understand. Review. Document. Improve. Project-aware code review, project intelligence, documentation and API intelligence for engineering teams, starting with Flutter, Android and iOS.",
+  "author": {
+    "name": "Seneed"
+  },
+  "license": "MIT",
+  "keywords": ["code-review", "flutter", "android", "ios", "documentation", "openapi", "developer-experience"]
+}

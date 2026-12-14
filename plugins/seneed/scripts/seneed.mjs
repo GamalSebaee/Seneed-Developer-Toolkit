@@ -1,0 +1,402 @@
+#!/usr/bin/env node
+// Seneed DevKit deterministic CLI. Skills call it through
+//   node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" <command> [args] [--project <dir>] [--json]
+// and it also runs standalone (CI, scripts). Requires Node.js >= 18.17. No network
+// access except `git fetch` for PR commits and `gh pr view` for PR metadata.
+import path from 'node:path';
+import fs from 'node:fs';
+import { route, COMMANDS, tokenize } from '../core/registry/commands.mjs';
+import { loadRegistry } from '../core/registry/registry.mjs';
+import { Operation } from '../core/execution/operation.mjs';
+import { loadConfig, fsReader, CONFIG_PATH, STANDARDS_PATH, getPath, loadStandardsDoc } from '../core/configuration/config.mjs';
+import { validate } from '../core/validation/schemas.mjs';
+import { toolkitVersion, PLUGIN_ROOT, SEVERITY_RANK, KNOWLEDGE_DIR, nowIso } from '../core/utilities/toolkit.mjs';
+import { exists, writeInside } from '../core/utilities/fs.mjs';
+import { YAML } from './vendor/deps.mjs';
+import { runGit, isGitAvailable } from '../core/git/git.mjs';
+import { isGhAvailable } from '../core/git/github.mjs';
+import { findTool } from '../core/execution/tools.mjs';
+
+const argv = process.argv.slice(2);
+
+function parseGlobal(args) {
+  const out = { project: process.cwd(), json: false, rest: [] };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--project') out.project = args[++i];
+    else if (a.startsWith('--project=')) out.project = a.slice(10);
+    else if (a === '--json') out.json = true;
+    else out.rest.push(a);
+  }
+  out.project = path.resolve(out.project);
+  return out;
+}
+
+const g = parseGlobal(argv);
+const [command, ...rest] = g.rest;
+
+function print(obj, text) {
+  if (g.json || text == null) process.stdout.write(JSON.stringify(obj, null, 2) + '\n');
+  else process.stdout.write(text.endsWith('\n') ? text : text + '\n');
+}
+
+function fail(message, code = 2, extra = {}) {
+  print({ status: 'error', message, ...extra }, `Error: ${message}`);
+  process.exit(code);
+}
+
+async function registryFor(projectRoot) {
+  const { config } = loadConfig(fsReader(projectRoot));
+  const external = (config.packs?.external ?? []).map((p) => path.resolve(projectRoot, p));
+  if (process.env.SENEED_PACK_PATHS) external.push(...process.env.SENEED_PACK_PATHS.split(path.delimiter).filter(Boolean));
+  return loadRegistry({ externalPacks: external });
+}
+
+// ---------------------------------------------------------------- help
+function helpText(reg, topic) {
+  const lines = [];
+  const opLine = (name, o) => `    ${name.padEnd(12)} ${o.summary}${o.status === 'planned' ? `  [planned: phase ${o.phase}]` : ''}`;
+  if (topic && COMMANDS[topic]) {
+    const c = COMMANDS[topic];
+    lines.push(`/seneed:${topic}: ${c.summary}`, '');
+    if (c.scopes) {
+      lines.push('  Scopes (choose one; default: local changes):');
+      for (const [k, v] of Object.entries(c.scopes)) lines.push(`    ${k.padEnd(12)} ${v.summary}`);
+      lines.push('  Filters (combine with any scope):');
+      for (const [k, v] of Object.entries(c.filters)) lines.push(`    ${k.padEnd(12)} ${v.summary}`);
+    } else {
+      for (const [k, v] of Object.entries(c.operations)) if (k !== '_default') lines.push(opLine(k, v));
+    }
+    lines.push('', '  Examples:', ...c.examples.map((e) => `    ${e}`));
+    return lines.join('\n');
+  }
+  if (topic) lines.push(`Unknown help topic "${topic}".`, '');
+  lines.push(`Seneed DevKit ${toolkitVersion()}: Understand. Review. Document. Improve.`, '');
+  lines.push('Commands:');
+  for (const [k, c] of Object.entries(COMMANDS)) {
+    const planned = c.operations && Object.values(c.operations).every((o) => o.status === 'planned');
+    lines.push(`  /seneed:${k.padEnd(8)} ${c.summary}${planned ? '  [planned]' : ''}`);
+  }
+  lines.push('', 'Engineering packs:');
+  for (const p of reg.describe().packs) {
+    lines.push(`  ${p.name} (${p.id} ${p.version})${p.external ? ' [external]' : ''}`);
+    for (const t of p.technologies) {
+      const caps = Object.entries(t.capabilities).map(([k, v]) => `${k}${v === 'supported' ? '' : `(${v})`}`);
+      lines.push(`    - ${t.name}: ${caps.join(', ')}`);
+    }
+  }
+  if (reg.errors.length) lines.push('', 'Pack registration problems:', ...reg.errors.map((e) => `  ! ${e}`));
+  lines.push('', 'Quick start:  /seneed:init  ->  /seneed:config approve  ->  /seneed:review', 'Details:      /seneed:help <command>');
+  return lines.join('\n');
+}
+
+// ---------------------------------------------------------------- config
+function configCommand(projectRoot, r, reg) {
+  const read = fsReader(projectRoot);
+  const op = r.operation;
+  if (op === 'validate') {
+    const c = loadConfig(read);
+    const s = loadStandardsDoc(read, STANDARDS_PATH);
+    const result = {
+      status: c.errors.length || s.errors.length ? 'invalid' : 'valid',
+      config: c.found ? (c.errors.length ? c.errors : 'valid') : 'missing',
+      standards: s.found ? (s.errors.length ? s.errors : `valid (${s.doc?.approval?.status ?? 'proposed'})`) : 'missing',
+      packs: reg.errors.length ? reg.errors : 'valid',
+    };
+    const text = [`config.yaml:    ${Array.isArray(result.config) ? 'INVALID\n  - ' + result.config.join('\n  - ') : result.config}`, `standards.yaml: ${Array.isArray(result.standards) ? 'INVALID\n  - ' + result.standards.join('\n  - ') : result.standards}`, `packs:          ${Array.isArray(result.packs) ? 'PROBLEMS\n  - ' + result.packs.join('\n  - ') : result.packs}`].join('\n');
+    print(result, text);
+    return result.status === 'valid' ? 0 : 2;
+  }
+  if (op === 'show') {
+    const c = loadConfig(read);
+    const s = loadStandardsDoc(read, STANDARDS_PATH);
+    const result = { config_found: c.found, config: c.config, config_errors: c.errors, standards_status: s.doc?.approval?.status ?? (s.found ? 'invalid' : 'missing'), standards: s.doc, registry: reg.describe() };
+    const text = [
+      `Project: ${c.config.project?.name ?? '(not initialized)'}  domain: ${c.config.project?.domain ?? '-'}  technologies: ${(c.config.project?.technologies ?? []).join(', ') || '-'}`,
+      `Base branch: ${c.config.git.base_branch}   Review: default scope ${c.config.review.default_scope}, minimum severity ${c.config.review.minimum_severity}`,
+      `Standards: ${result.standards_status}${s.doc?.approval?.approved_by ? ` by ${s.doc.approval.approved_by} at ${s.doc.approval.approved_at}` : ''}`,
+      c.errors.length ? `Config errors:\n  - ${c.errors.join('\n  - ')}` : '',
+      `Packs: ${result.registry.packs.map((p) => `${p.id}[${p.technologies.map((t) => t.id).join(',')}]`).join(' ')}  rules: ${result.registry.rules}`,
+      c.found ? `Files: ${CONFIG_PATH}, ${STANDARDS_PATH}` : 'Not initialized: run /seneed:init',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    print(result, text);
+    return 0;
+  }
+  if (op === 'get') {
+    const c = loadConfig(read);
+    const v = getPath(c.config, r.params.key);
+    print({ key: r.params.key, value: v ?? null }, v === undefined ? `${r.params.key} is not set` : typeof v === 'object' ? YAML.stringify(v) : String(v));
+    return v === undefined ? 1 : 0;
+  }
+  if (op === 'set') {
+    const p = path.join(projectRoot, CONFIG_PATH);
+    if (!exists(p)) fail('No .seneed/config.yaml. Run /seneed:init first.', 1);
+    const doc = YAML.parseDocument(fs.readFileSync(p, 'utf8'));
+    let value = r.params.value;
+    try {
+      value = YAML.parse(value);
+    } catch {
+      /* keep string */
+    }
+    doc.setIn(r.params.key.split('.'), value);
+    const { valid, errors } = validate('config', doc.toJS());
+    if (!valid) fail(`Refusing to write an invalid configuration: ${errors.join('; ')}`, 1, { errors });
+    fs.writeFileSync(p, doc.toString());
+    print({ status: 'ok', key: r.params.key, value }, `Set ${r.params.key} = ${JSON.stringify(value)} in ${CONFIG_PATH}`);
+    return 0;
+  }
+  if (op === 'approve') {
+    const p = path.join(projectRoot, STANDARDS_PATH);
+    if (!exists(p)) fail('No .seneed/standards.yaml. Run /seneed:init first.', 1);
+    const doc = YAML.parseDocument(fs.readFileSync(p, 'utf8'));
+    const { valid, errors } = validate('standards', doc.toJS());
+    if (!valid) fail(`standards.yaml is invalid; fix it before approving: ${errors.join('; ')}`, 1, { errors });
+    let by = r.flags.by;
+    if (!by || by === true) {
+      by = isGitAvailable() ? (runGit(projectRoot, ['config', 'user.name'], { allowFail: true }) ?? '').trim() : '';
+    }
+    if (!by) fail('Could not determine who is approving. Pass --by "<name>".', 1);
+    const at = nowIso();
+    doc.setIn(['approval'], { status: 'approved', approved_by: by, approved_at: at });
+    fs.writeFileSync(p, doc.toString());
+    print({ status: 'approved', approved_by: by, approved_at: at, file: STANDARDS_PATH }, `Approved ${STANDARDS_PATH} (by ${by} at ${at}). Reviews now apply these standards. Commit the file to share them with your team.`);
+    return 0;
+  }
+  fail(`Unknown config operation ${op}`, 1);
+}
+
+// ---------------------------------------------------------------- doctor
+function doctor(projectRoot) {
+  const node = process.versions.node.split('.').map(Number);
+  const checks = [
+    { name: 'Node.js >= 18.17', ok: node[0] > 18 || (node[0] === 18 && node[1] >= 17), detail: process.version, required: true },
+    { name: 'git', ok: isGitAvailable(), detail: 'needed for local, branch and PR reviews', required: true },
+    { name: 'gh (GitHub CLI)', ok: isGhAvailable(), detail: 'needed only for /seneed:review pr <n>', required: false },
+    { name: 'dart', ok: Boolean(findTool('dart')), detail: 'Flutter formatting/analysis checks', required: false },
+    { name: 'ktlint', ok: Boolean(findTool('ktlint')), detail: 'Android Kotlin style checks', required: false },
+    { name: 'swiftlint', ok: Boolean(findTool('swiftlint')), detail: 'iOS lint checks', required: false },
+    { name: '.seneed/config.yaml', ok: exists(path.join(projectRoot, CONFIG_PATH)), detail: 'run /seneed:init', required: false },
+  ];
+  const ok = checks.filter((c) => c.required).every((c) => c.ok);
+  print({ status: ok ? 'ok' : 'missing_prerequisites', toolkit_version: toolkitVersion(), plugin_root: PLUGIN_ROOT, checks }, [`Seneed DevKit ${toolkitVersion()} prerequisites:`, ...checks.map((c) => `  ${c.ok ? 'ok ' : c.required ? 'MISSING' : 'skip'}  ${c.name}: ${c.detail}`)].join('\n'));
+  return ok ? 0 : 2;
+}
+
+// ---------------------------------------------------------------- selftest
+async function selftest() {
+  const reg = await loadRegistry();
+  const problems = [...reg.errors];
+  for (const t of reg.technologies.values()) {
+    if (t.defaultStandardsPath) {
+      const { YAML: Y } = await import('./vendor/deps.mjs');
+      const doc = Y.parse(fs.readFileSync(t.defaultStandardsPath, 'utf8'));
+      const v = validate('standards', doc);
+      if (!v.valid) problems.push(`${t.id} default standards: ${v.errors.join('; ')}`);
+    }
+    for (const a of t.agents) if (!exists(a)) problems.push(`${t.id}: agent file missing ${a}`);
+  }
+  for (const rule of reg.rules.values()) {
+    if (rule.enforcement === 'deterministic' && !reg.checkers.has(rule.check.type)) problems.push(`${rule.id}: unknown checker ${rule.check.type}`);
+  }
+  const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api'];
+  for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
+  const d = reg.describe();
+  print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
+  return problems.length ? 2 : 0;
+}
+
+// ---------------------------------------------------------------- review output
+function reviewSummary(report, contextBundle) {
+  const top = report.findings.slice(0, 15).map((f) => ({ id: f.id, severity: f.severity, kind: f.kind, introduced: f.introduced_by_change, rule: f.rule_id, location: f.file ? `${f.file}${f.line ? ':' + f.line : ''}` : null, title: f.title }));
+  return {
+    review_id: report.review_id,
+    status: report.status,
+    recommendation: report.recommendation,
+    scope: report.scope,
+    scope_details: report.scope_details,
+    technologies: report.technologies,
+    summary: report.summary,
+    affected_features: report.affected_features,
+    findings: top,
+    more_findings: Math.max(0, report.findings.length - top.length),
+    standards_changes: report.standards_changes,
+    skipped_checks: report.skipped_checks.filter((c) => !/disabled/i.test(c.reason ?? '')),
+    limitations: report.limitations,
+    ai_review: report.ai_review,
+    context_bundle: contextBundle,
+    reports: { json: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.json`, markdown: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.md` },
+  };
+}
+
+function reviewText(s) {
+  const lines = [`Review ${s.review_id}: ${s.recommendation.replace(/_/g, ' ')} (${s.status})`];
+  lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}`);
+  for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
+  if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
+  for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
+  for (const l of s.limitations) lines.push(`  note: ${l}`);
+  lines.push(`Report: ${s.reports.markdown}`);
+  return lines.join('\n');
+}
+
+// ---------------------------------------------------------------- main
+async function main() {
+  const projectRoot = g.project;
+  if (!command || command === '--help' || command === '-h') {
+    const reg = await registryFor(projectRoot);
+    print({ help: reg.describe() }, helpText(reg));
+    return 0;
+  }
+  if (command === 'version') return print({ version: toolkitVersion() }, toolkitVersion()), 0;
+  if (command === 'doctor') return doctor(projectRoot);
+  if (command === 'selftest') return selftest();
+
+  if (command === 'route') {
+    const [group, ...args] = rest;
+    const r = route(group ?? '', args);
+    print(r, JSON.stringify(r, null, 2));
+    return r.status === 'error' ? 1 : 0;
+  }
+
+  if (command === 'findings') {
+    const [sub, ...args] = rest;
+    if (sub !== 'merge') fail('Usage: seneed findings merge --report <review-id|latest|path> --input <file> [--input <file>...]', 1);
+    let reportArg = 'latest';
+    const inputs = [];
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--report') reportArg = args[++i];
+      else if (args[i] === '--input') inputs.push(args[++i]);
+    }
+    if (!inputs.length) fail('Give at least one --input file with agent findings.', 1);
+    const dir = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews');
+    const reportFile = reportArg.endsWith('.json') ? path.resolve(projectRoot, reportArg) : path.join(dir, `${reportArg}.json`);
+    if (!exists(reportFile)) fail(`Review report not found: ${reportFile}`, 1);
+    const payloads = [];
+    for (const f of inputs) {
+      let data;
+      try {
+        data = JSON.parse(fs.readFileSync(path.resolve(projectRoot, f), 'utf8'));
+      } catch (e) {
+        fail(`Cannot read findings file ${f}: ${e.message}`, 1);
+      }
+      payloads.push(...(Array.isArray(data) ? data : [data]));
+    }
+    const reg = await registryFor(projectRoot);
+    const { mergeFindings } = await import('../modules/review/merge.mjs');
+    const { report, summary } = mergeFindings({ projectRoot, registry: reg, reportFile, inputs: payloads });
+    const s = reviewSummary(report, null);
+    print({ ...s, merge: summary }, `${reviewText(s)}\nMerged: ${summary.accepted} accepted, ${summary.duplicates} duplicates, ${summary.rejected.length} rejected.`);
+    return 0;
+  }
+
+  if (command === 'report') {
+    const id = rest[0] ?? 'latest';
+    const p = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews', `${id}.md`);
+    if (!exists(p)) fail(`No report ${id}.`, 1);
+    process.stdout.write(fs.readFileSync(p, 'utf8'));
+    return 0;
+  }
+
+  // Public command groups
+  const r = route(command, rest);
+  if (r.status === 'error') {
+    print(r, `${r.message}${r.suggestion ? `\nDid you mean: ${r.suggestion}` : ''}`);
+    return 1;
+  }
+  if (r.status === 'menu') {
+    print(r, [`${r.message}`, ...r.operations.map((o) => `  ${o.name.padEnd(12)} ${o.summary}${o.status === 'planned' ? '  [planned]' : ''}`), '', 'Examples:', ...r.examples.map((e) => `  ${e}`)].join('\n'));
+    return 0;
+  }
+  if (r.status === 'planned') {
+    print(r, r.message);
+    return 0;
+  }
+
+  const reg = await registryFor(projectRoot);
+  if (r.group === 'help') {
+    print({ commands: COMMANDS, registry: reg.describe() }, helpText(reg, r.params.topic));
+    return 0;
+  }
+  if (r.group === 'config') return configCommand(projectRoot, r, reg);
+
+  const op = new Operation(r.group, rest);
+  try {
+    if (r.group === 'init') {
+      const { initProject } = await import('../modules/project-intelligence/init.mjs');
+      const res = await initProject({ projectRoot, registry: reg, dryRun: Boolean(r.flags['dry-run']), force: Boolean(r.flags.force), op });
+      if (res.status === 'completed' && !r.flags['dry-run']) {
+        const { scanProject } = await import('../modules/project-intelligence/scan.mjs');
+        const { config } = loadConfig(fsReader(projectRoot));
+        await op.step('Build project index', async () => scanProject({ projectRoot, registry: reg, config, op }));
+      }
+      const execution = op.finish(res.status === 'completed' ? 'completed' : res.status);
+      writeExecution(projectRoot, execution, !r.flags['dry-run'] && res.status === 'completed');
+      print({ ...res, execution }, initText(res));
+      return res.status === 'failed' ? 2 : 0;
+    }
+    if (r.group === 'scan' || r.group === 'sync') {
+      const { scanProject, syncProject } = await import('../modules/project-intelligence/scan.mjs');
+      const { config, found } = loadConfig(fsReader(projectRoot));
+      if (!found) op.warn('No .seneed/config.yaml: run /seneed:init to confirm the detected configuration.');
+      const res = await op.step(r.group === 'scan' ? 'Scan project' : 'Synchronize project knowledge', async () => (r.group === 'scan' ? scanProject({ projectRoot, registry: reg, config, op }) : syncProject({ projectRoot, registry: reg, config, op })));
+      const execution = op.finish(res.status === 'skipped' ? 'skipped' : 'completed');
+      writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
+      print({ ...res, warnings: execution.warnings, execution }, [`${r.group}: ${res.status}${res.reason ? ` (${res.reason})` : ''}`, res.summary ? YAML.stringify(res.summary) : '', ...(execution.warnings ?? []).map((w) => `note: ${w}`), ...(res.limitations ?? []).map((l) => `limitation: ${l}`)].filter(Boolean).join('\n'));
+      return 0;
+    }
+    if (r.group === 'review') {
+      const { runReview } = await import('../modules/review/engine.mjs');
+      const { report, contextBundle } = await runReview({ projectRoot, registry: reg, route: r, op });
+      const s = reviewSummary(report, contextBundle);
+      print(s, reviewText(s));
+      const failOn = r.flags['fail-on'];
+      if (failOn && failOn !== true && report.findings.some((f) => f.introduced_by_change !== false && SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn])) return 3;
+      return 0;
+    }
+  } catch (e) {
+    op.error(e.message);
+    const execution = op.finish('failed');
+    const failedStep = execution.steps.find((s) => s.status === 'failed');
+    print({ status: 'failed', message: e.message, code: e.code ?? null, failed_step: failedStep?.name ?? null, execution }, `${r.group} failed${failedStep ? ` at step "${failedStep.name}"` : ''}: ${e.message}`);
+    return 2;
+  }
+  fail(`Unhandled command ${command}`, 1);
+}
+
+function writeExecution(projectRoot, execution, enabled) {
+  if (!enabled) return;
+  const { valid } = validate('execution', execution);
+  if (!valid) return;
+  try {
+    writeInside(projectRoot, `${KNOWLEDGE_DIR}/cache/executions/${execution.operation_id}.json`, JSON.stringify(execution, null, 2) + '\n');
+  } catch {
+    /* best effort */
+  }
+}
+
+function initText(res) {
+  if (res.status !== 'completed') return `init: ${res.status}: ${res.message ?? ''}`;
+  const lines = [`Initialized Seneed DevKit for ${res.project.name} (${res.project.domain}: ${res.project.technologies.join(', ')})`, ''];
+  lines.push('Detected:');
+  for (const [k, v] of Object.entries(res.facts.detected)) lines.push(`  ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+  lines.push('Inferred (needs your confirmation):');
+  for (const [k, v] of Object.entries(res.facts.inferred)) lines.push(`  ${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+  lines.push('Unknown:');
+  for (const u of res.facts.unknown) lines.push(`  - ${u}`);
+  lines.push('', `Written: ${res.written.join(', ') || 'nothing'}`);
+  if (res.kept.length) lines.push(`Kept existing: ${res.kept.join(', ')}`);
+  if (res.proposed_files.length) lines.push(`New proposals (existing files untouched): ${res.proposed_files.join(', ')}`);
+  lines.push(res.gitignore_advice, '', 'Next:', ...res.next_steps.map((s, i) => `  ${i + 1}. ${s}`));
+  return lines.join('\n');
+}
+
+main()
+  .then((code) => process.exit(code ?? 0))
+  .catch((e) => {
+    print({ status: 'error', message: e.message, stack: process.env.SENEED_DEBUG ? e.stack : undefined }, `Seneed DevKit internal error: ${e.message}${process.env.SENEED_DEBUG ? `\n${e.stack}` : '\n(set SENEED_DEBUG=1 for a stack trace)'}`);
+    process.exit(2);
+  });
+
+export { tokenize };

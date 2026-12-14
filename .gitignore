@@ -1,0 +1,8 @@
+node_modules/
+tests/evaluation/results/
+*.log
+.DS_Store
+Thumbs.db
+# Seneed data created when the toolkit is run against this repository or the examples
+.seneed/
+examples/**/.seneed/

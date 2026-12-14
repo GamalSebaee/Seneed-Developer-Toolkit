@@ -1,0 +1,42 @@
+schema_version: 1
+id: flutter
+name: Flutter
+adapter: adapter/index.mjs
+languages: [dart]
+source_extensions: [".dart"]
+capabilities:
+  project_detection: supported
+  project_analysis: supported
+  convention_detection: supported
+  feature_detection: supported
+  code_review: supported
+  static_analysis: supported
+  documentation: planned
+  api_extraction: planned
+  model_extraction: planned
+  test_analysis: planned
+rules: rules
+defaults: defaults/standards.yaml
+agents:
+  - agents/flutter-reviewer.md
+generated_files:
+  - "**/*.g.dart"
+  - "**/*.freezed.dart"
+  - "**/*.gr.dart"
+  - "**/*.config.dart"
+  - "**/*.mocks.dart"
+  - "**/generated_plugin_registrant.dart"
+  - "**/l10n/generated/**"
+tools:
+  - id: dart-format
+    command: dart format --output=none --set-exit-if-changed
+    category: formatting
+    executes_project_code: false
+  - id: dart-analyze
+    command: dart analyze --format=machine
+    category: static_analysis
+    executes_project_code: false
+  - id: flutter-test
+    command: flutter test
+    category: tests
+    executes_project_code: true

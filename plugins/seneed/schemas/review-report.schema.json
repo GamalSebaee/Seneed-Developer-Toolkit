@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/review-report",
+  "title": "Seneed DevKit review report",
+  "type": "object",
+  "required": ["schema_version", "review_id", "scope", "domain", "technologies", "status", "recommendation", "summary", "findings", "skipped_checks", "limitations", "execution"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "review_id": { "type": "string" },
+    "scope": { "type": "string", "enum": ["local", "staged", "branch", "pull_request", "feature", "file", "directory", "project"] },
+    "scope_details": { "type": "object" },
+    "filters": { "type": "array", "items": { "type": "string" } },
+    "domain": { "type": "string" },
+    "technologies": { "type": "array", "items": { "type": "string" } },
+    "status": { "type": "string", "enum": ["completed", "partially_completed", "failed", "skipped"] },
+    "recommendation": { "type": "string", "enum": ["changes_required", "review_suggested", "no_blocking_issues", "incomplete"] },
+    "revisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": ["string", "null"] },
+        "head": { "type": ["string", "null"] },
+        "merge_base": { "type": ["string", "null"] },
+        "working_tree": { "type": "boolean" },
+        "standards_revision": { "type": ["string", "null"] }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["files_reviewed", "critical", "high", "medium", "low", "info"],
+      "additionalProperties": false,
+      "properties": {
+        "files_in_scope": { "type": "integer" },
+        "files_reviewed": { "type": "integer" },
+        "files_skipped": { "type": "integer" },
+        "critical": { "type": "integer" },
+        "high": { "type": "integer" },
+        "medium": { "type": "integer" },
+        "low": { "type": "integer" },
+        "info": { "type": "integer" },
+        "introduced": { "type": "integer" },
+        "pre_existing": { "type": "integer" },
+        "below_threshold": { "type": "integer" }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "status"],
+        "properties": {
+          "path": { "type": "string" },
+          "old_path": { "type": ["string", "null"] },
+          "status": { "type": "string", "enum": ["added", "modified", "deleted", "renamed", "copied", "untracked", "type_changed", "unchanged"] },
+          "similarity": { "type": ["integer", "null"] },
+          "origin": { "type": "string" },
+          "technology": { "type": ["string", "null"] },
+          "feature": { "type": ["string", "null"] },
+          "reviewed": { "type": "boolean" },
+          "skip_reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "affected_features": { "type": "array", "items": { "type": "string" } },
+    "findings": { "type": "array", "items": { "$ref": "finding" } },
+    "standards_changes": {
+      "type": "array",
+      "description": "Modifications to approved standards or configuration included in the reviewed change. Reported separately; never applied to this review.",
+      "items": {
+        "type": "object",
+        "required": ["file", "status"],
+        "properties": { "file": { "type": "string" }, "status": { "type": "string" }, "note": { "type": "string" } }
+      }
+    },
+    "executed_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
+    "skipped_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
+    "ai_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "enum": ["not_requested", "pending", "completed", "partially_completed", "failed", "skipped"] },
+        "agents_planned": { "type": "array", "items": { "type": "object" } },
+        "agents_completed": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "execution": { "$ref": "execution" }
+  },
+  "definitions": {
+    "check": {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string", "enum": ["passed", "failed", "skipped", "error"] },
+        "reason": { "type": ["string", "null"] },
+        "findings": { "type": "integer" },
+        "files": { "type": "integer" }
+      }
+    }
+  }
+}

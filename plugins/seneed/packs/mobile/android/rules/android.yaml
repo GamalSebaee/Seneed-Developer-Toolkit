@@ -1,0 +1,93 @@
+rules:
+  - id: ANDROID-NAMING-001
+    name: Kotlin/Java file naming
+    description: Kotlin and Java source files use PascalCase names (Kotlin coding conventions; Java requires the public class name).
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: file_naming
+      standards_key: naming.files
+    configuration:
+      pattern: PascalCase
+    examples:
+      valid: [OrderViewModel.kt]
+      invalid: [order_view_model.kt, orderViewModel.kt]
+    version: 1.0.0
+
+  - id: ANDROID-NAMING-002
+    name: Android resource naming
+    description: Resource file names may only contain lowercase letters, digits and underscores (aapt requirement).
+    category: naming
+    severity: high
+    enforcement: deterministic
+    mandatory: true
+    applies_to:
+      technologies: [android]
+      files: ["**/src/*/res/**/*"]
+    check:
+      type: file_naming
+    configuration:
+      pattern: snake_case
+      ignore_standards: true
+      strip_suffixes: [".9"]
+    examples:
+      valid: [activity_order_details.xml, ic_cart.xml]
+      invalid: [ActivityOrderDetails.xml, ic-cart.png]
+    version: 1.0.0
+
+  - id: ANDROID-NAMING-003
+    name: Type naming
+    description: Classes, interfaces and objects use PascalCase.
+    category: naming
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: class_naming
+      standards_key: naming.classes
+    version: 1.0.0
+
+  - id: ANDROID-NAMING-004
+    name: Inconsistent rename
+    description: A renamed Kotlin/Java file must keep satisfying the naming rules its previous name satisfied.
+    category: naming
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: rename_consistency
+    version: 1.0.0
+
+  - id: ANDROID-ARCH-001
+    name: Forbidden layer dependency
+    description: Package imports must respect the approved architecture dependency restrictions.
+    category: architecture
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: layer_dependency
+      standards_key: architecture
+    version: 1.0.0
+
+  - id: ANDROID-LIFECYCLE-001
+    name: Lifecycle, context leaks and main-thread work
+    description: Activities, Fragments and ViewModels must not leak Context, block the main thread, or collect flows outside lifecycle-aware scopes.
+    category: performance
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    guidance: Check for Activity/View references held by ViewModels or singletons, GlobalScope usage, runBlocking on the main thread, flow collection without repeatOnLifecycle, and network/disk I/O on Dispatchers.Main.
+    version: 1.0.0

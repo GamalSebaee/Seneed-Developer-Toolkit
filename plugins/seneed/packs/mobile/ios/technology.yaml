@@ -1,0 +1,30 @@
+schema_version: 1
+id: ios
+name: iOS
+adapter: adapter/index.mjs
+languages: [swift, objective-c]
+source_extensions: [".swift", ".m", ".mm", ".h"]
+capabilities:
+  project_detection: supported
+  project_analysis: partial
+  convention_detection: partial
+  feature_detection: partial
+  code_review: partial
+  static_analysis: partial
+  documentation: planned
+  api_extraction: planned
+  model_extraction: planned
+rules: rules
+defaults: defaults/standards.yaml
+agents:
+  - agents/ios-reviewer.md
+generated_files: ["**/Pods/**", "**/DerivedData/**", "**/*.generated.swift"]
+tools:
+  - id: swiftlint
+    command: swiftlint lint --reporter json
+    category: static_analysis
+    executes_project_code: false
+  - id: xcodebuild
+    command: xcodebuild test
+    category: tests
+    executes_project_code: true

@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/execution",
+  "title": "Seneed DevKit structured execution result",
+  "type": "object",
+  "required": ["operation_id", "command", "arguments", "toolkit_version", "started_at", "finished_at", "duration_ms", "status", "steps", "warnings", "errors", "outputs"],
+  "additionalProperties": false,
+  "properties": {
+    "operation_id": { "type": "string" },
+    "command": { "type": "string" },
+    "arguments": { "type": "array", "items": { "type": "string" } },
+    "project": { "type": ["string", "null"] },
+    "domain": { "type": ["string", "null"] },
+    "technologies": { "type": "array", "items": { "type": "string" } },
+    "toolkit_version": { "type": "string" },
+    "adapter_versions": { "type": "object", "additionalProperties": { "type": "string" } },
+    "source_revision": { "type": ["string", "null"] },
+    "started_at": { "type": "string" },
+    "finished_at": { "type": ["string", "null"] },
+    "duration_ms": { "type": ["integer", "null"] },
+    "status": { "type": "string", "enum": ["running", "completed", "partially_completed", "failed", "skipped"] },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "name", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "index": { "type": "integer" },
+          "name": { "type": "string" },
+          "status": { "type": "string", "enum": ["running", "completed", "failed", "skipped"] },
+          "detail": { "type": ["string", "null"] },
+          "duration_ms": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "outputs": { "type": "array", "items": { "type": "string" } }
+  }
+}

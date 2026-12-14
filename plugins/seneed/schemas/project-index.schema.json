@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/project-index",
+  "title": "Seneed DevKit generated project index (.seneed/index/project.json)",
+  "type": "object",
+  "required": ["schema_version", "metadata", "project", "technologies"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "metadata": { "$ref": "#/definitions/metadata" },
+    "project": { "type": "object" },
+    "technologies": { "type": "array" },
+    "files": { "type": "object", "description": "Per-file entries keyed by project-relative path (used for incremental sync)." }
+  },
+  "definitions": {
+    "metadata": {
+      "type": "object",
+      "required": ["generated_at", "toolkit_version", "config_schema_version", "adapter_versions"],
+      "properties": {
+        "generated_at": { "type": "string" },
+        "toolkit_version": { "type": "string" },
+        "config_schema_version": { "type": "integer" },
+        "config_fingerprint": { "type": ["string", "null"] },
+        "adapter_versions": { "type": "object" },
+        "source_commit": { "type": ["string", "null"] },
+        "working_tree_fingerprint": { "type": ["string", "null"] },
+        "mode": { "type": "string", "enum": ["full", "incremental"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/technology",
+  "title": "Technology descriptor inside an engineering pack (<pack>/<technology>/technology.yaml)",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "adapter", "languages", "capabilities"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "name": { "type": "string" },
+    "adapter": { "type": "string", "description": "Technology-relative path of the adapter ES module." },
+    "languages": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "source_extensions": { "type": "array", "items": { "type": "string", "pattern": "^\\." } },
+    "capabilities": {
+      "type": "object",
+      "description": "Capability -> status. Only 'supported' and 'partial' are executed.",
+      "additionalProperties": { "type": "string", "enum": ["supported", "partial", "planned", "unsupported"] }
+    },
+    "rules": { "type": "string", "description": "Technology-relative directory of rule files." },
+    "agents": { "type": "array", "items": { "type": "string" }, "description": "Technology-relative agent prompt files." },
+    "workflows": { "type": "array", "items": { "type": "string" } },
+    "templates": { "type": "string" },
+    "defaults": { "type": "string", "description": "Technology-relative default standards file." },
+    "generated_files": { "type": "array", "items": { "type": "string" } },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "command", "category"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "command": { "type": "string" },
+          "category": { "type": "string", "enum": ["formatting", "static_analysis", "tests", "build"] },
+          "executes_project_code": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+# Engineering packs
+
+An engineering pack is an independent bundle of capabilities for one domain:
+
+```
+packs/<pack>/
+├── pack.yaml                 # manifest (schemas/pack.schema.json)
+├── shared/rules/*.yaml       # optional rules for every technology of the pack
+└── <technology>/
+    ├── technology.yaml       # adapter path, capabilities, rules, agents, tools
+    ├── adapter/index.mjs     # adapter (capability-based interface)
+    ├── rules/*.yaml          # rules (schemas/rule.schema.json)
+    ├── defaults/standards.yaml
+    ├── agents/*.md           # AI reviewers for this technology
+    ├── workflows/ templates/ extractors/
+```
+
+Built-in packs: **common** (secrets, sensitive files, configuration syntax, duplicates,
+directory naming, prompt-injection text) and **mobile** (Flutter, Android, iOS).
+
+## Registration
+
+At start-up the registry:
+
+1. loads built-in packs, then external packs listed in `.seneed/config.yaml` → `packs.external`
+   (or the `SENEED_PACK_PATHS` environment variable);
+2. validates `pack.yaml`, each `technology.yaml`, and every rule;
+3. imports each adapter and checks that every capability declared `supported`/`partial` has its
+   methods;
+4. registers pack checkers (they cannot shadow core checkers) and rules (duplicate ids are
+   rejected).
+
+Invalid packs are skipped with an error shown by `/seneed:help` and `/seneed:config validate`.
+Built-in packs keep working.
+
+## Capabilities
+
+`project_detection`, `project_analysis`, `convention_detection`, `feature_detection`,
+`code_review`, `static_analysis`, `documentation`, `api_extraction`, `model_extraction`,
+`test_analysis`, each declared `supported`, `partial`, `planned` or `unsupported`.
+`Registry.invoke()` returns `{ status: 'unsupported', reason }` for anything not
+supported, so the core never needs technology-specific conditions.
+
+## Current support
+
+| Technology | Detection | Conventions | Review rules | Static tools | Docs | API |
+|---|---|---|---|---|---|---|
+| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ⏳ | ⏳ |
+| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | ⏳ | ⏳ |
+| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | ⏳ | ⏳ |
+
+## Future packs
+
+`packs/backend`, `frontend`, `devops`, `qa`, `security`, `data`, `ai` do not exist yet.
+Teams add them following [create-a-pack.md](create-a-pack.md). An API-producing backend adapter
+will implement `extractApiEndpoints` with `direction: exposed` in the normalized API index.

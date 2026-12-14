@@ -1,0 +1,71 @@
+# Architecture
+
+## Layout
+
+```
+plugins/seneed/                     the installable plugin (everything needed at runtime)
+├── .claude-plugin/plugin.json
+├── skills/<command>/SKILL.md        8 public commands: thin orchestration
+├── agents/*.md                      shared agents + packaged pack agents (generated copies)
+├── scripts/seneed.mjs               deterministic CLI used by skills and CI
+├── scripts/vendor/deps.mjs          bundled yaml + ajv (no npm install at runtime)
+├── scripts/sync-pack-agents.mjs     packages pack agents into agents/
+├── core/                            technology-independent
+│   ├── configuration/               config + layered standards, precedence, exceptions
+│   ├── registry/                    packs, adapters, rules, checkers, command routing
+│   ├── project/                     project context, component detection, embedded hosts
+│   ├── git/                         read-only git, change sets, GitHub PR metadata
+│   ├── execution/                   operation tracking, safe external tool runner
+│   ├── validation/                  JSON Schema validation
+│   └── utilities/                   paths, globs, naming, secrets, source scanning
+├── modules/
+│   ├── project-intelligence/        init, scan, sync
+│   └── review/                      engine, checkers, agent selection, report, merge, workflows
+├── packs/
+│   ├── common/                      technology-independent rules
+│   └── mobile/{shared,flutter,android,ios}
+└── schemas/                         config, standards, pack, technology, rule, finding, report, execution, index, api-index
+```
+
+`modules/documentation`, `modules/api` and `tools/*` (Swagger explorer, converters) are not
+created yet: they arrive with roadmap phases 3 and 4.
+
+## Execution model
+
+A slash command loads a skill. The skill routes arguments through the CLI, runs the
+deterministic phase, and for reviews orchestrates AI agents:
+
+```
+/seneed:review pr 125
+  └─ skill ─► seneed.mjs route review pr 125            (validate arguments)
+           ─► seneed.mjs review pr 125 --json           (deterministic phase)
+                 resolve scope → trusted config → revisions & changes → features
+                 → rules via registry → static tools → dedupe → classify → report
+                 → AI plan + context bundle (.seneed/cache/reviews/<id>/context.json)
+           ─► agents in parallel (only the relevant ones) ─► findings-validator agent
+           ─► seneed.mjs findings merge ...             (deterministic validation + merge)
+           ─► concise summary; full report in .seneed/reports/reviews/
+```
+
+The CLI is plain Node.js ESM with no Claude-specific APIs. The deterministic core and the data
+schemas can therefore be reused from other AI tools or from CI (see `integrations/github-actions`).
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| Node.js engine, dependencies bundled into one vendored file | Claude Code users already run Node-based tooling; contributors need no build step; the installed plugin needs no `npm install`. |
+| Plain JS (ESM) instead of TypeScript | Packs are loaded dynamically from any folder; contributors drop in `.mjs` files without compiling. |
+| Skills are thin; logic lives in the CLI | Arguments, rules and reports are deterministic and unit-testable. |
+| Pack agents are copied into `agents/` at build time | Claude Code discovers plugin agents in `agents/`, not in nested pack folders. `sync-pack-agents.mjs --check` runs in CI. External packs' agents are used as prompt files for general-purpose agents. |
+| Reviews read revisions with `git show`, never checkout | Never touches the developer's working tree or branch; PR content is never executed. |
+| Standards come from the PR base revision | A PR cannot weaken the rules it is reviewed against. |
+| Proposed standards are not applied | Inferred conventions need human approval. |
+| AI findings must quote existing code | Fabricated evidence is rejected; unverifiable findings are downgraded to risks. |
+| Static tools only on working-tree scopes | Running analyzers on a PR revision would require a checkout. |
+
+## Data contracts
+
+All documents are versioned (`schema_version: 1`) and validated with JSON Schema (draft-07, Ajv):
+`config`, `standards`, `pack`, `technology`, `rule`, `finding`, `review-report`, `execution`,
+`project-index`, `ai-findings`, `api-index` (API index is defined for phase 4).

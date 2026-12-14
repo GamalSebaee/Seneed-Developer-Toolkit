@@ -1,0 +1,7 @@
+# Android pack defaults (Kotlin coding conventions, Android resource rules).
+schema_version: 1
+naming:
+  files: PascalCase
+  classes: PascalCase
+  methods: camelCase
+  variables: camelCase

@@ -1,0 +1,7 @@
+# iOS pack defaults (Swift API Design Guidelines).
+schema_version: 1
+naming:
+  files: PascalCase
+  classes: PascalCase
+  methods: camelCase
+  variables: camelCase

@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/rule",
+  "title": "Seneed DevKit review rule",
+  "type": "object",
+  "required": ["id", "name", "description", "category", "severity", "enforcement", "applies_to", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-\\d{3}$" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "category": {
+      "type": "string",
+      "enum": ["naming", "formatting", "structure", "architecture", "business", "security", "performance", "api", "tests", "configuration", "maintainability", "static_analysis"]
+    },
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+    "enforcement": { "type": "string", "enum": ["deterministic", "ai_assisted"] },
+    "mandatory": { "type": "boolean", "default": false },
+    "applies_to": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domains": { "type": "array", "items": { "type": "string" } },
+        "technologies": { "type": "array", "items": { "type": "string" } },
+        "files": { "type": "array", "items": { "type": "string" }, "description": "Globs of files the rule inspects." }
+      }
+    },
+    "check": {
+      "type": "object",
+      "description": "Deterministic checker binding. Required when enforcement is deterministic.",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string" },
+        "standards_key": { "type": "string", "description": "Dotted path in the effective standards that configures this check." }
+      }
+    },
+    "configuration": { "type": "object" },
+    "examples": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "valid": { "type": "array", "items": { "type": "string" } },
+        "invalid": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exceptions": { "type": "string", "description": "How exceptions to this rule are handled." },
+    "guidance": { "type": "string", "description": "Instructions for AI-assisted rules." },
+    "version": { "type": "string" }
+  },
+  "if": { "properties": { "enforcement": { "const": "deterministic" } } },
+  "then": { "required": ["check"] }
+}

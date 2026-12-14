@@ -1,0 +1,8 @@
+name: customer_app
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+resolution: workspace
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.0

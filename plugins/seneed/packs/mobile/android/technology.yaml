@@ -1,0 +1,30 @@
+schema_version: 1
+id: android
+name: Android
+adapter: adapter/index.mjs
+languages: [kotlin, java]
+source_extensions: [".kt", ".java"]
+capabilities:
+  project_detection: supported
+  project_analysis: partial
+  convention_detection: partial
+  feature_detection: partial
+  code_review: partial
+  static_analysis: partial
+  documentation: planned
+  api_extraction: planned
+  model_extraction: planned
+rules: rules
+defaults: defaults/standards.yaml
+agents:
+  - agents/android-reviewer.md
+generated_files: ["**/build/**", "**/generated/**"]
+tools:
+  - id: ktlint
+    command: ktlint --reporter=json
+    category: formatting
+    executes_project_code: false
+  - id: android-lint
+    command: ./gradlew lint
+    category: static_analysis
+    executes_project_code: true

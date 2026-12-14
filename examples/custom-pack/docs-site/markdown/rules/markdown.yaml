@@ -1,0 +1,32 @@
+rules:
+  - id: DOCS-NAMING-001
+    name: Markdown file naming
+    description: Documentation pages use kebab-case file names so URLs are stable and readable.
+    category: naming
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [markdown]
+      files: ["**/*.md"]
+    check:
+      type: file_naming
+    configuration:
+      pattern: kebab-case
+      ignore_standards: true
+    examples:
+      valid: [getting-started.md]
+      invalid: [GettingStarted.md, getting_started.md]
+    version: 1.0.0
+
+  - id: DOCS-STRUCT-001
+    name: Page title
+    description: Every page starts with a single top-level title.
+    category: structure
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [markdown]
+      files: ["docs/**/*.md", "**/docs/**/*.md"]
+    check:
+      type: markdown_title
+    version: 1.0.0

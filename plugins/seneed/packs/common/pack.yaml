@@ -1,0 +1,10 @@
+schema_version: 1
+id: common
+name: Common Engineering
+version: 0.1.0
+description: Technology-independent rules shared by every engineering domain (secrets, sensitive files, configuration syntax, duplicates).
+domain: common
+technologies: []
+capabilities:
+  - code_review
+shared_rules: rules

@@ -1,0 +1,229 @@
+// Deterministic validation and merge of AI agent findings into a review report.
+// Checks: schema, file in scope, line range, evidence present in the reviewed
+// content, rule and document references, duplicates (against deterministic and
+// other AI findings), severity justification, introduced-by-change.
+// Validation improves quality; it does not guarantee correctness.
+import fs from 'node:fs';
+import path from 'node:path';
+import { validate } from '../../core/validation/schemas.mjs';
+import { showFile, repoRoot, repoPrefix } from '../../core/git/git.mjs';
+import { redact } from '../../core/utilities/redact.mjs';
+import { toPosix, normalizeRelative } from '../../core/utilities/paths.mjs';
+import { SEVERITY_RANK, severityAtLeast } from '../../core/utilities/toolkit.mjs';
+import { finalizeReport, writeReport } from './report.mjs';
+import { sortFindings, numberFindings } from './engine.mjs';
+import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
+
+const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+function readers(projectRoot, report) {
+  const g = repoRoot(projectRoot);
+  const prefix = g ? repoPrefix(projectRoot) ?? '' : '';
+  const toRepo = (p) => (prefix ? `${prefix}/${p}` : p);
+  const rev = report.revisions ?? {};
+  const read = (p) => {
+    if (rev.head && g) return showFile(g, rev.head, toRepo(p));
+    try {
+      return fs.readFileSync(path.join(projectRoot, p), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const baseRev = rev.merge_base ?? rev.base;
+  const readBase = (p) => (baseRev && g ? showFile(g, baseRev, toRepo(p)) : null);
+  return { read, readBase };
+}
+
+function overlaps(a, b) {
+  if (a.file !== b.file) return false;
+  if (a.line == null || b.line == null) return a.line == null && b.line == null && a.category === b.category;
+  const a2 = a.end_line ?? a.line;
+  const b2 = b.end_line ?? b.line;
+  return a.line <= b2 + 2 && b.line <= a2 + 2;
+}
+
+function similarTitle(a, b) {
+  const wa = new Set(norm(a).toLowerCase().split(' '));
+  const wb = new Set(norm(b).toLowerCase().split(' '));
+  let common = 0;
+  for (const w of wa) if (wb.has(w)) common++;
+  return common / Math.max(wa.size, wb.size) >= 0.6;
+}
+
+/**
+ * Validates one agent payload against a report. Returns
+ * { accepted: Finding[], rejected: [{ title, reasons }], duplicates: n }.
+ */
+export function validateAgentFindings({ projectRoot, report, payload, registry }) {
+  const accepted = [];
+  const rejected = [];
+  let duplicates = 0;
+  const { read, readBase } = readers(projectRoot, report);
+  const inScope = new Map(report.changes.filter((c) => c.reviewed).map((c) => [c.path, c]));
+  const diffScope = ['local', 'staged', 'branch', 'pull_request'].includes(report.scope);
+
+  for (const raw of payload.findings) {
+    const notes = [];
+    const f = { ...raw };
+    let status = 'validated';
+    if (f.file) {
+      try {
+        f.file = normalizeRelative(f.file);
+      } catch (e) {
+        rejected.push({ title: raw.title, reasons: [e.message] });
+        continue;
+      }
+      if (!inScope.has(f.file)) {
+        const text = read(f.file);
+        if (text == null) {
+          rejected.push({ title: raw.title, reasons: [`File ${f.file} does not exist in the reviewed revision.`] });
+          continue;
+        }
+        notes.push('File is outside the review scope (related code).');
+      }
+      const text = read(f.file) ?? '';
+      const lines = text.split(/\r?\n/);
+      if (f.line != null && (f.line < 1 || f.line > lines.length)) {
+        notes.push(`Line ${f.line} is outside the file (${lines.length} lines); line removed.`);
+        f.line = null;
+        f.end_line = null;
+        status = 'unverified';
+      }
+      if (f.end_line != null && f.line != null && f.end_line < f.line) f.end_line = f.line;
+      if (f.evidence) {
+        const ev = norm(f.evidence);
+        const window = f.line != null ? lines.slice(Math.max(0, f.line - 6), (f.end_line ?? f.line) + 5).join('\n') : text;
+        if (norm(window).includes(ev) || norm(text).includes(ev)) notes.push('Evidence found in the reviewed source.');
+        else {
+          const evLines = f.evidence.split(/\r?\n/).map(norm).filter((l) => l.length > 3);
+          const hits = evLines.filter((l) => norm(text).includes(l)).length;
+          if (evLines.length && hits / evLines.length >= 0.6) notes.push(`Evidence partially matched (${hits}/${evLines.length} lines).`);
+          else {
+            // Quoted code that does not exist in the reviewed file is treated as fabricated.
+            rejected.push({ title: raw.title, reasons: ['The quoted evidence does not exist in the reviewed source.'] });
+            continue;
+          }
+        }
+      } else if (f.kind !== 'clarification') {
+        notes.push('No code evidence provided.');
+        status = 'unverified';
+      }
+      if (diffScope && f.introduced_by_change == null && f.evidence) {
+        const base = readBase(inScope.get(f.file)?.old_path ?? f.file);
+        f.introduced_by_change = base == null ? true : !norm(base).includes(norm(f.evidence));
+      }
+    } else if (f.kind !== 'clarification') {
+      rejected.push({ title: raw.title, reasons: ['Findings other than clarification requests must reference a file.'] });
+      continue;
+    }
+
+    if (f.rule_id && !registry.rules.has(f.rule_id)) {
+      notes.push(`Unknown rule ${f.rule_id}; reference removed.`);
+      f.rule_id = null;
+    }
+    for (const ref of f.references ?? []) {
+      if (/^(rule:|https?:)/.test(ref)) continue;
+      const p = ref.split('#')[0];
+      try {
+        if (!fs.existsSync(path.join(projectRoot, normalizeRelative(p)))) {
+          notes.push(`Referenced document ${p} does not exist.`);
+          status = 'unverified';
+        }
+      } catch {
+        notes.push(`Invalid reference ${ref}.`);
+        status = 'unverified';
+      }
+    }
+    if (f.category === 'business' && f.kind === 'defect' && !(f.references ?? []).some((r) => /\.seneed\/context\//.test(r))) {
+      notes.push('Business defects must cite approved business documentation; reclassified as a clarification request.');
+      f.kind = 'clarification';
+    }
+    if (status === 'unverified') {
+      if (f.kind === 'defect') f.kind = 'risk';
+      if (f.confidence === 'high') f.confidence = 'medium';
+    }
+    if (f.severity === 'critical' && (f.confidence !== 'high' || status !== 'validated')) {
+      notes.push('Critical severity requires validated, high-confidence evidence; downgraded to high.');
+      f.severity = 'high';
+    }
+
+    const existing = [...report.findings, ...accepted];
+    const dup = existing.find((o) => overlaps(o, f) && (o.category === f.category || similarTitle(o.title, f.title)));
+    if (dup) {
+      duplicates++;
+      if (dup.source === 'ai' && SEVERITY_RANK[f.severity] > SEVERITY_RANK[dup.severity]) dup.severity = f.severity;
+      continue;
+    }
+
+    accepted.push({
+      id: 'FIND-000',
+      kind: f.kind,
+      category: f.category,
+      severity: f.severity,
+      confidence: f.confidence,
+      title: f.title,
+      description: f.description,
+      file: f.file ?? null,
+      line: f.line ?? null,
+      end_line: f.end_line ?? null,
+      evidence: f.evidence ? redact(f.evidence).slice(0, 2000) : null,
+      expected: f.expected ?? null,
+      actual: f.actual ?? null,
+      impact: f.impact ?? null,
+      rule_id: f.rule_id ?? null,
+      references: f.references ?? [],
+      suggested_fix: f.suggested_fix ?? null,
+      introduced_by_change: diffScope ? f.introduced_by_change ?? null : null,
+      technology: f.file ? inScope.get(f.file)?.technology ?? null : null,
+      feature: f.feature ?? (f.file ? inScope.get(f.file)?.feature ?? null : null),
+      source: 'ai',
+      agent: payload.agent,
+      validation: { status, notes },
+    });
+  }
+  return { accepted, rejected, duplicates };
+}
+
+/**
+ * Merges AI findings files into a stored report and rewrites JSON + Markdown.
+ * inputs: [{ agent, status, notes, findings }]
+ */
+export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
+  const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+  const { config } = loadConfig(fsReader(projectRoot));
+  const minSeverity = config.review?.minimum_severity ?? 'low';
+  const summary = { accepted: 0, rejected: [], duplicates: 0, below_threshold: 0, agents: [], schema_errors: [] };
+  let failedAgents = 0;
+  for (const payload of inputs) {
+    const { valid, errors } = validate('aiFindings', payload);
+    if (!valid) {
+      summary.schema_errors.push(`${payload?.agent ?? '(unknown agent)'}: ${errors.join('; ')}`);
+      failedAgents++;
+      continue;
+    }
+    if (payload.status === 'failed') failedAgents++;
+    const r = validateAgentFindings({ projectRoot, report, payload, registry });
+    const kept = r.accepted.filter((f) => severityAtLeast(f.severity, minSeverity));
+    summary.below_threshold += r.accepted.length - kept.length;
+    report.findings.push(...kept);
+    summary.accepted += kept.length;
+    summary.duplicates += r.duplicates;
+    summary.rejected.push(...r.rejected.map((x) => ({ agent: payload.agent, ...x })));
+    summary.agents.push(payload.agent);
+    if (!report.ai_review.agents_completed.includes(payload.agent)) report.ai_review.agents_completed.push(payload.agent);
+    for (const n of payload.notes ?? []) report.ai_review.notes.push(`${payload.agent}: ${redact(n)}`);
+  }
+  report.summary.below_threshold = (report.summary.below_threshold ?? 0) + summary.below_threshold;
+  numberFindings(sortFindings(report.findings));
+  const planned = [...new Set(report.ai_review.agents_planned.map((a) => a.agent).filter((a) => a !== 'seneed:findings-validator'))];
+  const missing = planned.filter((a) => !report.ai_review.agents_completed.includes(a) && !(a === 'general-purpose'));
+  report.ai_review.status = failedAgents || summary.schema_errors.length ? 'partially_completed' : missing.length ? 'partially_completed' : 'completed';
+  if (missing.length) report.ai_review.notes.push(`Planned agents with no merged result: ${missing.join(', ')}.`);
+  if (summary.rejected.length) report.ai_review.notes.push(`${summary.rejected.length} AI finding(s) rejected by validation.`);
+  if (summary.duplicates) report.ai_review.notes.push(`${summary.duplicates} duplicate AI finding(s) removed.`);
+  finalizeReport(report);
+  report.execution.warnings.push(...summary.schema_errors);
+  report.execution.status = report.status === 'skipped' ? 'skipped' : report.status;
+  writeReport(projectRoot, report);
+  return { report, summary };
+}

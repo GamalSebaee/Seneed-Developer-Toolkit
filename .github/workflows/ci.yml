@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [18, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Self-test (packs, rules, schemas, skills)
+        run: node plugins/seneed/scripts/seneed.mjs selftest
+      - name: Pack agents are packaged
+        run: node plugins/seneed/scripts/sync-pack-agents.mjs --check
+      - name: Tests
+        run: npm test
+      - name: Deterministic review evaluation
+        run: node tests/evaluation/run-eval.mjs

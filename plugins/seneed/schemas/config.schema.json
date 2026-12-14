@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/config",
+  "title": "Seneed DevKit project configuration (.seneed/config.yaml)",
+  "type": "object",
+  "required": ["schema_version", "project"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": {} },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project": {
+      "type": "object",
+      "required": ["name", "domain", "technologies"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "domain": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "technologies": { "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true },
+        "components": {
+          "type": "array",
+          "description": "Detected technology roots, e.g. a Flutter app with an embedded native host.",
+          "items": {
+            "type": "object",
+            "required": ["technology", "root"],
+            "additionalProperties": false,
+            "properties": {
+              "technology": { "type": "string" },
+              "root": { "type": "string" },
+              "role": { "type": "string", "enum": ["application", "package", "module", "embedded_host"] }
+            }
+          }
+        }
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_branch": { "type": "string" },
+        "remote": { "type": "string" }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pattern": { "type": "string" },
+        "organization": { "type": "string", "enum": ["feature_first", "layer_first", "unknown"] }
+      }
+    },
+    "technology_config": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_scope": { "type": "string", "enum": ["local", "staged", "branch"] },
+        "minimum_severity": { "$ref": "#/definitions/severity" },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "naming": { "type": "boolean" },
+            "formatting": { "type": "boolean" },
+            "structure": { "type": "boolean" },
+            "architecture": { "type": "boolean" },
+            "business": { "type": "boolean" },
+            "security": { "type": "boolean" },
+            "performance": { "type": "boolean" },
+            "api": { "type": "boolean" },
+            "tests": { "type": "boolean" },
+            "static_analysis": { "type": "boolean" }
+          }
+        },
+        "ignore": { "type": "array", "items": { "type": "string" } },
+        "max_files": { "type": "integer", "minimum": 1 },
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "static_analysis": { "type": "boolean", "description": "Run analyzers/formatters (read-only) during local reviews." },
+            "tests": { "type": "boolean", "description": "Run the project's test suite. Executes project code; off by default." }
+          }
+        }
+      }
+    },
+    "documentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output": { "type": "string" },
+        "format": { "type": "string", "enum": ["markdown"] }
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "openapi_version": { "type": "string", "enum": ["3.0.3"] },
+        "output": { "type": "string" },
+        "default_environment": { "type": "string" },
+        "allow_production_testing": { "type": "boolean" },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "base_url"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "base_url": { "type": "string" },
+              "production": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "packs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "external": {
+          "type": "array",
+          "description": "Project-relative or absolute paths to additional engineering packs. Pack code runs locally: only list packs you trust.",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standards": { "type": "string", "description": "Path to a team/organization standards file whose mandatory rules cannot be disabled by the project." }
+      }
+    }
+  },
+  "definitions": {
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] }
+  }
+}

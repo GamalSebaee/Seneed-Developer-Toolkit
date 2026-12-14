@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/ai-findings",
+  "title": "Findings returned by Seneed review agents, before validation and merge",
+  "type": "object",
+  "required": ["agent", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "agent": { "type": "string" },
+    "status": { "type": "string", "enum": ["completed", "partially_completed", "failed"] },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "category", "severity", "confidence", "title", "description", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["defect", "risk", "clarification"] },
+          "category": { "type": "string" },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "file": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"] },
+          "end_line": { "type": ["integer", "null"] },
+          "evidence": { "type": ["string", "null"] },
+          "expected": { "type": ["string", "null"] },
+          "actual": { "type": ["string", "null"] },
+          "impact": { "type": ["string", "null"] },
+          "rule_id": { "type": ["string", "null"] },
+          "references": { "type": "array", "items": { "type": "string" } },
+          "suggested_fix": { "type": ["string", "null"] },
+          "introduced_by_change": { "type": ["boolean", "null"] },
+          "feature": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

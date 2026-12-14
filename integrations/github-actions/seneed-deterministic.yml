@@ -1,0 +1,51 @@
+# Seneed DevKit: deterministic review (no AI, no secrets).
+# Copy to .github/workflows/ in your project. Safe for pull requests from forks:
+# read-only token, no secrets, no project code executed (no builds, no tests).
+# After your team approves it, make "seneed / deterministic" a required status check.
+name: seneed
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out project (full history for merge-base diffs)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out Seneed DevKit (pin a release tag)
+        uses: actions/checkout@v4
+        with:
+          repository: OWNER/seneed-devkit   # replace OWNER
+          ref: v0.1.0
+          path: .seneed-devkit
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Review changes against the base branch
+        # Standards are read from the base revision, so a PR cannot relax the rules it is checked against.
+        # --fail-on high: fail only on introduced findings of severity high or critical.
+        run: |
+          BASE="${{ github.base_ref || 'main' }}"
+          git fetch --no-tags origin "$BASE"
+          node .seneed-devkit/plugins/seneed/scripts/seneed.mjs review branch "$BASE" --deterministic-only --fail-on high
+
+      - name: Upload review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seneed-review
+          path: .seneed/reports/reviews/
+          if-no-files-found: ignore

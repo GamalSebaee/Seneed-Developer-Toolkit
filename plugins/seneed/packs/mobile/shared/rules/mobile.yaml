@@ -1,0 +1,15 @@
+rules:
+  - id: MOBILE-SEC-001
+    name: Signing or provisioning material in change
+    description: Mobile signing keys, keystore passwords and provisioning profiles must stay out of the repository.
+    category: security
+    severity: critical
+    enforcement: deterministic
+    mandatory: true
+    applies_to:
+      domains: [mobile]
+      files: ["**/*.jks", "**/*.keystore", "**/key.properties", "**/*.mobileprovision", "**/*.p12", "**/*.cer"]
+    check:
+      type: sensitive_file
+      all_matching: true
+    version: 1.0.0

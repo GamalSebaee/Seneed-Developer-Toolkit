@@ -1,0 +1,107 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/api-index",
+  "title": "Seneed DevKit normalized API index (.seneed/index/api.json)",
+  "description": "Technology-independent API representation. 'consumed' = APIs a client calls; 'exposed' = APIs a server provides.",
+  "type": "object",
+  "required": ["schema_version", "source", "direction", "endpoints"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "source": { "type": "string", "enum": ["source_code", "openapi", "swagger2", "postman", "manual"] },
+    "authority": {
+      "type": "string",
+      "enum": ["observed_client_usage", "authoritative_contract", "proposed_contract", "reference"],
+      "description": "Observed client usage is never treated as an authoritative backend contract."
+    },
+    "domain": { "type": "string" },
+    "technology": { "type": ["string", "null"] },
+    "direction": { "type": "string", "enum": ["consumed", "exposed"] },
+    "metadata": { "type": "object" },
+    "base_urls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["value"],
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": "string" },
+          "environment": { "type": ["string", "null"] },
+          "source": { "$ref": "#/definitions/sourceRef" }
+        }
+      }
+    },
+    "endpoints": { "type": "array", "items": { "$ref": "#/definitions/endpoint" } },
+    "models": { "type": "object", "additionalProperties": { "$ref": "#/definitions/model" } }
+  },
+  "definitions": {
+    "sourceRef": {
+      "type": ["object", "null"],
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": ["integer", "null"] }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "required": ["name", "in"],
+      "properties": {
+        "name": { "type": "string" },
+        "in": { "type": "string", "enum": ["path", "query", "header", "cookie"] },
+        "required": { "type": ["boolean", "null"] },
+        "type": { "type": ["string", "null"] },
+        "source": { "$ref": "#/definitions/sourceRef" }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["id", "method", "path", "confidence", "unresolved"],
+      "properties": {
+        "id": { "type": "string" },
+        "feature": { "type": ["string", "null"] },
+        "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] },
+        "path": { "type": "string" },
+        "base_url": { "type": ["string", "null"] },
+        "summary": { "type": ["string", "null"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "parameters": { "type": "array", "items": { "$ref": "#/definitions/parameter" } },
+        "request_model": { "type": ["string", "null"] },
+        "response_model": { "type": ["string", "null"] },
+        "error_models": { "type": "array", "items": { "type": "string" } },
+        "authentication": { "type": ["string", "null"] },
+        "pagination": { "type": ["object", "null"] },
+        "source": { "$ref": "#/definitions/sourceRef" },
+        "related": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+        "unresolved": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "json_name": { "type": ["string", "null"] },
+        "type": { "type": ["string", "null"] },
+        "items": { "type": ["string", "null"] },
+        "nullable": { "type": ["boolean", "null"] },
+        "required": { "type": ["boolean", "null"] },
+        "enum": { "type": "array" },
+        "ref": { "type": ["string", "null"] }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["name", "fields"],
+      "properties": {
+        "name": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/definitions/field" } },
+        "source": { "$ref": "#/definitions/sourceRef" },
+        "unresolved": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

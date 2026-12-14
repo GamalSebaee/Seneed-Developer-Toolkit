@@ -1,0 +1,8 @@
+# Flutter pack defaults (Effective Dart). Projects refine these in .seneed/standards.yaml.
+schema_version: 1
+naming:
+  files: snake_case
+  directories: snake_case
+  classes: PascalCase
+  variables: camelCase
+  methods: camelCase

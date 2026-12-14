@@ -1,0 +1,252 @@
+// Public command surface and argument routing for the eight /seneed:* commands.
+// Skills call `seneed route <group> <args...>` first, so argument handling is
+// deterministic, testable and identical for every technology.
+import { closest } from '../utilities/naming.mjs';
+
+/**
+ * status: "available" = implemented; "planned" = recognised but not implemented
+ * in this release (the router says so explicitly instead of running something else).
+ */
+export const COMMANDS = {
+  init: {
+    summary: 'Initialize Seneed DevKit for the current project (detect stack, propose standards).',
+    operations: {
+      _default: { summary: 'Detect the project and propose configuration and standards for approval.', status: 'available' },
+    },
+    flags: ['--force', '--dry-run'],
+    examples: ['/seneed:init'],
+  },
+  scan: {
+    summary: 'Analyze the project and refresh the generated indexes in .seneed/index.',
+    operations: { _default: { summary: 'Full project scan.', status: 'available' } },
+    examples: ['/seneed:scan'],
+  },
+  sync: {
+    summary: 'Update project knowledge incrementally since the last successful analysis.',
+    operations: { _default: { summary: 'Incremental sync, falling back to a full scan when unreliable.', status: 'available' } },
+    examples: ['/seneed:sync'],
+  },
+  config: {
+    summary: 'View, validate and approve configuration and standards.',
+    operations: {
+      show: { summary: 'Show the effective configuration, standards and registered packs.', status: 'available' },
+      validate: { summary: 'Validate .seneed/config.yaml and .seneed/standards.yaml against the schemas.', status: 'available' },
+      approve: { summary: 'Mark the proposed standards as approved (after you have reviewed them).', status: 'available' },
+      get: { summary: 'Read one configuration value: config get review.minimum_severity', status: 'available', args: ['key'] },
+      set: { summary: 'Set one configuration value: config set git.base_branch develop', status: 'available', args: ['key', 'value'] },
+    },
+    defaultOperation: 'show',
+    examples: ['/seneed:config', '/seneed:config validate', '/seneed:config approve', '/seneed:config set git.base_branch develop'],
+  },
+  help: {
+    summary: 'Show commands, usage examples and the registered engineering packs.',
+    operations: { _default: { summary: 'Show help (optionally for one command: /seneed:help review).', status: 'available' } },
+    examples: ['/seneed:help', '/seneed:help review'],
+  },
+  review: {
+    summary: 'Review code changes against approved standards (read-only).',
+    scopes: {
+      local: { summary: 'Staged, unstaged and relevant untracked changes (default).', args: [] },
+      staged: { summary: 'Only staged changes.', args: [] },
+      pr: { summary: 'A GitHub pull request: review pr 125', args: ['number'] },
+      branch: { summary: 'Current branch vs a base branch (merge base): review branch develop', args: ['base'] },
+      feature: { summary: 'All files of a feature: review feature orders', args: ['name'] },
+      file: { summary: 'One file: review file lib/main.dart', args: ['path'] },
+      dir: { summary: 'One directory: review dir lib/features/orders', args: ['path'] },
+      all: { summary: 'The entire project with every check category.', args: [] },
+    },
+    filters: {
+      style: { summary: 'Naming, formatting and file structure.', categories: ['naming', 'formatting', 'structure', 'static_analysis'] },
+      architecture: { summary: 'Layering, dependency and placement rules.', categories: ['architecture', 'structure'] },
+      business: { summary: 'Business rules and workflows from approved knowledge.', categories: ['business'] },
+      security: { summary: 'Secrets, sensitive files and security risks.', categories: ['security'] },
+      performance: { summary: 'Performance and resource-management risks.', categories: ['performance'] },
+      api: { summary: 'API integration and contract usage.', categories: ['api'] },
+      tests: { summary: 'Missing or weak tests.', categories: ['tests'] },
+    },
+    examples: [
+      '/seneed:review',
+      '/seneed:review style',
+      '/seneed:review pr 125',
+      '/seneed:review pr 125 architecture',
+      '/seneed:review branch develop security',
+      '/seneed:review feature orders',
+      '/seneed:review file lib/main.dart',
+      '/seneed:review all',
+    ],
+  },
+  docs: {
+    summary: 'Generate developer, business, technical, onboarding and feature documentation.',
+    operations: {
+      dev: { summary: 'Developer documentation (setup, structure, architecture, standards).', status: 'planned', phase: 3 },
+      business: { summary: 'Business documentation (features, roles, workflows, rules).', status: 'planned', phase: 3 },
+      tech: { summary: 'Technical documentation (architecture, data flow, integrations).', status: 'planned', phase: 3 },
+      onboarding: { summary: 'Onboarding guide for new developers.', status: 'planned', phase: 3 },
+      feature: { summary: 'Documentation for one feature: docs feature orders', status: 'planned', phase: 3, args: ['name'] },
+      all: { summary: 'Every applicable documentation workflow.', status: 'planned', phase: 3 },
+      update: { summary: 'Update generated documentation, preserving manual content.', status: 'planned', phase: 3 },
+    },
+    examples: ['/seneed:docs dev', '/seneed:docs feature orders', '/seneed:docs update'],
+  },
+  api: {
+    summary: 'Extract, document, compare and validate APIs.',
+    operations: {
+      scan: { summary: 'Extract APIs from source code into .seneed/index/api.json.', status: 'planned', phase: 4 },
+      openapi: { summary: 'Generate docs/api/openapi.json (OpenAPI 3.0.3).', status: 'planned', phase: 4 },
+      swagger: { summary: 'Generate the reusable Swagger UI explorer in docs/api.', status: 'planned', phase: 4 },
+      postman: { summary: 'Generate a Postman collection and environment.', status: 'planned', phase: 4 },
+      import: { summary: 'Import an OpenAPI/Swagger/Postman contract: api import path/to/file', status: 'planned', phase: 4, optionalArgs: ['path'] },
+      diff: { summary: 'Compare two API contracts or revisions.', status: 'planned', phase: 4 },
+      breaking: { summary: 'Identify breaking and potentially breaking changes.', status: 'planned', phase: 4 },
+      impact: { summary: 'Map API changes to affected source files and features.', status: 'planned', phase: 4 },
+      changelog: { summary: "Generate a What's New document for an API change.", status: 'planned', phase: 4 },
+      validate: { summary: 'Validate OpenAPI, Postman and normalized API files.', status: 'planned', phase: 4 },
+    },
+    examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api diff'],
+  },
+};
+
+export const PUBLIC_COMMANDS = Object.keys(COMMANDS);
+
+function error(group, message, suggestion = null) {
+  return { status: 'error', group, message, suggestion };
+}
+
+function menu(group, message) {
+  const c = COMMANDS[group];
+  return {
+    status: 'menu',
+    group,
+    message,
+    operations: Object.entries(c.operations ?? {})
+      .filter(([k]) => k !== '_default')
+      .map(([k, v]) => ({ name: k, summary: v.summary, status: v.status })),
+    examples: c.examples,
+  };
+}
+
+/** Splits a raw argument string, honouring simple quotes: file "lib/my file.dart" */
+export function tokenize(argString) {
+  // An argv array is already tokenized by the shell; a single string (e.g. $ARGUMENTS passed quoted) is split here.
+  if (Array.isArray(argString)) return argString.length === 1 ? tokenize(argString[0]) : argString.map(String);
+  const tokens = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(String(argString ?? ''))) !== null) tokens.push(m[1] ?? m[2] ?? m[3]);
+  return tokens;
+}
+
+function splitFlags(tokens) {
+  const flags = {};
+  const rest = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.startsWith('--')) {
+      const [k, v] = t.slice(2).split('=');
+      if (v !== undefined) flags[k] = v;
+      else if (tokens[i + 1] && !tokens[i + 1].startsWith('--') && ['min-severity', 'base', 'output', 'by', 'fail-on'].includes(k)) flags[k] = tokens[++i];
+      else flags[k] = true;
+    } else rest.push(t);
+  }
+  return { flags, rest };
+}
+
+function routeReview(tokens, flags) {
+  const spec = COMMANDS.review;
+  let scope = null;
+  const params = {};
+  const filters = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i].toLowerCase();
+    if (spec.scopes[t]) {
+      if (scope) return error('review', `Only one review scope can be given (got "${scope}" and "${t}").`);
+      scope = t;
+      for (const a of spec.scopes[t].args) {
+        const v = tokens[i + 1];
+        if (v === undefined || spec.filters[v?.toLowerCase()] || spec.scopes[v?.toLowerCase()]) {
+          return error('review', `"review ${t}" needs a ${a}. ${spec.scopes[t].summary}`);
+        }
+        params[a] = v;
+        i++;
+      }
+      if (t === 'pr' && !/^#?\d+$/.test(params.number)) {
+        return error('review', `"${params.number}" is not a pull request number. Example: /seneed:review pr 125`);
+      }
+      if (t === 'pr') params.number = Number(params.number.replace('#', ''));
+    } else if (spec.filters[t]) {
+      if (!filters.includes(t)) filters.push(t);
+    } else if (t === 'project') {
+      scope = 'all';
+    } else {
+      const s = closest(t, [...Object.keys(spec.scopes), ...Object.keys(spec.filters)]);
+      return error(
+        'review',
+        `Unsupported review argument "${tokens[i]}". Scopes: ${Object.keys(spec.scopes).join(', ')}. Filters: ${Object.keys(spec.filters).join(', ')}.`,
+        s ? `/seneed:review ${s}${spec.scopes[s]?.args.length ? ' <' + spec.scopes[s].args[0] + '>' : ''}` : null,
+      );
+    }
+  }
+  return {
+    status: 'ok',
+    group: 'review',
+    operation: scope ?? 'default',
+    params,
+    filters,
+    flags,
+    implemented: true,
+  };
+}
+
+function routeOperations(group, tokens, flags) {
+  const c = COMMANDS[group];
+  const ops = c.operations;
+  if (ops._default && Object.keys(ops).length === 1) {
+    if (group === 'help') return { status: 'ok', group, operation: 'default', params: { topic: tokens[0] ?? null }, flags, implemented: true };
+    if (tokens.length) {
+      return error(group, `/seneed:${group} takes no arguments (got "${tokens.join(' ')}").`, `/seneed:${group}`);
+    }
+    return { status: 'ok', group, operation: 'default', params: {}, flags, implemented: true };
+  }
+  if (tokens.length === 0) {
+    if (c.defaultOperation) return { status: 'ok', group, operation: c.defaultOperation, params: {}, flags, implemented: true };
+    return menu(group, `Choose an operation for /seneed:${group}.`);
+  }
+  const [op, ...rest] = tokens;
+  const def = ops[op.toLowerCase()];
+  if (!def) {
+    const s = closest(op.toLowerCase(), Object.keys(ops));
+    return error(group, `Unsupported operation "${op}" for /seneed:${group}. Supported: ${Object.keys(ops).join(', ')}.`, s ? `/seneed:${group} ${s}` : null);
+  }
+  const params = {};
+  const required = def.args ?? [];
+  for (let i = 0; i < required.length; i++) {
+    if (rest[i] === undefined) return error(group, `"/seneed:${group} ${op}" needs a ${required[i]}. ${def.summary}`);
+    params[required[i]] = rest[i];
+  }
+  (def.optionalArgs ?? []).forEach((a, i) => {
+    if (rest[required.length + i] !== undefined) params[a] = rest[required.length + i];
+  });
+  const extra = rest.slice(required.length + (def.optionalArgs?.length ?? 0));
+  if (extra.length) return error(group, `Unexpected extra arguments for "/seneed:${group} ${op}": ${extra.join(' ')}`);
+  const implemented = def.status === 'available';
+  return {
+    status: implemented ? 'ok' : 'planned',
+    group,
+    operation: op.toLowerCase(),
+    params,
+    flags,
+    implemented,
+    message: implemented ? undefined : `"/seneed:${group} ${op}" is recognised but not implemented in this release (roadmap phase ${def.phase}). Nothing was executed.`,
+  };
+}
+
+/** Routes a public command invocation. Never guesses: unknown input returns an error with a suggestion. */
+export function route(group, args) {
+  if (!COMMANDS[group]) {
+    const s = closest(group, PUBLIC_COMMANDS);
+    return error(group, `Unknown command "/seneed:${group}".`, s ? `/seneed:${s}` : '/seneed:help');
+  }
+  const { flags, rest } = splitFlags(tokenize(args));
+  if (group === 'review') return routeReview(rest, flags);
+  return routeOperations(group, rest, flags);
+}

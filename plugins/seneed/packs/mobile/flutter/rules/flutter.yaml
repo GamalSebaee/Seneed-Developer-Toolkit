@@ -1,0 +1,152 @@
+rules:
+  - id: FLUTTER-NAMING-001
+    name: Dart file naming
+    description: Dart file names follow the approved file naming style (snake_case per Effective Dart).
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: file_naming
+      standards_key: naming.files
+    configuration:
+      pattern: snake_case
+    examples:
+      valid: [customer_list_page.dart, order_bloc.dart]
+      invalid: [CustomerListScreen.dart, orderBloc.dart]
+    exceptions: Approved exceptions in standards.yaml, scoped by path.
+    version: 1.0.0
+
+  - id: FLUTTER-NAMING-002
+    name: Required component suffix
+    description: Files whose main declaration has a known role (bloc, repository, page...) end with the approved suffix for that role.
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["lib/**/*.dart", "**/lib/**/*.dart"]
+    check:
+      type: role_suffix
+      standards_key: naming.suffixes
+    examples:
+      valid: ["customer_bloc.dart (class CustomerBloc extends Bloc)", "customer_list_page.dart (class CustomerListPage extends StatelessWidget)"]
+      invalid: ["customer_list_screen.dart when the approved screen suffix is _page.dart"]
+    version: 1.0.0
+
+  - id: FLUTTER-NAMING-003
+    name: Forbidden file suffix
+    description: Files must not use suffixes the project has explicitly forbidden (for example _repo.dart when _repository.dart is approved).
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: forbidden_suffix
+      standards_key: naming.forbidden_suffixes
+    examples:
+      invalid: [customer_repo.dart]
+    version: 1.0.0
+
+  - id: FLUTTER-NAMING-004
+    name: Type naming
+    description: Classes, mixins, enums and extensions use the approved type naming style (PascalCase).
+    category: naming
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: class_naming
+      standards_key: naming.classes
+    version: 1.0.0
+
+  - id: FLUTTER-NAMING-005
+    name: Inconsistent rename
+    description: A renamed file must keep satisfying the naming rules its previous name satisfied.
+    category: naming
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: rename_consistency
+    examples:
+      invalid: ["customer_repository.dart renamed to CustomerRepo.dart"]
+    version: 1.0.0
+
+  - id: FLUTTER-ARCH-001
+    name: Forbidden layer dependency
+    description: Imports must respect the approved architecture dependency restrictions (for example presentation must not import data sources).
+    category: architecture
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: layer_dependency
+      standards_key: architecture
+    examples:
+      invalid: ["lib/features/orders/presentation/bloc/order_bloc.dart imports ../../data/datasources/order_remote_data_source.dart"]
+    version: 1.0.0
+
+  - id: FLUTTER-STRUCT-001
+    name: Component placement
+    description: Components live in the folders approved for their role (for example blocs under presentation).
+    category: structure
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["lib/**/*.dart", "**/lib/**/*.dart"]
+    check:
+      type: role_placement
+      standards_key: structure.placement
+    version: 1.0.0
+
+  - id: FLUTTER-FORMAT-001
+    name: dart format
+    description: Dart files are formatted with dart format (checked without modifying files).
+    category: formatting
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: tool
+      tool: dart-format
+    version: 1.0.0
+
+  - id: FLUTTER-ANALYZE-001
+    name: dart analyze
+    description: Analyzer diagnostics reported by dart analyze for files in scope.
+    category: static_analysis
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: tool
+      tool: dart-analyze
+    version: 1.0.0
+
+  - id: FLUTTER-LIFECYCLE-001
+    name: BuildContext across async gaps and disposal
+    description: Widgets must not use BuildContext after an await without a mounted check, and must dispose controllers, stream subscriptions and focus nodes they create.
+    category: performance
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    guidance: Look for `await` followed by Navigator/ScaffoldMessenger/Theme/context use without `if (!mounted) return;` or `context.mounted`. Check State classes for controllers/subscriptions created in initState without matching dispose().
+    version: 1.0.0

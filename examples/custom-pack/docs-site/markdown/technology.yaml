@@ -1,0 +1,13 @@
+schema_version: 1
+id: markdown
+name: Markdown docs
+adapter: adapter/index.mjs
+languages: [markdown]
+source_extensions: [".md"]
+capabilities:
+  project_detection: supported
+  code_review: supported
+  project_analysis: unsupported
+  api_extraction: unsupported
+rules: rules
+generated_files: ["site/**"]

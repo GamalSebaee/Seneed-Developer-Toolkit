@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/standards",
+  "title": "Seneed DevKit engineering standards (.seneed/standards.yaml, team or pack defaults)",
+  "type": "object",
+  "required": ["schema_version"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": {} },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "approval": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "enum": ["proposed", "approved"] },
+        "approved_by": { "type": "string" },
+        "approved_at": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "naming": { "$ref": "#/definitions/naming" },
+    "structure": { "$ref": "#/definitions/structure" },
+    "architecture": { "$ref": "#/definitions/architecture" },
+    "rules": {
+      "type": "object",
+      "description": "Per-rule overrides keyed by rule id.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "severity": { "$ref": "#/definitions/severity" },
+          "mandatory": { "type": "boolean", "description": "Only honoured in organization/team standards." },
+          "options": { "type": "object" }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule", "paths", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": { "type": "string" },
+          "paths": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "reason": { "type": "string", "minLength": 3 },
+          "approved_by": { "type": "string" }
+        }
+      }
+    },
+    "technologies": {
+      "type": "object",
+      "description": "Technology-specific standards that override the common sections for files of that technology.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "naming": { "$ref": "#/definitions/naming" },
+          "structure": { "$ref": "#/definitions/structure" },
+          "architecture": { "$ref": "#/definitions/architecture" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Where each standard came from: detected, inferred, developer or approved.",
+      "additionalProperties": { "type": "string", "enum": ["detected", "inferred", "developer", "approved", "default"] }
+    }
+  },
+  "definitions": {
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+    "case": { "type": "string", "enum": ["snake_case", "PascalCase", "camelCase", "kebab-case", "SCREAMING_SNAKE_CASE", "lowercase"] },
+    "naming": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "$ref": "#/definitions/case" },
+        "classes": { "$ref": "#/definitions/case" },
+        "methods": { "$ref": "#/definitions/case" },
+        "variables": { "$ref": "#/definitions/case" },
+        "directories": { "$ref": "#/definitions/case" },
+        "suffixes": {
+          "type": "object",
+          "description": "Required file suffix per component role, e.g. bloc: _bloc.dart",
+          "additionalProperties": { "type": "string" }
+        },
+        "forbidden_suffixes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "placement": {
+          "type": "object",
+          "description": "Allowed locations (globs) per component role.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pattern": { "type": "string" },
+        "layers": {
+          "type": "object",
+          "description": "Layer name -> path segments that identify it.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        },
+        "forbidden_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

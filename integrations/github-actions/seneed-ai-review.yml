@@ -1,0 +1,50 @@
+# Seneed DevKit: AI-assisted review (advisory) with the official Claude Code GitHub Action.
+# Copy to .github/workflows/ in your project after your team agrees to automated PR comments.
+# - Advisory only: posts one summary comment, never approves, requests changes or merges.
+# - Fork PRs are skipped by the action by default (allow_fork_prs: false): secrets stay safe.
+# - Requires the ANTHROPIC_API_KEY repository secret. Each run consumes API usage.
+name: seneed-ai-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to review
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: seneed-ai-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          plugin_marketplaces: |
+            https://github.com/OWNER/seneed-devkit.git
+          plugins: |
+            seneed@seneed-devkit
+          prompt: |
+            Run /seneed:review pr ${{ github.event.pull_request.number || inputs.pr }}.
+            When it finishes, post exactly one PR comment with `gh pr comment` containing the
+            recommendation, the introduced defects (id, severity, file:line, title, fix), counts of
+            risks, clarifications and pre-existing issues, and skipped checks. State that the review
+            is advisory. Do not approve, request changes, push or merge.
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Bash(node:*),Bash(git diff:*),Bash(git show:*),Bash(git log:*),Bash(git fetch:*),Bash(gh pr view:*),Bash(gh pr comment:*),Read,Grep,Glob,Write"

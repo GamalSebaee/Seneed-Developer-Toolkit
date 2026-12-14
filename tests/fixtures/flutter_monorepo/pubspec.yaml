@@ -1,0 +1,6 @@
+name: monorepo
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+workspace:
+  - apps/customer_app
+  - packages/core_ui

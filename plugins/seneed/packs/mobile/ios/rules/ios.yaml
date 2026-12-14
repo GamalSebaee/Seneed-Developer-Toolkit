@@ -1,0 +1,59 @@
+rules:
+  - id: IOS-NAMING-001
+    name: Swift/Objective-C file naming
+    description: Source files use PascalCase names; category/extension files may use Type+Category.
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift", "**/*.m", "**/*.h"]
+    check:
+      type: file_naming
+      standards_key: naming.files
+    configuration:
+      pattern: PascalCase
+      allow_plus_extension: true
+    examples:
+      valid: [OrderViewModel.swift, "String+Validation.swift"]
+      invalid: [order_view_model.swift]
+    version: 1.0.0
+
+  - id: IOS-NAMING-002
+    name: Type naming
+    description: Classes, structs, enums, protocols and actors use PascalCase.
+    category: naming
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: class_naming
+      standards_key: naming.classes
+    version: 1.0.0
+
+  - id: IOS-NAMING-003
+    name: Inconsistent rename
+    description: A renamed Swift file must keep satisfying the naming rules its previous name satisfied.
+    category: naming
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: rename_consistency
+    version: 1.0.0
+
+  - id: IOS-MEMORY-001
+    name: Retain cycles and actor isolation
+    description: Closures capturing self must not create retain cycles; UI updates must run on the MainActor.
+    category: performance
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    guidance: Check escaping closures and Combine sinks that capture self strongly while stored on self, delegates not declared weak, Task blocks updating UI off the MainActor, and AnyCancellable sets never cleared.
+    version: 1.0.0

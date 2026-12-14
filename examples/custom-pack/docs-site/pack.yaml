@@ -1,0 +1,15 @@
+# Example engineering pack contributed by another team (here: technical writers).
+# It registers a new domain, technology, adapter, rules and a custom checker
+# without modifying Seneed DevKit's core.
+schema_version: 1
+id: docs-site
+name: Documentation Sites (example)
+version: 0.1.0
+description: Example pack that reviews Markdown documentation sites (MkDocs, Docusaurus-style docs/ folders).
+domain: documentation
+technologies:
+  - markdown
+capabilities:
+  - project_detection
+  - code_review
+requires_toolkit: 0.1.0
