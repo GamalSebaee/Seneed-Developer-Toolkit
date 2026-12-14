@@ -10,69 +10,155 @@ A deterministic engine handles everything that needs no judgement: naming, renam
 
 > **Release 0.1.0.** All eight commands work. Flutter support is complete; Android and iOS support is partial (details in [Supported technologies](#supported-technologies)). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
 
-**Contents:** [Install](#install) · [Other AI agents](#cursor-copilot-windsurf-codex-gemini-and-other-agents) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
+**Contents:** [Install](#install) · [Use it with your AI agent](#use-it-with-your-ai-agent) ([Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [Codex](#openai-codex) · [Cursor](#cursor) · [Copilot](#github-copilot-in-vs-code) · [Windsurf](#windsurf) · [others](#other-mcp-agents)) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
 
 ## Install
 
-You need Node.js 18.17 or later and git, plus an AI coding agent. The GitHub CLI (`gh`) is needed only to review pull requests.
+You need Node.js 18.17 or later and git. The GitHub CLI (`gh`) is needed only to review pull requests.
 
-### Cursor, Copilot, Windsurf, Codex, Gemini and other agents
-
-Install Seneed once per machine, then connect each project:
+Install Seneed once per machine:
 
 ```bash
-npm install -g seneed     # once per machine
-cd /path/to/your/app
-seneed setup              # once per project
+npm install -g seneed
 ```
 
-No clone and no `npx` are needed. If the npm package is not available to you yet, install the same thing straight from GitHub: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`. To try Seneed without installing anything, `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup` also works. Update with `npm update -g seneed`.
+Until the npm package is published, install the same thing straight from GitHub: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`. Update with `npm update -g seneed`, and check your machine with `seneed doctor`.
 
-`setup` adds Seneed's MCP server to each agent's project configuration, an `AGENTS.md` section explaining how to use it, and commands in each agent's own format (for example `/seneed-review` in Cursor and Copilot, `/seneed:review` in Gemini CLI). Windsurf and Codex keep MCP servers in user settings, so `setup` prints the one entry or command to add. Reload the agent, then ask it to *run seneed_help*. Then ask in plain words ("review my changes with Seneed") or use the commands; the steps below are the same, through the agent instead of slash commands.
+Claude Code users can skip this and install the plugin instead (below).
 
-Details, options and how the AI review works outside Claude Code: [docs/ai-agents.md](docs/ai-agents.md).
+## Use it with your AI agent
+
+Connect each project once, from its root folder, then use Seneed from your agent:
+
+| Agent | Connect a project | Run Seneed |
+|---|---|---|
+| [Claude Code](#claude-code) | Install the plugin (once per machine) | `/seneed:review`, `/seneed:docs all`, … |
+| [Gemini CLI](#gemini-cli) | `seneed setup gemini` | `/seneed:review`, `/seneed:docs all`, … |
+| [OpenAI Codex](#openai-codex) | `seneed setup codex`, then run the printed `codex mcp add` once | Ask in plain words |
+| [Cursor](#cursor) | `seneed setup cursor` | `/seneed-review`, `/seneed-docs all`, … |
+| [GitHub Copilot (VS Code)](#github-copilot-in-vs-code) | `seneed setup copilot` | `/seneed-review`, `/seneed-docs all`, … in agent mode |
+| [Windsurf](#windsurf) | `seneed setup windsurf`, then add the printed MCP entry once | `/seneed-review`, `/seneed-docs all`, … |
+| [Any other MCP agent](#other-mcp-agents) | Add the `seneed-mcp` server | Ask in plain words |
+
+`seneed setup` with no agent names connects Cursor, Copilot, Gemini CLI, Windsurf and Codex at once. It writes an `AGENTS.md` section that tells every agent how to use Seneed and which rules apply, adds Seneed's MCP server to each agent's project configuration, and adds commands in each agent's own format. It merges with your existing files and never removes other content. Running it again changes nothing. Options such as `--dry-run`: [docs/ai-agents.md](docs/ai-agents.md).
+
+In **every** agent you can also just ask: *"review my changes with Seneed"*, *"generate the onboarding docs with Seneed"*, *"show the breaking changes in the new API version"*. To check the connection, ask the agent to **run seneed_help**.
 
 ### Claude Code
 
-From the GitHub marketplace:
+Install the plugin from the GitHub marketplace (inside Claude Code):
 
 ```
 /plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit
 /plugin install seneed@seneed-devkit
 ```
 
-From a local clone, start Claude Code in the project you want to analyse:
+Open Claude Code in your project and use the `/seneed:` commands: `/seneed:init`, `/seneed:review`, `/seneed:docs`, `/seneed:api`, `/seneed:config`, `/seneed:scan`, `/seneed:sync`, `/seneed:help`. Claude Code runs the AI review roles as parallel subagents.
+
+To develop the plugin from a clone: `claude --plugin-dir /path/to/Seneed-Developer-Toolkit/plugins/seneed`. To use Seneed in Claude Code through MCP instead of the plugin, run `seneed setup claude` (writes `.mcp.json` and a `CLAUDE.md` import of `AGENTS.md`). Private repositories, updates and uninstalling: [docs/installation.md](docs/installation.md).
+
+### Gemini CLI
 
 ```bash
-git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
 cd /path/to/your/app
-claude --plugin-dir /path/to/Seneed-Developer-Toolkit/plugins/seneed
+seneed setup gemini
+gemini
 ```
 
-Check your environment at any time:
+`setup` writes `.gemini/settings.json` (the MCP server), `.gemini/commands/seneed/*.toml` and a `GEMINI.md` that imports `AGENTS.md`. Type `/mcp` in Gemini CLI to see the `seneed` server and its tools. Then:
+
+```
+/seneed:init
+/seneed:review
+/seneed:review pr 125 security
+/seneed:docs all
+/seneed:api breaking
+```
+
+### OpenAI Codex
+
+Codex reads `AGENTS.md` by itself. Its MCP servers live in your user settings, so register Seneed once per machine with the command `setup` prints:
 
 ```bash
-node /path/to/Seneed-Developer-Toolkit/plugins/seneed/scripts/seneed.mjs doctor
+cd /path/to/your/app
+seneed setup codex                # writes AGENTS.md and prints the next line
+codex mcp add seneed -- seneed-mcp
+codex
 ```
 
-Private repositories, updates and uninstalling: [docs/installation.md](docs/installation.md).
+On Windows the printed command is `codex mcp add seneed -- cmd /c seneed-mcp`. Codex has no project commands, so ask in plain words:
+
+> Initialize Seneed for this project.
+> Review my local changes with Seneed.
+> Run a Seneed security review of PR 125.
+> Import backend/openapi-v2.yaml into Seneed as new_version and list the breaking changes.
+
+### Cursor
+
+```bash
+cd /path/to/your/app
+seneed setup cursor
+```
+
+`setup` writes `.cursor/mcp.json` and `.cursor/commands/seneed-{init,review,docs,api}.md`. Reload Cursor and make sure the `seneed` server is enabled in Cursor's MCP settings. Then, in the agent chat: `/seneed-init`, `/seneed-review`, `/seneed-review pr 125 security`, `/seneed-docs all`, `/seneed-api swagger`.
+
+### GitHub Copilot in VS Code
+
+```bash
+cd /path/to/your/app
+seneed setup copilot
+```
+
+`setup` writes `.vscode/mcp.json` and `.github/prompts/seneed-*.prompt.md`. In VS Code, start the `seneed` server (the *Start* link in `.vscode/mcp.json`, or *MCP: List Servers*), switch Copilot Chat to **Agent** mode, then use `/seneed-init`, `/seneed-review`, `/seneed-docs`, `/seneed-api` and add the arguments after the command. If you already have a `.vscode/mcp.json` with comments, `setup` leaves it untouched and prints the entry to paste.
+
+### Windsurf
+
+```bash
+cd /path/to/your/app
+seneed setup windsurf
+```
+
+`setup` writes `.windsurf/workflows/seneed-*.md` and prints an MCP entry: add it once to Windsurf's MCP configuration (Cascade › MCP servers › view raw config) and refresh. Then in Cascade: `/seneed-init`, `/seneed-review`, `/seneed-docs all`, `/seneed-api breaking`.
+
+### Other MCP agents
+
+Cline, Continue, Zed, JetBrains AI Assistant and any other MCP client: add a stdio server named `seneed` with the command `seneed-mcp` (on Windows: `cmd` with the arguments `/c seneed-mcp`), and point your agent at the `AGENTS.md` that `seneed setup` writes. Then ask in plain words. All tools take an optional `project_root`; otherwise the server uses the folder it was started in.
+
+### Without an AI agent
+
+Every operation also runs in a terminal or CI: `seneed review`, `seneed docs all`, `seneed api breaking --json`. The AI review roles and AI-written documentation sections need an agent; everything else is deterministic. See [Command line and CI](#command-line-and-ci).
 
 ## Quick start
 
-Run these from your project's root folder. They are shown as Claude Code commands; in other agents use the generated commands or ask the agent ("initialize Seneed", "review my changes with Seneed").
+The same six steps in each agent's syntax. Run them from your project's root folder.
 
-```
-/seneed:init               # 1. detect the stack and propose standards (writes .seneed/)
-                           # 2. read .seneed/standards.yaml and adjust anything that is wrong
-/seneed:config approve     # 3. approve the standards: reviews enforce only approved standards
-/seneed:review             # 4. review your local changes
-/seneed:docs all           # 5. generate developer, technical, business and onboarding docs
-/seneed:api swagger        # 6. extract the APIs your app calls and build a local API explorer
-```
+| Step | Claude Code / Gemini CLI | Cursor / Copilot / Windsurf | Codex, or any agent (ask) |
+|---|---|---|---|
+| 1. Detect the stack, propose standards | `/seneed:init` | `/seneed-init` | "Initialize Seneed for this project" |
+| 2. Read `.seneed/standards.yaml` and fix anything wrong | *(you, in your editor)* | | |
+| 3. Approve the standards | `/seneed:config approve` (Claude Code); ask in Gemini | ask | "Approve the Seneed standards, approved by <your name>" |
+| 4. Review your local changes | `/seneed:review` | `/seneed-review` | "Review my local changes with Seneed" |
+| 5. Generate the documentation | `/seneed:docs all` | `/seneed-docs all` | "Generate all documentation with Seneed" |
+| 6. Build the API explorer | `/seneed:api swagger` | `/seneed-api swagger` | "Build the Seneed Swagger explorer" |
+
+Reviews enforce only approved standards, and agents are told never to approve on your behalf: step 3 is your decision.
 
 Commit `.seneed/config.yaml`, `.seneed/standards.yaml`, `.seneed/context/` and `.seneed/api/contracts/` so the whole team shares them. Generated data (index, reports, cache, original imported files) is git-ignored by the `.seneed/.gitignore` that `init` writes.
 
-Every command explains itself when run without arguments (`/seneed:docs`, `/seneed:api`), and `/seneed:help <command>` shows its full usage.
+More examples, the same in every agent (Claude Code syntax shown; use `/seneed-…` in Cursor, Copilot and Windsurf, or plain words in Codex):
+
+```
+/seneed:review pr 125 architecture        # architecture review of a pull request
+/seneed:review branch develop security    # security review of your branch
+/seneed:docs feature orders               # document one feature
+/seneed:docs update                       # refresh docs, keeping your edits
+/seneed:api import backend/openapi-v2.yaml --as new_version
+/seneed:api breaking                      # what the new API version breaks
+/seneed:api impact                        # which files to change
+/seneed:api changelog                     # What's New document for the team
+```
+
+The [Commands](#commands) section documents every command, scope, filter and option.
 
 ## How it works
 
