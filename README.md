@@ -15,7 +15,7 @@ It works with **Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf
 
 It supports **Flutter** fully, and **Android** and **iOS** [partially](#supported-technologies).
 
-**On this page:** [Quick start](#quick-start) · [Full guide](#full-guide) ([1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Team setup](#step-9-set-it-up-for-your-team)) · [All commands](#all-commands) · [Problems?](#common-problems) · [How it works](#how-it-works)
+**On this page:** [Quick start](#quick-start) · [Full guide](#full-guide) ([1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Team setup](#step-9-set-it-up-for-your-team)) · [Basic mode, without Node.js](#basic-mode-without-nodejs) · [All commands](#all-commands) · [Settings and files](#settings-and-files) · [Words Seneed uses](#words-seneed-uses) · [Problems?](#common-problems) · [How it works](#how-it-works)
 
 ## Quick start
 
@@ -37,7 +37,7 @@ For Claude Code. Using something else? Follow the [full guide](#full-guide).
 You need:
 
 - **git**. Check with `git --version`.
-- **[Node.js](https://nodejs.org)** 18.17 or later. Check with `node --version`. Seneed's checks are a program that runs on Node.js; you don't need to know JavaScript. No Node.js? [Use basic mode](#without-nodejs).
+- **[Node.js](https://nodejs.org)** 18.17 or later. Check with `node --version`. Seneed's checks are a program that runs on Node.js; you don't need to know JavaScript. No Node.js? [Use basic mode](#basic-mode-without-nodejs).
 - You do **not** need Python.
 - Only for reviewing pull requests: the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
@@ -62,29 +62,15 @@ seneed doctor
 
 `MISSING` means you must install that item. `skip` means it is optional.
 
-#### Without Node.js
+#### Which mode do I need?
 
-Installing Node.js gives the best results. If you can't, use **basic mode**: your AI agent follows Seneed's instructions by itself.
-
-| | With Node.js | Basic mode |
+| | Full mode | Basic mode (experimental) |
 |---|---|---|
-| Set up and approve the rules | ✅ | ✅ |
-| Review code | ✅ Fixed checks + verified AI | 🟡 AI only. It can miss problems |
-| Write documentation | ✅ | ✅ AI only |
-| API tools, hiding known issues, commit hook | ✅ | ❌ |
+| **Needs Node.js** | Yes | No |
+| **Who does the checking** | Seneed's program, plus your AI agent | Only your AI agent |
+| **Best for** | Everyone who can install Node.js | Trying Seneed, or computers where you can't install Node.js |
 
-Basic mode is **experimental**: we have not measured how many problems it finds. Its results are always labelled. If you install Node.js later, you keep your rules.
-
-**In Claude Code:** nothing to do. Install the plugin as above, and Seneed asks what you prefer when Node.js is missing.
-
-**In Codex, Cursor, Copilot, Gemini CLI, Windsurf and others:**
-
-1. Open [SENEED-BASIC.md](plugins/seneed/modules/basic/SENEED-BASIC.md) on GitHub and click **Download raw file**.
-2. Save it in your project as `.seneed/SENEED-BASIC.md`.
-3. Tell your agent: *"Read .seneed/SENEED-BASIC.md and initialize Seneed for this project"*.
-4. From then on, ask in plain words: *"Review my changes with Seneed"* or *"Write the Seneed docs"*. Skip step 2 below.
-
-**Some teammates don't have Node.js?** Someone who has it can run `seneed setup basic`, then commit `AGENTS.md` and the `.seneed` folder. Agents then use the full version where they can, and basic mode where Node.js is missing.
+Use full mode if you can. To use Seneed without Node.js, go to the [basic mode guide](#basic-mode-without-nodejs) instead of continuing here.
 
 ### Step 2: Connect your AI agent
 
@@ -423,6 +409,131 @@ jobs:
 
 Problems appear on the changed lines of the pull request. This uses no AI and needs no secrets. [More options, and an AI review for pull requests](docs/github-integration.md)
 
+## Basic mode (without Node.js)
+
+In basic mode, your AI agent does Seneed's work by itself. It follows written instructions that tell it which files to read, which rules to check and how to write the result. Nothing is installed except, in Claude Code, the plugin.
+
+> **Basic mode is experimental.** We have not measured how many problems it finds. The AI can miss problems or give a different answer next time. Every result starts with *"Basic mode: AI only, not verified by Seneed"*.
+
+### What works in basic mode
+
+| I want to… | Full mode | Basic mode |
+|---|---|---|
+| Set up a project and propose rules | ✅ | ✅ |
+| Approve the rules | ✅ | ✅ |
+| Review my code | ✅ Fixed checks + AI | 🟡 AI only |
+| Check that the AI didn't invent a problem | ✅ Seneed checks it | 🟡 The AI checks itself |
+| Write and update documentation | ✅ | 🟡 AI only |
+| Swagger, Postman and backend changes (`api`) | ✅ | ❌ |
+| Hide known problems (`config baseline`) | ✅ | ❌ |
+| Check every commit (`setup hooks`) | ✅ | ❌ |
+| Check pull requests on GitHub | ✅ | ✅ GitHub's computers have Node.js |
+
+You still need **git**, and the GitHub CLI if you review pull requests by number.
+
+### 1. Start it
+
+**Claude Code**
+
+1. Install the plugin:
+   ```
+   /plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit
+   /plugin install seneed@seneed-devkit
+   ```
+2. Open your project and type `/seneed:init`.
+3. Seneed sees that Node.js is missing and asks what you prefer. Choose **Continue in basic mode**. It asks only once per project.
+
+**Codex, Cursor, Copilot, Gemini CLI, Windsurf and others**
+
+1. Open [SENEED-BASIC.md](plugins/seneed/modules/basic/SENEED-BASIC.md) on GitHub and click **Download raw file**.
+2. In your project, create a folder named `.seneed` and put the file in it: `.seneed/SENEED-BASIC.md`.
+3. Tell your agent:
+   > Read .seneed/SENEED-BASIC.md and initialize Seneed for this project
+4. It asks whether to install Node.js or continue. Choose **Continue in basic mode**.
+5. It offers to add a few lines to `AGENTS.md`. Say yes, so that later you can simply say "Seneed" without naming the file.
+
+### 2. Check and approve the rules
+
+The agent counts how your files are named and organized, then writes the rules it found to `.seneed/standards.yaml`.
+
+1. Open that file and correct anything that is wrong. [Step 4](#step-4-check-and-approve-the-rules) shows an example.
+2. Approve it. In Claude Code, type `/seneed:config approve`. In other agents, say *"Approve the Seneed standards"*.
+
+### 3. Review your code
+
+| Claude Code | Other agents | Reviews |
+|---|---|---|
+| `/seneed:review` | *"Review my changes with Seneed"* | Everything you have not committed |
+| `/seneed:review branch develop` | *"Review my branch against develop with Seneed"* | Your branch |
+| `/seneed:review pr 125` | *"Review pull request 125 with Seneed"* | A pull request |
+| `/seneed:review feature orders` | *"Review the orders feature with Seneed"* | One feature |
+| `/seneed:review style` | *"Check only naming and structure with Seneed"* | Names, folders and structure |
+
+The agent then:
+
+1. finds the files you changed;
+2. checks each file against each rule: names, folders, layers, secrets and broken files;
+3. looks for deeper problems in architecture, security, performance and business rules;
+4. looks up every problem in your code again, and removes any it can't find;
+5. saves a report in `.seneed/reports/reviews/`, in a file whose name starts with `BASIC-`.
+
+A problem in the report looks like this:
+
+```markdown
+### FIND-001 · HIGH · Forbidden dependency: presentation → data_sources
+
+- **Rule:** FLUTTER-ARCH-001
+- **File:** `lib/features/orders/presentation/bloc/order_bloc.dart:5`
+- **Introduced by this change:** yes
+- **Code:** `import '../../data/datasources/order_remote_data_source.dart';`
+- **Why:** Presentation talks to repositories or use cases.
+- **Fix:** Depend on the repository or a use case.
+```
+
+Read the **Not checked** part at the end of the report too. A review never changes your code.
+
+### 4. Write documentation
+
+| Claude Code | Other agents | Writes |
+|---|---|---|
+| `/seneed:docs dev` | *"Write the Seneed developer docs"* | Setup, structure, architecture, standards, adding a feature |
+| `/seneed:docs tech` | *"Write the Seneed technical docs"* | Architecture, data flow, integrations |
+| `/seneed:docs business` | *"Write the Seneed business docs"* | Features, roles, workflows |
+| `/seneed:docs onboarding` | *"Write the Seneed onboarding guide"* | A guide for new team members |
+| `/seneed:docs feature orders` | *"Document the orders feature with Seneed"* | One feature |
+| `/seneed:docs all` | *"Write all the Seneed docs"* | All of the above |
+| `/seneed:docs update` | *"Update the Seneed docs"* | Corrects the documents after your code changed |
+
+The documents go in your `docs` folder, under the same names as in full mode. What to expect:
+
+- **Each fact names its file**, for example `lib/main.dart:12`, so you can check it.
+- **Business documents show how sure they are.** *Approved* comes from your own notes in `.seneed/context/`. *Observed* was seen in the code. *Inferred* is a conclusion. *Unknown* needs an answer from your team.
+- **Each document starts with a hidden comment**, `<!-- Written by Seneed basic mode on … -->`. Leave it there: Seneed uses it to recognize its own documents.
+- **Your own documents are left alone.** Seneed skips any document without that comment.
+- **You can edit the documents.** `update` should change only what no longer matches the code, and it lists its changes. The AI is doing this by hand, so look at the result with `git diff` before you commit.
+
+### 5. Switch to full mode later
+
+1. Install [Node.js](https://nodejs.org) (choose LTS).
+2. **Claude Code:** restart it. Seneed now uses full mode by itself.
+   **Other agents:** run these in a terminal in your project folder, then restart the agent:
+   ```bash
+   npm install -g github:GamalSebaee/Seneed-Developer-Toolkit
+   seneed setup
+   ```
+
+Your settings, rules and approval stay as they are. Full mode doesn't overwrite documents written in basic mode. To get the full version of one, delete it and run `/seneed:docs` again.
+
+### When only some of your team has Node.js
+
+Someone who has it runs this in the project folder:
+
+```bash
+seneed setup basic
+```
+
+Then commit `AGENTS.md` and the `.seneed` folder. Agents use full mode where Node.js is installed, and basic mode where it isn't. Claude Code users don't need this: the plugin handles it.
+
 ## All commands
 
 | Command | What it does |
@@ -441,10 +552,77 @@ Problems appear on the changed lines of the pull request. This uses no AI and ne
 
 Every command also works in a terminal: `/seneed:review pr 125` becomes `seneed review pr 125`. [Full reference](docs/commands.md)
 
+## Settings and files
+
+### The `.seneed` folder
+
+| Path | What it is | Commit it? |
+|---|---|---|
+| `standards.yaml` | Your team's rules, and who approved them | Yes |
+| `config.yaml` | Settings | Yes |
+| `context/` | Your business rules and notes. Seneed reads them and never invents them | Yes |
+| `review-baseline.json` | Known problems that reviews hide | Yes |
+| `api/contracts/` | Backend API versions you imported | Yes |
+| `SENEED-BASIC.md` | Basic mode instructions, if you added them | Yes |
+| `reports/` | Review and API reports | No |
+| `index/`, `cache/` | Seneed's own working files | No |
+
+You don't have to remember this: `.seneed/.gitignore` already leaves out what should not be committed.
+
+### Useful settings
+
+Change a setting with `/seneed:config set <name> <value>`, or edit `.seneed/config.yaml`.
+
+| Setting | What it does | Example |
+|---|---|---|
+| `git.base_branch` | Your main branch | `develop` |
+| `review.default_scope` | What `/seneed:review` reviews when you add nothing: `local`, `staged` or `branch` | `branch` |
+| `review.minimum_severity` | Leaves out less important problems | `medium` |
+| `review.ignore` | Files to skip | `["**/*.g.dart", "build/**"]` |
+| `review.checks.performance` | Turns one kind of check on or off | `false` |
+| `review.max_files` | The most files in one review | `800` |
+| `documentation.output` | Folder for documents | `docs` |
+| `api.environments` | Servers to choose from in Swagger and Postman | [Example](docs/configuration.md#configyaml) |
+
+### Turn off a rule, or allow an exception
+
+Each problem shows its rule, such as `FLUTTER-NAMING-004`. Use that name in `.seneed/standards.yaml`:
+
+```yaml
+rules:
+  FLUTTER-NAMING-004: { enabled: false }        # turn the rule off
+  FLUTTER-ARCH-001: { severity: critical }      # make it more important
+
+exceptions:                                     # allow it in some folders only
+  - rule: FLUTTER-NAMING-001
+    paths: ["lib/legacy/**"]
+    reason: Old module, will be replaced
+    approved_by: Sara
+```
+
+Security rules for secrets can't be turned off. [All settings](docs/configuration.md)
+
+## Words Seneed uses
+
+| Word | Meaning |
+|---|---|
+| **Standards** | Your team's rules for names, folders and layers |
+| **Approve** | Say that the rules are right. Only a person can do this |
+| **Finding** | One problem, with a number such as `FIND-002` |
+| **Severity** | How serious it is: critical, high, medium, low, info |
+| **Defect / risk / clarification** | A confirmed problem / a possible problem / a question for your team |
+| **Baseline (review)** | The list of old problems that reviews hide |
+| **Baseline (API)** | The backend API version your app uses today |
+| **Scope** | What to review: your changes, a branch, a feature… |
+| **Filter** | What to look for: `style`, `security`… |
+| **MCP** | The standard way AI agents connect to tools like Seneed |
+| **Full / basic mode** | With Node.js / without it, AI only |
+
 ## Common problems
 
 | Problem | What to do |
 |---|---|
+| Seneed says "Basic mode" but you installed Node.js | Restart your agent. If it isn't Claude Code, also run `seneed setup` ([details](#5-switch-to-full-mode-later)) |
 | Claude Code doesn't know `/seneed:` commands | Type `/plugin` and check that `seneed` is installed and enabled |
 | Your agent doesn't see Seneed | Restart it, then ask it to *"run seneed_help"*. If that fails, run `seneed doctor` in a terminal |
 | `seneed` is not recognized in the terminal | Install it ([step 1](#step-1-install-seneed)) and open a new terminal |

@@ -37,7 +37,7 @@ This writes, merging with anything already there:
 | Gemini CLI | `.gemini/settings.json`, `.gemini/commands/seneed/*.toml` (`/seneed:review` …), `GEMINI.md` importing `AGENTS.md` | |
 | Windsurf | `.windsurf/workflows/seneed-*.md` | Add the printed MCP entry to your Windsurf MCP config |
 | OpenAI Codex | `AGENTS.md` (read natively) | Run the printed `codex mcp add seneed -- …` once |
-| Without Node.js (opt-in: `setup basic`) | `.seneed/SENEED-BASIC.md`: AI-only [basic mode](../README.md#without-nodejs), experimental | Without Node.js, download the file instead |
+| Without Node.js (opt-in: `setup basic`) | `.seneed/SENEED-BASIC.md`: AI-only [basic mode](../README.md#basic-mode-without-nodejs), experimental | Without Node.js, download the file instead |
 | Claude Code (opt-in: `setup claude`) | `.mcp.json`, `CLAUDE.md` importing `AGENTS.md` | Prefer the plugin when you use Claude Code |
 
 Choose agents explicitly with `seneed setup cursor copilot`. Options:
