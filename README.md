@@ -416,7 +416,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: GamalSebaee/Seneed-Developer-Toolkit@main
+      - uses: GamalSebaee/Seneed-Developer-Toolkit@v0.2.0
         with:
           fail-on: high        # or critical, medium, low, info, none
 ```

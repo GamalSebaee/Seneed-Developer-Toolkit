@@ -5,27 +5,16 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+Documentation, API intelligence, support for any AI coding agent, and easier team adoption.
+
 ### Added
 - Basic mode for Claude Code (experimental): when Node.js is missing, Seneed offers to continue with AI only for
   `init`, `review`, `docs` and approving standards. Results are labelled, and the files work in full
   mode once Node.js is installed.
 - Basic mode for every other agent (experimental): one downloadable file, `SENEED-BASIC.md`, or
   `seneed setup basic` to add it for teammates without Node.js.
-
-### Fixed
-- Output cut off on macOS: commands with long output (`init`, `help`, `api impact`) could exit before
-  everything was printed, so agents received incomplete JSON.
-- False "hard-coded secret" on text labels such as `"Password:"` in minified code, including the Swagger
-  files Seneed generates.
-
-### Changed
-- README rewritten as a step-by-step guide; reference details moved to `docs/`, with a new API guide.
-
-## [0.2.0] - 2026-12-15
-
-Documentation, API intelligence, support for any AI coding agent, and easier team adoption.
-
-### Added
 - Review baseline: `/seneed:config baseline` records known issues in
   `.seneed/review-baseline.json`, and reviews show only new ones (`--no-baseline` shows all).
   Security findings and mandatory rules are never hidden; PR and branch reviews use the base
@@ -67,12 +56,16 @@ Documentation, API intelligence, support for any AI coding agent, and easier tea
   (`tests/evaluation/run-api-eval.mjs`) in CI.
 
 ### Fixed
+- Output cut off on macOS: commands with long output (`init`, `help`, `api impact`) could exit before
+  everything was printed, so agents received incomplete JSON.
+- False "hard-coded secret" on text labels such as `"Password:"` in minified code, including the Swagger
+  files Seneed generates.
 - `npm test` works on Node 18 and 20 (`node --test` expands patterns only from Node 21).
 - An unknown `--fail-on` or `--min-severity` value is an error; `--fail-on` used to be ignored, so
   the gate always passed.
 
 ### Changed
-- README rewritten as a usage guide covering every command.
+- README rewritten as a step-by-step guide; reference details moved to `docs/`, with a new API guide.
 
 ## [0.1.0] - 2026-12-14
 
