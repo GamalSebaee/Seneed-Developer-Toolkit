@@ -21,20 +21,37 @@ export const SECRET_PATTERNS = [
 
 const PLACEHOLDER = /^(\$\{.*\}|\{\{.*\}\}|<.*>|x+|\*+|changeme|your[_-].*|example.*|dummy.*|test.*|placeholder.*|null|none|todo)$/i;
 
+/**
+ * In a label such as `"Password:"),x?h("code")`, the quote after the colon ends the label, so what follows
+ * is code, not a value. Both signs are required: only words between the previous same quote and the key,
+ * and a "value" that starts like code. `user="a" password="s3cret1"` is still a secret.
+ */
+function isLabel(text, index, quote, value) {
+  return /^[),;+\]}]/.test(value) && new RegExp(`${quote}[\\w \\-]*$`).test(text.slice(Math.max(0, index - 60), index));
+}
+
+/** Yields { id, start, end } of each secret value, skipping placeholders and labels. */
+function* secretSpans(text, p) {
+  p.re.lastIndex = 0;
+  let m;
+  while ((m = p.re.exec(text)) !== null) {
+    if (!p.valueGroup) {
+      yield { id: p.id, index: m.index, start: m.index, end: m.index + m[0].length };
+      continue;
+    }
+    const value = m[p.valueGroup];
+    const end = m.index + m[0].length - 1; // before the closing quote
+    const start = end - value.length;
+    if (isLabel(text, m.index, m[3], value)) p.re.lastIndex = start; // a real secret may follow in the same code
+    else if (!PLACEHOLDER.test(value)) yield { id: p.id, index: m.index, start, end };
+  }
+}
+
 /** Finds likely secrets in text. Returns [{ id, line, column }] without the secret value. */
 export function findSecrets(text) {
   const results = [];
-  const lines = String(text).split(/\r?\n/);
-  lines.forEach((line, idx) => {
-    for (const p of SECRET_PATTERNS) {
-      p.re.lastIndex = 0;
-      let m;
-      while ((m = p.re.exec(line)) !== null) {
-        const value = p.valueGroup ? m[p.valueGroup] : m[0];
-        if (p.valueGroup && PLACEHOLDER.test(value)) continue;
-        results.push({ id: p.id, line: idx + 1, column: m.index + 1 });
-      }
-    }
+  String(text).split(/\r?\n/).forEach((line, idx) => {
+    for (const p of SECRET_PATTERNS) for (const s of secretSpans(line, p)) results.push({ id: s.id, line: idx + 1, column: s.index + 1 });
   });
   return results;
 }
@@ -43,20 +60,17 @@ export function findSecrets(text) {
 export function redact(text) {
   let out = String(text);
   for (const p of SECRET_PATTERNS) {
-    p.re.lastIndex = 0;
-    out = out.replace(p.re, (...m) => {
-      if (p.valueGroup) {
-        const value = m[p.valueGroup];
-        if (PLACEHOLDER.test(value)) return m[0];
-        return m[0].replace(value, '[REDACTED]');
-      }
-      return '[REDACTED]';
-    });
+    let next = '';
+    let from = 0;
+    for (const s of secretSpans(out, p)) {
+      next += out.slice(from, s.start) + '[REDACTED]';
+      from = s.end;
+    }
+    out = next + out.slice(from);
   }
   return out;
 }
 
-/** Files that must never be read into reports or sent as AI context unless explicitly allowed. */
 export const SENSITIVE_FILE_GLOBS = [
   '**/.env',
   '**/.env.*',

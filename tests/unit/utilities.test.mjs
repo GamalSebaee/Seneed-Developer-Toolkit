@@ -41,6 +41,17 @@ test('glob matching', () => {
   assert.ok(matchAny(['x', '**/.env'], 'config/.env'));
 });
 
+test('secret detection: a label ending with a quote is not a value', () => {
+  for (const s of ['e("label",{htmlFor:"p"},"Password:"),B?h("code",null," *** "):h(x)', 'label("client_secret:"),fe?h("code")', "Text('Password:'),Icon('lock')"]) {
+    assert.deepEqual(findSecrets(s), [], s);
+    assert.equal(redact(s), s);
+  }
+  for (const s of ['<db user="a" password="s3cret1"/>', 'f("x"); password = "s3cret1"', 'label("Password:"),password="s3cret1"', 'password = ")s3cret1"']) {
+    assert.equal(findSecrets(s).length, 1, s);
+    assert.ok(!redact(s).includes('s3cret1'), s);
+  }
+});
+
 test('secret detection ignores placeholders and redacts values', () => {
   // Fake key, assembled at runtime so the source holds no key-shaped literal (GitHub push protection).
   const fakeKey = ['sk', 'live', '51HxQqQ2eZvKYlo2C8nP4bJm9'].join('_');
