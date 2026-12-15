@@ -48,7 +48,7 @@ runs it on your project. It may ask for permission to download and to run comman
 | Get my colors, fonts and screens | *Use the ui skill to write a full report, and save it in design* |
 | Plan a feature | *Use the plan skill for "cancel order", with docs/requirements.pdf* |
 
-If you will use Seneed often, [set it up once](../README.md#step-1-install-seneed). It is faster, and you can
+If you will use Seneed often, [set it up once](setup.md). It is faster, and you can
 type short commands such as `/seneed:review`.
 
 ## Which skill do I need?
@@ -172,7 +172,7 @@ missing tests. It never changes your code.
 - **Needs first:** a supported project. Seneed never invents business rules: write them in
   `.seneed/context/business.md` if you want them in the documents.
 - **Type:** `/seneed:docs all`, or *"Write the project documentation with Seneed"*.
-- **You get:** Markdown files in `docs/`, or [where you say](../README.md#choose-where-files-are-saved).
+- **You get:** Markdown files in `docs/`, or [where you say](settings.md#choose-where-files-are-saved).
 
 | Example | What it writes |
 |---|---|
@@ -265,5 +265,5 @@ task at a time"*. Then check the result with `/seneed:review`.
 
 ---
 
-**How to type commands in your agent:** see [step 2 of the README](../README.md#step-2-connect-your-ai-agent).
+**How to type commands in your agent:** see [how to type commands](setup.md#how-to-type-commands).
 **Every option:** see the [command reference](commands.md).

@@ -1,5 +1,7 @@
 # Configuration
 
+The full reference. For the settings people change most, read [Settings and files](settings.md).
+
 Seneed keeps project knowledge in `.seneed/`:
 
 ```
