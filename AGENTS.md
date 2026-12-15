@@ -50,8 +50,9 @@ is `$PLUGIN`, `$ARGUMENTS` is what the developer asked for, and `/seneed:<skill>
 | `plan` | Prepare a new feature, in any kind of project | **Understand the whole project first** | `modules/planning/workflows/plan-feature.md` |
 | `help` | List the commands | | |
 
-If they didn't name a skill, suggest the ones that fit and say what each needs. The guide for people is
-[docs/skills.md](docs/skills.md).
+**If they ask which skills they can use,** look at their project first, then list every skill in this table: what it
+does, what it needs first, and if it works in their project. Suggest the best one to start with and give them a
+sentence to copy. Do not run anything yet. The guide for people is [docs/skills.md](docs/skills.md).
 
 If a workflow tells you to start other agents and you can't, do each role yourself, one at a time, using its
 file in `$PLUGIN/agents/`.

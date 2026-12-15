@@ -11,45 +11,42 @@ You can use any skill without setting up your agent first. This works in Codex a
 can run commands on your computer. You need git and [Node.js](https://nodejs.org) 18.17 or later.
 
 1. Open **your project** in the agent, not the Seneed repo.
-2. Paste this, and change the last two lines:
+2. Ask which skills you can use:
 
-```
-Use Seneed DevKit from this repo: https://github.com/GamalSebaee/Seneed-Developer-Toolkit
-Read its AGENTS.md first and follow it. Run Seneed's own program; do not imitate it.
+   ```
+   Check this repo and read its AGENTS.md:
+   https://github.com/GamalSebaee/Seneed-Developer-Toolkit
 
-Skill: plan
-Request: customers can cancel an order before it ships. Plan both the mobile app and the backend.
-```
+   List all the skills I can use in my project, and what each one needs first.
+   ```
+
+3. Then use one, in the same chat:
+
+   ```
+   Use the plan skill to prepare a development plan for this feature:
+   customers can cancel an order before it ships.
+   Plan both the mobile app and the backend.
+   ```
 
 The agent downloads Seneed to a folder outside your project, reads the instructions of that skill, and
 runs it on your project. It may ask for permission to download and to run commands.
 
-**Already downloaded the repo?** Give its folder instead of the link:
+**Already downloaded the repo?** Give its folder instead of the link, for example
+`D:\Tools\Seneed-Developer-Toolkit`.
 
-```
-Use Seneed DevKit from this folder: D:\Tools\Seneed-Developer-Toolkit
-```
-
-**Not sure which skill to use?** Ask:
-
-```
-Use Seneed DevKit from https://github.com/GamalSebaee/Seneed-Developer-Toolkit
-Read its AGENTS.md, list its skills, and tell me which ones fit this project and why.
-```
+**In a new chat,** start with the link again, then ask.
 
 ### Requests you can copy
 
-Keep the first two lines of the request above, and replace the last two:
-
-| I want to… | Skill and request |
+| I want to… | Ask |
 |---|---|
-| Set up my project | `Skill: init` |
-| Review my changes | `Skill: review` · `Request: my changes, security only` |
-| Write documentation | `Skill: docs` · `Request: onboarding guide, save it in handbook` |
-| See my API in Swagger | `Skill: api` · `Request: create the Swagger page` |
-| Know what a new backend breaks | `Skill: api` · `Request: compare backend/v1.yaml (what we use today) with backend/v2.yaml (the new version)` |
-| Get my colors, fonts and screens | `Skill: ui` · `Request: full report, save it in design` |
-| Plan a feature | `Skill: plan` · `Request: cancel order, use docs/requirements.pdf` |
+| Set up my project | *Use the init skill to set up my project* |
+| Review my changes | *Use the review skill to check my changes, security only* |
+| Write documentation | *Use the docs skill to write an onboarding guide, and save it in handbook* |
+| See my API in Swagger | *Use the api skill to create a Swagger page* |
+| Know what a new backend breaks | *Use the api skill to compare backend/v1.yaml, which we use today, with the new version backend/v2.yaml* |
+| Get my colors, fonts and screens | *Use the ui skill to write a full report, and save it in design* |
+| Plan a feature | *Use the plan skill for "cancel order", with docs/requirements.pdf* |
 
 If you will use Seneed often, [set it up once](../README.md#step-1-install-seneed). It is faster, and you can
 type short commands such as `/seneed:review`.

@@ -17,13 +17,13 @@ It works with **Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf
 
 It supports **Flutter** fully, and **Android** and **iOS** [partially](#supported-technologies).
 
-**New here?** [All ten skills, explained with examples](docs/skills.md)
+**New here?** [All ten skills, explained with examples](docs/skills.md) · **AI agents:** read [AGENTS.md](AGENTS.md) before using this repo
 
-**On this page:** [Quick start](#quick-start) · [Use it from the repo link](#use-it-from-the-repo-link) · [Full guide](#full-guide) ([1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Extract the UI](#step-9-extract-your-apps-ui) · [10 Plan a feature](#step-10-plan-a-new-feature) · [11 Team setup](#step-11-set-it-up-for-your-team)) · [Basic mode, without Node.js](#basic-mode-without-nodejs) · [All commands](#all-commands) · [Settings and files](#settings-and-files) · [Words Seneed uses](#words-seneed-uses) · [Problems?](#common-problems) · [How it works](#how-it-works)
+**On this page:** [Quick start](#quick-start) · [Full guide](#full-guide) ([Easiest way: the repo link](#the-easiest-way-give-your-agent-the-repo-link) · [1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Extract the UI](#step-9-extract-your-apps-ui) · [10 Plan a feature](#step-10-plan-a-new-feature) · [11 Team setup](#step-11-set-it-up-for-your-team)) · [Basic mode, without Node.js](#basic-mode-without-nodejs) · [All commands](#all-commands) · [Settings and files](#settings-and-files) · [Words Seneed uses](#words-seneed-uses) · [Problems?](#common-problems) · [How it works](#how-it-works)
 
 ## Quick start
 
-For Claude Code. Using something else? Follow the [full guide](#full-guide).
+For Claude Code. Using Codex or another agent? [Give it the repo link](#the-easiest-way-give-your-agent-the-repo-link).
 
 ```
 /plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit
@@ -34,35 +34,57 @@ For Claude Code. Using something else? Follow the [full guide](#full-guide).
 /seneed:review               # 4. Seneed reviews your changes
 ```
 
-## Use it from the repo link
-
-For Codex, and any other agent that can run commands. There is nothing to set up, but you need git and [Node.js](https://nodejs.org) 18.17 or later. Open your project in the agent and paste this:
-
-```
-Use Seneed DevKit from this repo: https://github.com/GamalSebaee/Seneed-Developer-Toolkit
-Read its AGENTS.md first and follow it. Run Seneed's own program; do not imitate it.
-
-Skill: plan
-Request: customers can cancel an order before it ships. Plan both the mobile app and the backend.
-```
-
-Change the last two lines to use another skill:
-
-| Skill | What it does | What it needs first |
-|---|---|---|
-| `init` | Sets up your project and proposes rules | A Flutter, Android or iOS project |
-| `config` | Approves the rules, changes settings | `init` |
-| `scan`, `sync` | Reads the project again | A Flutter, Android or iOS project |
-| `review` | Finds problems in your changes | git. Better with approved rules |
-| `docs` | Writes and updates documentation | A Flutter, Android or iOS project |
-| `api` | Swagger, Postman, and what a new backend breaks | An app that calls an API |
-| `ui` | Colors, fonts, styles and every screen | A Flutter, Android or iOS project |
-| `plan` | Prepares a new feature | Your idea. It studies the whole project first, also a backend |
-| `help` | Shows every command | Nothing |
-
-[Every skill in detail, with requests you can copy](docs/skills.md)
-
 ## Full guide
+
+### The easiest way: give your agent the repo link
+
+Works in Codex and any other agent that can run commands. You only need git and [Node.js](https://nodejs.org) 18.17 or later.
+
+**1. Open your own project** in the agent. For a plan of both mobile and backend, open the folder that contains both.
+
+**2. See what you can use.** Copy and paste:
+
+```
+Check this repo and read its AGENTS.md:
+https://github.com/GamalSebaee/Seneed-Developer-Toolkit
+
+List all the skills I can use in my project, and what each one needs first.
+```
+
+**3. Use a skill.** In the same chat, say what you want. For example, to get a development plan:
+
+```
+Use the plan skill to prepare a development plan for this feature:
+customers can cancel an order before it ships.
+Plan both the mobile app and the backend.
+```
+
+The agent downloads Seneed to a folder outside your project and asks for permission if it needs it. For a plan, it studies your whole project first, asks you about what is missing, and writes the final plan after you approve the details.
+
+**Other things to ask in step 3:**
+
+| Skill | Copy and paste | Needs first |
+|---|---|---|
+| `init` | *Use the init skill to set up my project* | A Flutter, Android or iOS project |
+| `config` | *Use the config skill to show my settings* | `init` |
+| `scan`, `sync` | *Use the scan skill to read my project again* | A Flutter, Android or iOS project |
+| `review` | *Use the review skill to check my changes* | git. Better with approved rules |
+| `docs` | *Use the docs skill to write all the documentation* | A Flutter, Android or iOS project |
+| `api` | *Use the api skill to create a Swagger page* | An app that calls an API |
+| `ui` | *Use the ui skill to get my colors, fonts and screens, and save the report in design* | A Flutter, Android or iOS project |
+| `plan` | *Use the plan skill for this feature: ...* | Your idea, in any kind of project |
+| `help` | *Use the help skill* | Nothing |
+
+In a **new chat**, start with the link again:
+
+```
+Use https://github.com/GamalSebaee/Seneed-Developer-Toolkit (read its AGENTS.md)
+Use the review skill to check my changes.
+```
+
+[Every skill explained, with more examples](docs/skills.md)
+
+**Using Seneed every day?** Set it up once with the steps below. It starts faster, and you can type short commands.
 
 ### Step 1: Install Seneed
 
