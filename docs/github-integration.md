@@ -33,7 +33,7 @@ Templates live in [integrations/github-actions](../integrations/github-actions).
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: GamalSebaee/Seneed-Developer-Toolkit@main   # pin a release tag or commit
+- uses: GamalSebaee/Seneed-Developer-Toolkit@v0.2.0
   with:
     fail-on: high
 ```

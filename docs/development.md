@@ -42,7 +42,8 @@ One-time setup:
 Each release:
 
 1. Set the same version in `package.json`, `plugins/seneed/.claude-plugin/plugin.json` and
-   `.claude-plugin/marketplace.json`, and add a `## [x.y.z]` section to `CHANGELOG.md`.
+   `.claude-plugin/marketplace.json`, update the action version in the README, `docs/github-integration.md`
+   and `integrations/github-actions/seneed-deterministic.yml`, and add a `## [x.y.z]` section to `CHANGELOG.md`.
 2. Commit, then `git tag vx.y.z && git push origin main vx.y.z`.
 3. The `release` workflow checks that the versions match the tag, runs the self-test and tests,
    creates the GitHub release from the changelog and publishes to npm with provenance (skipped

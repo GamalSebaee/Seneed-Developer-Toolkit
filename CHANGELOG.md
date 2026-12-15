@@ -5,6 +5,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+Documentation, API intelligence, support for any AI coding agent, and easier team adoption.
+
 ### Added
 - Review baseline: `/seneed:config baseline` records known issues in
   `.seneed/review-baseline.json`, and reviews show only new ones (`--no-baseline` shows all).

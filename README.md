@@ -8,7 +8,7 @@ Seneed DevKit is a developer toolkit for AI coding agents. It learns how your pr
 
 A deterministic engine handles everything that needs no judgement: naming, renames, layering, secrets, configuration, API extraction and contract diffs. Specialized AI agents handle what does: architecture, business rules, security, performance, platform pitfalls and documentation prose. Every AI finding must quote real code to reach the report.
 
-> **Release 0.1.0.** All eight commands work. Flutter support is complete; Android and iOS support is partial (details in [Supported technologies](#supported-technologies)). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
+> **Release 0.2.0.** All eight commands work. Flutter support is complete; Android and iOS support is partial (details in [Supported technologies](#supported-technologies)). See [IMPLEMENTATION.md](IMPLEMENTATION.md) for exact status.
 
 **Contents:** [Install](#install) · [Use it with your AI agent](#use-it-with-your-ai-agent) ([Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [Codex](#openai-codex) · [Cursor](#cursor) · [Copilot](#github-copilot-in-vs-code) · [Windsurf](#windsurf) · [others](#other-mcp-agents)) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Recipes](#recipes) · [Configuration](#configuration) · [Command line and CI](#command-line-and-ci) · [Supported technologies](#supported-technologies) · [Security](#security-and-privacy)
 
@@ -22,7 +22,7 @@ Install Seneed once per machine:
 npm install -g seneed
 ```
 
-Until the npm package is published, install the same thing straight from GitHub: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`. Update with `npm update -g seneed`, and check your machine with `seneed doctor`.
+To install from GitHub instead of npm: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`. Update with `npm update -g seneed`, and check your machine with `seneed doctor`.
 
 Claude Code users can skip this and install the plugin instead (below).
 
@@ -391,7 +391,7 @@ Then `/seneed:api impact` lists `order_model.dart`, `order_remote_data_source.da
 
 **Review a teammate's pull request.** `/seneed:review pr 125`. Your working tree is not touched, and the PR is judged by the standards on its *base* branch.
 
-**Gate pull requests in CI.** Add the reusable action (`uses: GamalSebaee/Seneed-Developer-Toolkit@main`): no AI cost, and findings appear on the changed lines of the pull request. Ready-made workflows, including an optional AI advisory review, are in [integrations/github-actions](integrations/github-actions). See [docs/github-integration.md](docs/github-integration.md).
+**Gate pull requests in CI.** Add the reusable action (`uses: GamalSebaee/Seneed-Developer-Toolkit@v0.2.0`): no AI cost, and findings appear on the changed lines of the pull request. Ready-made workflows, including an optional AI advisory review, are in [integrations/github-actions](integrations/github-actions). See [docs/github-integration.md](docs/github-integration.md).
 
 **Adopt Seneed on an existing project.** After approving the standards, run `/seneed:config baseline` and commit `.seneed/review-baseline.json`. Reviews then leave out today's issues and show only new ones. Security findings and mandatory rules always stay visible, and `--no-baseline` shows everything.
 

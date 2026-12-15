@@ -1,6 +1,6 @@
 # iOS example
 
-Native iOS support in 0.1.0 is **partial**: detection (`.xcodeproj`, Swift Package Manager),
+Native iOS support in 0.2.0 is **partial**: detection (`.xcodeproj`, Swift Package Manager),
 naming (including `Type+Category.swift`), inconsistent renames, classification and optional
 SwiftLint. Swift imports are modules, so path-based layer rules do not apply yet.
 

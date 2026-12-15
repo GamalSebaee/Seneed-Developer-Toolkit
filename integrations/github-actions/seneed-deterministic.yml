@@ -23,8 +23,7 @@ jobs:
 
       # Standards and the baseline are read from the base revision, so a PR cannot relax the rules
       # it is checked against. Findings appear on the changed lines and in the job summary.
-      # For reproducible runs, replace "main" with a release tag or commit.
-      - uses: GamalSebaee/Seneed-Developer-Toolkit@main
+      - uses: GamalSebaee/Seneed-Developer-Toolkit@v0.2.0
         with:
           fail-on: high
           # sarif-file: seneed.sarif

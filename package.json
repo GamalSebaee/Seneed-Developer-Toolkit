@@ -1,6 +1,6 @@
 {
   "name": "seneed",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Project-aware code review, documentation and API intelligence (OpenAPI, Swagger, Postman, breaking changes) for any AI coding agent: MCP server, CLI and Claude Code plugin. Flutter, Android, iOS.",
   "keywords": [
     "mcp",

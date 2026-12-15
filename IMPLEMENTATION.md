@@ -1,6 +1,6 @@
 # Implementation tracker
 
-_Last updated: 2026-12-15 · toolkit 0.1.0_
+_Last updated: 2026-12-15 · toolkit 0.2.0_
 
 ## Current phase
 
@@ -93,7 +93,7 @@ extraction and documentation facts for Android and iOS). All eight commands are 
 | 16 | Agent support through MCP + AGENTS.md, hand-rolled MCP server with no SDK | Every major coding agent speaks MCP; no runtime dependency; tools reuse the CLI so behaviour is identical |
 | 17 | AI phases outside Claude Code use portable workflows and the same submit-then-validate path | The model may differ per agent; validation of findings against the source does not |
 
-## Supported capabilities (0.1.0)
+## Supported capabilities (0.2.0)
 
 See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 `/seneed:help`, which reflects the registry at run time.

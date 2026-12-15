@@ -23,8 +23,8 @@ cd /path/to/your/app
 seneed setup
 ```
 
-Before the npm package is available, `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`
-installs the same thing from GitHub. Without installing:
+To install from GitHub instead of npm: `npm install -g github:GamalSebaee/Seneed-Developer-Toolkit`.
+Without installing:
 `npx -y --package=github:GamalSebaee/Seneed-Developer-Toolkit seneed setup`.
 
 This writes, merging with anything already there:

@@ -1,6 +1,6 @@
 # Android example
 
-Native Android support in 0.1.0 is **partial**: detection (Gradle modules), naming, resource
+Native Android support in 0.2.0 is **partial**: detection (Gradle modules), naming, resource
 naming, inconsistent renames, package-layer rules and optional ktlint.
 
 A minimal multi-module project (`:app`, `:feature:cart`, Clean Architecture packages) is in
