@@ -7,6 +7,10 @@ allowed-tools: Bash(node:*)
 
 # /seneed:help
 
+**Node.js:** if `node` is not found, or is older than 18.17, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/basic/mode.md` and follow it instead of the steps below. Any other failure
+is not a reason to use basic mode.
+
 Run and show the output as-is (it reflects the packs and capabilities registered right now):
 
 ```

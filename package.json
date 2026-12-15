@@ -54,7 +54,7 @@
     "test:unit": "node scripts/run-tests.mjs unit",
     "vendor": "node scripts/build-vendor.mjs",
     "validate": "node plugins/seneed/scripts/seneed.mjs selftest",
-    "prepublishOnly": "node plugins/seneed/scripts/seneed.mjs selftest && node plugins/seneed/scripts/sync-pack-agents.mjs --check"
+    "prepublishOnly": "node plugins/seneed/scripts/seneed.mjs selftest && node plugins/seneed/scripts/sync-pack-agents.mjs --check && node plugins/seneed/scripts/build-basic.mjs --check"
   },
   "devDependencies": {
     "ajv": "8.17.1",

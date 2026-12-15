@@ -5,6 +5,20 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 
 ## [Unreleased]
 
+### Added
+- Basic mode for Claude Code (experimental): when Node.js is missing, Seneed offers to continue with AI only for
+  `init`, `review`, `docs` and approving standards. Results are labelled, and the files work in full
+  mode once Node.js is installed.
+- Basic mode for every other agent (experimental): one downloadable file, `SENEED-BASIC.md`, or
+  `seneed setup basic` to add it for teammates without Node.js.
+
+### Fixed
+- False "hard-coded secret" on text labels such as `"Password:"` in minified code, including the Swagger
+  files Seneed generates.
+
+### Changed
+- README rewritten as a step-by-step guide; reference details moved to `docs/`, with a new API guide.
+
 ## [0.2.0] - 2026-12-15
 
 Documentation, API intelligence, support for any AI coding agent, and easier team adoption.

@@ -10,8 +10,12 @@ allowed-tools: Read, Glob, Bash(node:*)
 
 Arguments: `$ARGUMENTS`
 
+**Node.js:** if `node` is not found, or is older than 18.17, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/basic/mode.md` and follow it instead of the steps below. Any other failure
+is not a reason to use basic mode.
+
 1. Check prerequisites once: `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" doctor`. If a
-   required prerequisite is missing, show it and stop.
+   required prerequisite other than Node.js is missing, show it and stop.
 2. Run from the project root:
 
    ```

@@ -51,6 +51,22 @@ organization:
   standards: ../org/seneed-standards.yaml   # optional team/organization layer
 ```
 
+API environments, used by the Swagger explorer and Postman files:
+
+```yaml
+api:
+  output: docs/api
+  default_environment: staging
+  allow_production_testing: false
+  environments:
+    - { name: development, base_url: "http://localhost:3000" }
+    - { name: staging, base_url: "https://staging.api.example.com" }
+    - { name: production, base_url: "https://api.example.com", production: true }
+```
+
+Use `/seneed:config set <key> <value>` for single values and `/seneed:config validate` after editing
+the file by hand.
+
 ## standards.yaml
 
 Schema: [standards.schema.json](../plugins/seneed/schemas/standards.schema.json).

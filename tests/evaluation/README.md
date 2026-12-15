@@ -7,6 +7,12 @@ of the sample Flutter app and measures detected, missed, false-positive and dupl
 plus review duration. CI runs it on every change. These cases are **synthetic**: they show the
 rules work as designed, not how much review effort is saved in practice.
 
+## Basic mode evaluation (manual, uses AI)
+
+`node tests/evaluation/run-basic-eval.mjs [--case <id>]` runs the same cases through Claude Code with
+Node.js hidden, and shows how many seeded issues the AI-only fallback finds. It needs a signed-in
+`claude` and uses tokens. Results vary between runs: run it more than once before quoting a number.
+
 ## API change evaluation (automated)
 
 `node tests/evaluation/run-api-eval.mjs` applies the seeded backend contract changes in

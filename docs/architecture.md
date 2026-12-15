@@ -34,6 +34,28 @@ locally) and a small static server. API extraction lives in each technology's ad
 (`packs/mobile/<tech>/extractors`) and produces the normalized API index; everything after that
 (generation, comparison, impact) is technology-independent.
 
+## How requests flow
+
+```
+Claude Code ──/seneed:*──► skills (thin) ─────┐
+Cursor · Copilot · Windsurf                    ├──► scripts/seneed.mjs (deterministic CLI)
+Codex · Gemini · Cline ──MCP──► mcp/server.mjs ┘        ├─ core/     config · registry · git · project · validation
+                                                        ├─ modules/  review · project-intelligence · documentation · api
+                                                        └─ packs/    common · mobile/{flutter, android, ios} · your packs
+AI phase (any agent): role instructions ──► JSON results ──► Seneed validates against the source ──► report / documents
+```
+
+## Basic mode
+
+`modules/basic/*.md` are instructions for running `init`, `review` and `docs` with AI only, when Node.js is
+missing. Every skill points to `mode.md`, which checks for Node.js and asks the developer once. Basic mode
+writes the same `.seneed` formats, but never files the engine generates. `tests/integration/basic-mode.test.mjs`
+keeps its templates, rule ids and secret patterns equal to the engine's: update both together.
+
+Other agents use `modules/basic/SENEED-BASIC.md`, one self-contained file that `scripts/build-basic.mjs`
+generates from those files, the pack rules and the review agents. Run it after changing any of them; CI
+fails when the file is out of date.
+
 ## Execution model
 
 A slash command loads a skill. The skill routes arguments through the CLI, runs the

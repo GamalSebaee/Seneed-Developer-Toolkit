@@ -1,16 +1,18 @@
-# Installation
+# Installing the Claude Code plugin
+
+For Cursor, Copilot, Gemini CLI, Codex, Windsurf and other agents, see [ai-agents.md](ai-agents.md).
 
 ## Requirements
 
 | Requirement | Needed for |
 |---|---|
 | Claude Code (recent version with plugin support) | All commands |
-| Node.js ≥ 18.17 on `PATH` | The deterministic engine (`scripts/seneed.mjs`) |
+| Node.js ≥ 18.17 on `PATH` | The deterministic engine (`scripts/seneed.mjs`). Without it, Seneed offers basic mode (experimental): AI only, for `init`, `review` and `docs` |
 | git | Local, branch and PR reviews |
 | GitHub CLI `gh`, authenticated (`gh auth login`) | `/seneed:review pr <n>` only |
 | Optional: `dart`, `ktlint`, `swiftlint` | Static checks; reported as skipped when missing |
 
-There are no global npm installs: third-party runtime libraries (`yaml`, `ajv`) are bundled in
+The plugin needs no npm install: third-party runtime libraries (`yaml`, `ajv`) are bundled in
 `plugins/seneed/scripts/vendor/deps.mjs`. Check prerequisites at any time:
 
 ```bash

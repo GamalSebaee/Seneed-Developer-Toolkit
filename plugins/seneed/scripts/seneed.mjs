@@ -222,7 +222,7 @@ async function selftest() {
   }
   const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api'];
   for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
-  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/integrations/setup.mjs']) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
+  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
   const d = reg.describe();
   print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
   return problems.length ? 2 : 0;
@@ -326,7 +326,7 @@ async function main() {
       else if (a.startsWith('--fail-on=')) failOn = a.slice(10);
       else if (a === '--dry-run') o.dryRun = true;
       else if (a === '--force') o.force = true;
-      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher auto|global|npx|local] [--source <npm spec>] [--dry-run] [--force]  |  seneed setup hooks [--fail-on <severity>] [--dry-run] [--force]`, 1);
+      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|basic|all ...] [--launcher auto|global|npx|local] [--source <npm spec>] [--dry-run] [--force]  |  seneed setup hooks [--fail-on <severity>] [--dry-run] [--force]`, 1);
       else targets.push(a.toLowerCase());
     }
     if (targets.includes('hooks')) {

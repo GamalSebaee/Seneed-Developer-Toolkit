@@ -2,12 +2,16 @@
 name: review
 description: Review code with Seneed DevKit against the project's approved standards (read-only). Local changes by default; also pull requests (pr 125), branches (branch develop), features, files, directories or the whole project, with optional filters style, architecture, business, security, performance, api, tests. Use when the user asks to review changes, a PR or a branch with Seneed.
 argument-hint: "[pr <n> | branch <base> | staged | feature <name> | file <path> | dir <path> | all] [style|architecture|business|security|performance|api|tests]"
-allowed-tools: Read, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*)
+allowed-tools: Read, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
 ---
 
 # /seneed:review
 
 Arguments: `$ARGUMENTS`
+
+**Node.js:** if `node` is not found, or is older than 18.17, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/basic/mode.md` and follow it instead of the steps below. Any other failure
+is not a reason to use basic mode.
 
 You orchestrate a read-only code review. Never modify source files, stage, commit, push, switch
 branches, or post anything to GitHub.

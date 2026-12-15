@@ -9,6 +9,10 @@ allowed-tools: Read, Bash(node:*)
 
 Arguments: `$ARGUMENTS`
 
+**Node.js:** if `node` is not found, or is older than 18.17, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/basic/mode.md` and follow it instead of the steps below. Any other failure
+is not a reason to use basic mode.
+
 `$SENEED` means `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs"`. Run it from the project root.
 
 1. Route: `$SENEED route api $ARGUMENTS`.

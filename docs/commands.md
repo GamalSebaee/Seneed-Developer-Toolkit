@@ -62,18 +62,36 @@ disable a CI gate.
 
 Without a base revision (feature/file/dir/all), findings have `introduced_by_change: null`.
 
-## /seneed:docs `dev | business | tech | onboarding | feature <name> | all | update [--force]`
+## /seneed:docs
 
-Writes Markdown under `documentation.output` (default `docs/`). Deterministic sections are
-written immediately; sections that need prose are listed in a plan
-(`.seneed/cache/docs/<id>/plan.json`) that the skill hands to the `documentation-writer` agent and
-applies with `docs-apply`. Generated content lives between `<!-- seneed:begin <id> -->` and
-`<!-- seneed:end <id> -->`; a section edited by hand is kept on `update` unless `--force` is
-given, and text outside the markers is never changed. `update` refreshes every document
-generated before and reports features without documentation. `feature <name>` with an unknown
-name fails and lists the known features.
+```
+/seneed:docs dev | business | tech | onboarding | feature <name> | all | update [--force]
+```
+
+| Operation | Writes (under `docs/` by default) |
+|---|---|
+| `dev` | `developer/overview.md`, `setup.md` (prerequisites, commands, `--dart-define` keys found in code), `architecture.md`, `structure.md`, `standards.md`, `new-feature.md` |
+| `tech` | `technical/architecture.md`, `data-flow.md`, `integrations.md` (APIs, base URLs, authentication) |
+| `business` | `business/overview.md`, `features.md`, `roles.md`, `workflows/<feature>.md` |
+| `onboarding` | `onboarding/guide.md` |
+| `feature <name>` | `features/<name>.md`: components, screens, data flow, APIs, tests |
+| `all` | Everything above, for every feature |
+| `update` | Refreshes every document generated before and lists features that have no documentation yet |
+
+How it works:
+
+- **Facts first, prose second.** Seneed writes the deterministic sections (tables, commands, file lists, diagrams) itself. Sections that need explanation are written by your AI agent (the documentation-writer role) and validated before they are saved: unknown sections are rejected, references to files that do not exist are flagged, and unlabelled business statements are marked *Inferred*.
+- **Your edits are safe.** Generated content sits between `<!-- seneed:begin … -->` / `<!-- seneed:end … -->` markers. If you edit inside a section, `update` keeps your version and tells you; text outside the markers is never touched. `--force` regenerates the edited sections (still never the text outside markers).
+- **Business knowledge comes from you.** Put approved rules in `.seneed/context/business.md` and `.seneed/context/features/<feature>.md`; they are quoted as **Approved**. Without them, behaviour seen in code is shown as **Observed**, never as a requirement.
+- Running the same operation twice changes nothing.
+
+The output folder is `documentation.output`. Sections that need prose are listed in a plan
+(`.seneed/cache/docs/<id>/plan.json`) that the agent works through and applies with `docs-apply`.
+`feature <name>` with an unknown name fails and lists the known features.
 
 ## /seneed:api
+
+Explained with examples in [api-guide.md](api-guide.md).
 
 | Operation | Arguments | Writes |
 |---|---|---|
@@ -91,10 +109,22 @@ path, `rev:<git-ref>`, `snapshot:<name>`. Defaults: baseline vs latest import, e
 source, else last snapshot vs source. `import` without `--as` is refused; replacing the baseline
 needs `--force` and archives the previous one.
 
-## CLI-only commands
+## Command line
 
-`seneed.mjs doctor`, `selftest`, `version`, `report [id|latest]`,
+Every command also runs without any AI agent, which is how the CI templates use it. AI review and AI-written documentation sections need an AI agent (Claude Code or any MCP client); everything else is deterministic.
+
+```bash
+npm install -g github:GamalSebaee/Seneed-Developer-Toolkit
+seneed review branch develop --deterministic-only --fail-on high
+seneed api breaking --json
+seneed docs update
+```
+
+Add `--json` for machine-readable output. Exit codes: `0` success, `1` usage error (unknown command or arguments, with a suggestion), `2` the operation failed or `api validate` found an invalid file, `3` `review --fail-on` threshold reached.
+
+CLI-only commands: `setup` (connect AI agents, see [ai-agents.md](ai-agents.md)), `setup hooks` (git pre-commit hook), `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest] [--format markdown|sarif|annotations] [--output <file>]` (print or export a review report).
+
+Internal commands used by the skills and the MCP server:
+
 `findings merge --report <id> --input <file>...` (used by the review skill),
-`docs-apply --plan <plan.json> --input <sections.json>...` (used by the docs skill),
-`setup [agents...] [--launcher npx|local] [--source <spec>] [--dry-run] [--force]` (connect AI
-coding agents; see [ai-agents.md](ai-agents.md)). The MCP server is `mcp/server.mjs` (`seneed-mcp`).
+`docs-apply --plan <plan.json> --input <sections.json>...` (used by the docs skill). The MCP server is `mcp/server.mjs` (`seneed-mcp`).

@@ -8,6 +8,10 @@ allowed-tools: Read, Bash(node:*)
 
 Arguments: `$ARGUMENTS`
 
+**Node.js:** if `node` is not found, or is older than 18.17, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/basic/mode.md` and follow it instead of the steps below. Any other failure
+is not a reason to use basic mode.
+
 1. Validate: `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" route sync $ARGUMENTS`. On error, show
    the message and stop.
 2. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" sync --json`.

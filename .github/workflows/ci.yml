@@ -25,6 +25,8 @@ jobs:
         run: node plugins/seneed/scripts/seneed.mjs selftest
       - name: Pack agents are packaged
         run: node plugins/seneed/scripts/sync-pack-agents.mjs --check
+      - name: Basic mode file is up to date
+        run: node plugins/seneed/scripts/build-basic.mjs --check
       - name: Tests
         run: npm test
       - name: Deterministic review evaluation
