@@ -13,7 +13,7 @@ import { validate } from '../core/validation/schemas.mjs';
 import { toolkitVersion, PLUGIN_ROOT, SEVERITY_RANK, KNOWLEDGE_DIR, nowIso } from '../core/utilities/toolkit.mjs';
 import { exists, writeInside } from '../core/utilities/fs.mjs';
 import { YAML } from './vendor/deps.mjs';
-import { runGit, isGitAvailable } from '../core/git/git.mjs';
+import { runGit, isGitAvailable, repoPrefix } from '../core/git/git.mjs';
 import { isGhAvailable } from '../core/git/github.mjs';
 import { findTool } from '../core/execution/tools.mjs';
 
@@ -91,9 +91,29 @@ function helpText(reg, topic) {
 }
 
 // ---------------------------------------------------------------- config
+async function baselineCommand(projectRoot, r, reg) {
+  const { runReview } = await import('../modules/review/engine.mjs');
+  const { BASELINE_PATH, buildBaseline } = await import('../modules/review/baseline.mjs');
+  if (exists(path.join(projectRoot, BASELINE_PATH)) && !r.flags.force) fail(`${BASELINE_PATH} already exists. Replacing it also accepts every issue added since: pass --force to do that.`, 1);
+  const flags = { 'deterministic-only': true, 'min-severity': 'info', 'no-baseline': true };
+  const { report, isMandatory } = await runReview({ projectRoot, registry: reg, route: { operation: 'all', params: {}, filters: [], flags }, op: new Operation('review', ['all']), maxFilesOverride: Infinity });
+  const { doc, excluded } = buildBaseline(report.findings, isMandatory);
+  writeInside(projectRoot, BASELINE_PATH, JSON.stringify(doc, null, 2) + '\n');
+  const skipped = report.skipped_checks.filter((c) => !/disabled/i.test(c.reason ?? ''));
+  const recorded = report.findings.length - excluded.length;
+  const listed = excluded.slice(0, 15).map((f) => ({ severity: f.severity, rule: f.rule_id, location: f.file ? `${f.file}${f.line ? ':' + f.line : ''}` : null, title: f.title }));
+  print({ status: 'completed', file: BASELINE_PATH, recorded, not_baselined: excluded.length, not_baselined_findings: listed, skipped_checks: skipped }, [
+    `Recorded ${recorded} known issue(s) in ${BASELINE_PATH}. Reviews now leave them out. Commit the file to share it with your team.`,
+    ...(excluded.length ? [`${excluded.length} finding(s) were not recorded: security findings and mandatory rules always stay visible.`, ...listed.map((f) => `  ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}`)] : []),
+    ...skipped.map((c) => `  not run, so not recorded: ${c.id}: ${c.reason}`),
+  ].join('\n'));
+  return 0;
+}
+
 function configCommand(projectRoot, r, reg) {
   const read = fsReader(projectRoot);
   const op = r.operation;
+  if (op === 'baseline') return baselineCommand(projectRoot, r, reg);
   if (op === 'validate') {
     const c = loadConfig(read);
     const s = loadStandardsDoc(read, STANDARDS_PATH);
@@ -233,7 +253,7 @@ function reviewSummary(report, contextBundle) {
 
 function reviewText(s) {
   const lines = [`Review ${s.review_id}: ${s.recommendation.replace(/_/g, ' ')} (${s.status})`];
-  lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}`);
+  lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}${s.summary.baselined ? `, known ${s.summary.baselined}` : ''}`);
   for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
   if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
   for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
@@ -295,17 +315,39 @@ async function main() {
   if (command === 'setup') {
     const targets = [];
     const o = { launcher: 'auto', source: undefined, dryRun: false, force: false };
+    let failOn;
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
       if (a === '--launcher') o.launcher = rest[++i];
       else if (a.startsWith('--launcher=')) o.launcher = a.slice(11);
       else if (a === '--source') o.source = rest[++i];
       else if (a.startsWith('--source=')) o.source = a.slice(9);
+      else if (a === '--fail-on') failOn = rest[++i] ?? '';
+      else if (a.startsWith('--fail-on=')) failOn = a.slice(10);
       else if (a === '--dry-run') o.dryRun = true;
       else if (a === '--force') o.force = true;
-      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher auto|global|npx|local] [--source <npm spec>] [--dry-run] [--force]`, 1);
+      else if (a.startsWith('--')) fail(`Unknown option ${a}. Usage: seneed setup [cursor|copilot|gemini|windsurf|codex|claude|all ...] [--launcher auto|global|npx|local] [--source <npm spec>] [--dry-run] [--force]  |  seneed setup hooks [--fail-on <severity>] [--dry-run] [--force]`, 1);
       else targets.push(a.toLowerCase());
     }
+    if (targets.includes('hooks')) {
+      if (targets.length > 1) fail('Run "seneed setup hooks" on its own, separately from connecting agents.', 1);
+      const { setupHooks } = await import('../modules/integrations/hooks.mjs');
+      let res;
+      try {
+        res = setupHooks({ projectRoot, failOn, dryRun: o.dryRun, force: o.force });
+      } catch (e) {
+        fail(e.message, 1);
+      }
+      print(res, [
+        `Seneed pre-commit hook${res.dry_run ? ' (dry run: nothing written)' : ''}`,
+        ...res.written.map((f) => `  ${res.dry_run ? 'would write' : 'written  '} ${f}`),
+        ...res.unchanged.map((f) => `  unchanged  ${f}`),
+        ...res.manual.flatMap((m) => [`  not written: ${m.reason} (${m.file}):`, `  ${m.snippet}`]),
+        ...res.notes.map((n) => `note: ${n}`),
+      ].join('\n'));
+      return 0;
+    }
+    if (failOn !== undefined) fail('--fail-on is only for "seneed setup hooks".', 1);
     const { setupAgents } = await import('../modules/integrations/setup.mjs');
     let res;
     try {
@@ -353,10 +395,42 @@ async function main() {
   }
 
   if (command === 'report') {
-    const id = rest[0] ?? 'latest';
-    const p = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews', `${id}.md`);
+    const usage = 'Usage: seneed report [id|latest] [--format markdown|sarif|annotations] [--output <file>]';
+    let id = 'latest';
+    let format = 'markdown';
+    let output = null;
+    for (let i = 0; i < rest.length; i++) {
+      const [k, v] = rest[i].split(/=(.*)/s);
+      if (k === '--format') format = v ?? rest[++i];
+      else if (k === '--output') {
+        output = v ?? rest[++i];
+        if (!output) fail(usage, 1);
+      } else if (k.startsWith('--')) fail(`Unknown option ${k}. ${usage}`, 1);
+      else id = rest[i];
+    }
+    if (!['markdown', 'sarif', 'annotations'].includes(format)) fail(usage, 1);
+    if (!/^[\w.-]+$/.test(id)) fail(`Invalid report id "${id}".`, 1);
+    const p = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews', `${id}.${format === 'markdown' ? 'md' : 'json'}`);
     if (!exists(p)) fail(`No report ${id}.`, 1);
-    process.stdout.write(fs.readFileSync(p, 'utf8'));
+    let text = fs.readFileSync(p, 'utf8');
+    if (format !== 'markdown') {
+      const { toSarif, toAnnotations } = await import('../modules/review/formats.mjs');
+      const report = JSON.parse(text);
+      const prefix = repoPrefix(projectRoot) ?? '';
+      if (format === 'annotations') text = toAnnotations(report, { prefix });
+      else {
+        const { sarif, omitted } = toSarif(report, { registry: await registryFor(projectRoot), prefix });
+        if (omitted) process.stderr.write(`note: ${omitted} project-level finding(s) have no file and are not in the SARIF output.\n`);
+        text = JSON.stringify(sarif, null, 2);
+      }
+      if (text) text += '\n';
+    }
+    if (output) {
+      const abs = path.resolve(projectRoot, output);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, text);
+      print({ status: 'completed', format, file: output }, `Written: ${output}`);
+    } else process.stdout.write(text);
     return 0;
   }
 

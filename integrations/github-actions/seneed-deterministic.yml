@@ -6,41 +6,36 @@ name: seneed
 
 on:
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
+  # security-events: write   # only for the SARIF upload below
 
 jobs:
   deterministic:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out project (full history for merge-base diffs)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # the merge base with the target branch is needed
           persist-credentials: false
 
-      - name: Check out Seneed DevKit (pin a release tag)
-        uses: actions/checkout@v4
+      # Standards and the baseline are read from the base revision, so a PR cannot relax the rules
+      # it is checked against. Findings appear on the changed lines and in the job summary.
+      # For reproducible runs, replace "main" with a release tag or commit.
+      - uses: GamalSebaee/Seneed-Developer-Toolkit@main
         with:
-          repository: GamalSebaee/Seneed-Developer-Toolkit
-          ref: v0.1.0
-          path: .seneed-devkit
-          persist-credentials: false
+          fail-on: high
+          # sarif-file: seneed.sarif
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Review changes against the base branch
-        # Standards are read from the base revision, so a PR cannot relax the rules it is checked against.
-        # --fail-on high: fail only on introduced findings of severity high or critical.
-        run: |
-          BASE="${{ github.base_ref || 'main' }}"
-          git fetch --no-tags origin "$BASE"
-          node .seneed-devkit/plugins/seneed/scripts/seneed.mjs review branch "$BASE" --deterministic-only --fail-on high
+      # Optional: list findings under Security > Code scanning (free for public repositories;
+      # private ones need GitHub Code Security). Enable sarif-file and security-events above.
+      # - uses: github/codeql-action/upload-sarif@v3
+      #   if: always()
+      #   with:
+      #     sarif_file: seneed.sarif
+      #     category: seneed
 
       - name: Upload review report
         if: always()
@@ -48,4 +43,5 @@ jobs:
         with:
           name: seneed-review
           path: .seneed/reports/reviews/
+          include-hidden-files: true
           if-no-files-found: ignore

@@ -230,7 +230,7 @@ Detects technologies (including Android/iOS hosts embedded in a Flutter app, and
 ### /seneed:review
 
 ```
-/seneed:review [scope] [filters...] [--min-severity <level>] [--deterministic-only] [--fail-on <severity>]
+/seneed:review [scope] [filters...] [--min-severity <level>] [--deterministic-only] [--fail-on <severity>] [--no-baseline]
 ```
 
 | Scope | Reviews |
@@ -391,7 +391,11 @@ Then `/seneed:api impact` lists `order_model.dart`, `order_remote_data_source.da
 
 **Review a teammate's pull request.** `/seneed:review pr 125`. Your working tree is not touched, and the PR is judged by the standards on its *base* branch.
 
-**Gate pull requests in CI.** Copy the templates from [integrations/github-actions](integrations/github-actions): a deterministic gate (`--deterministic-only --fail-on high`, no AI cost) and an optional AI advisory review. See [docs/github-integration.md](docs/github-integration.md).
+**Gate pull requests in CI.** Add the reusable action (`uses: GamalSebaee/Seneed-Developer-Toolkit@main`): no AI cost, and findings appear on the changed lines of the pull request. Ready-made workflows, including an optional AI advisory review, are in [integrations/github-actions](integrations/github-actions). See [docs/github-integration.md](docs/github-integration.md).
+
+**Adopt Seneed on an existing project.** After approving the standards, run `/seneed:config baseline` and commit `.seneed/review-baseline.json`. Reviews then leave out today's issues and show only new ones. Security findings and mandatory rules always stay visible, and `--no-baseline` shows everything.
+
+**Check every commit.** `seneed setup hooks` installs a git pre-commit hook that checks staged files without AI and blocks new findings of severity `high` or above (`--fail-on` changes it). Each developer runs it once; `git commit --no-verify` skips it.
 
 **Onboard a new developer.** `/seneed:docs onboarding` and `/seneed:docs dev`, then point them to `docs/onboarding/guide.md`. Re-run `/seneed:docs update` after significant changes.
 
@@ -443,7 +447,7 @@ seneed docs update
 
 Add `--json` for machine-readable output. Exit codes: `0` success, `1` usage error (unknown command or arguments, with a suggestion), `2` the operation failed or `api validate` found an invalid file, `3` `review --fail-on` threshold reached.
 
-CLI-only commands: `setup` (connect AI agents, see [docs/ai-agents.md](docs/ai-agents.md)), `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest]` (print a review report).
+CLI-only commands: `setup` (connect AI agents, see [docs/ai-agents.md](docs/ai-agents.md)), `setup hooks` (git pre-commit hook), `doctor` (environment check), `selftest` (validates packs, rules and schemas), `version`, `report [id|latest] [--format markdown|sarif|annotations] [--output <file>]` (print or export a review report).
 
 ## Supported technologies
 

@@ -124,7 +124,7 @@ test('feature, file and project scopes; unknown feature gives guidance', () => {
     const feat = cli(dir, ['review', 'feature', 'customers', '--deterministic-only']).json;
     assert.equal(feat.scope, 'feature');
     assert.ok(feat.summary.files_reviewed >= 6);
-    assert.ok(feat.limitations.some((l) => l.includes('no baseline')));
+    assert.ok(feat.limitations.some((l) => l.includes('no base revision')));
     const file = cli(dir, ['review', 'file', 'lib/main.dart', '--deterministic-only']).json;
     assert.equal(file.summary.files_reviewed, 1);
     const unknown = cli(dir, ['review', 'feature', 'payments']);

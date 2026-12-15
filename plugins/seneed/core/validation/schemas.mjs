@@ -25,6 +25,7 @@ export const SCHEMA_IDS = {
   rule: 'seneed/rule',
   finding: 'seneed/finding',
   report: 'seneed/review-report',
+  reviewBaseline: 'seneed/review-baseline',
   execution: 'seneed/execution',
   projectIndex: 'seneed/project-index',
   aiFindings: 'seneed/ai-findings',

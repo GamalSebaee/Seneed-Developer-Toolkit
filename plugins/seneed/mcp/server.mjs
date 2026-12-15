@@ -155,18 +155,19 @@ const TOOLS = [
   },
   {
     name: 'seneed_config',
-    description: 'View, validate, read, change or approve Seneed configuration and standards. "approve" makes the proposed standards binding: call it ONLY when the user explicitly approves, with their name.',
+    description: 'View, validate, read, change or approve Seneed configuration and standards. "approve" makes the proposed standards binding: call it ONLY when the user explicitly approves, with their name. "baseline" hides every current deterministic finding from later reviews (security and mandatory rules excepted): call it ONLY when the user explicitly asks.',
     inputSchema: schema(
       {
-        operation: { type: 'string', enum: ['show', 'validate', 'approve', 'get', 'set'] },
+        operation: { type: 'string', enum: ['show', 'validate', 'approve', 'baseline', 'get', 'set'] },
         key: { type: 'string', description: 'For get/set, e.g. git.base_branch.' },
         value: { type: 'string', description: 'For set.' },
         approved_by: { type: 'string', description: 'For approve: the name of the person approving.' },
+        force: { type: 'boolean', description: 'For baseline: replace an existing baseline, accepting every issue added since. Only when the user asks.' },
       },
       ['operation'],
     ),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    args: (a) => ['config', a.operation, ...(a.operation === 'get' || a.operation === 'set' ? [a.key ?? ''] : []), ...(a.operation === 'set' ? [a.value ?? ''] : []), ...opt('by', a.operation === 'approve' ? a.approved_by : null)],
+    args: (a) => ['config', a.operation, ...(a.operation === 'get' || a.operation === 'set' ? [a.key ?? ''] : []), ...(a.operation === 'set' ? [a.value ?? ''] : []), ...opt('by', a.operation === 'approve' ? a.approved_by : null), ...flag('force', a.operation === 'baseline' && a.force)],
   },
   {
     name: 'seneed_review',

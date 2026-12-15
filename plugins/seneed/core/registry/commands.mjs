@@ -2,6 +2,7 @@
 // Skills call `seneed route <group> <args...>` first, so argument handling is
 // deterministic, testable and identical for every technology.
 import { closest } from '../utilities/naming.mjs';
+import { SEVERITIES } from '../utilities/toolkit.mjs';
 
 /**
  * status: "available" = implemented; "planned" = recognised but not implemented
@@ -32,11 +33,13 @@ export const COMMANDS = {
       show: { summary: 'Show the effective configuration, standards and registered packs.', status: 'available' },
       validate: { summary: 'Validate .seneed/config.yaml and .seneed/standards.yaml against the schemas.', status: 'available' },
       approve: { summary: 'Mark the proposed standards as approved (after you have reviewed them).', status: 'available' },
+      baseline: { summary: 'Record the current deterministic findings as known issues, so reviews show only new ones (--force replaces an existing baseline).', status: 'available' },
       get: { summary: 'Read one configuration value: config get review.minimum_severity', status: 'available', args: ['key'] },
       set: { summary: 'Set one configuration value: config set git.base_branch develop', status: 'available', args: ['key', 'value'] },
     },
     defaultOperation: 'show',
-    examples: ['/seneed:config', '/seneed:config validate', '/seneed:config approve', '/seneed:config set git.base_branch develop'],
+    flags: ['--by', '--force'],
+    examples: ['/seneed:config', '/seneed:config validate', '/seneed:config approve', '/seneed:config baseline', '/seneed:config set git.base_branch develop'],
   },
   help: {
     summary: 'Show commands, usage examples and the registered engineering packs.',
@@ -155,6 +158,10 @@ function splitFlags(tokens) {
 
 function routeReview(tokens, flags) {
   const spec = COMMANDS.review;
+  // A mistyped severity must not turn a CI gate into one that always passes.
+  for (const k of ['fail-on', 'min-severity']) {
+    if (flags[k] !== undefined && !SEVERITIES.includes(flags[k])) return error('review', `--${k} must be one of: ${SEVERITIES.join(', ')}${flags[k] === true ? '' : ` (got "${flags[k]}")`}.`);
+  }
   let scope = null;
   const params = {};
   const filters = [];

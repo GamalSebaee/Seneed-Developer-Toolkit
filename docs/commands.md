@@ -22,13 +22,14 @@ Incremental update since the last analysis (size, mtime and content hash per fil
 to a full scan when the toolkit or adapter version changed, config or standards changed, the
 components changed, or more than 30% of files changed. Reports affected features.
 
-## /seneed:config `[show | validate | approve | get <key> | set <key> <value>]`
+## /seneed:config `[show | validate | approve | baseline | get <key> | set <key> <value>]`
 
 | Operation | Behaviour |
 |---|---|
 | `show` (default) | Effective config, standards status, registered packs |
 | `validate` | Schema validation of config, standards and packs, with locations |
 | `approve [--by "<name>"]` | Marks standards approved with name (default: `git config user.name`) and time |
+| `baseline [--force]` | Records every current deterministic finding in `.seneed/review-baseline.json`, so reviews show only new ones. `--force` replaces an existing baseline. See [configuration.md](configuration.md#review-baseline) |
 | `get review.minimum_severity` | One value |
 | `set git.base_branch develop` | Writes one value; refuses values that fail the schema; keeps comments |
 
@@ -52,9 +53,14 @@ Filters (combinable): `style`, `architecture`, `business`, `security`, `performa
 `style` is fully deterministic (no AI agents).
 
 Flags: `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
-(CLI exit code 3 when an introduced finding is at or above it).
+(CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
+known issues in `.seneed/review-baseline.json`). An unknown severity is an error, so a typo cannot
+disable a CI gate.
 
-Without a baseline (feature/file/dir/all), findings have `introduced_by_change: null`.
+`seneed report [id|latest] --format sarif --output review.sarif` exports a review as SARIF 2.1.0;
+`--format annotations` prints GitHub Actions annotations. Both leave out pre-existing findings.
+
+Without a base revision (feature/file/dir/all), findings have `introduced_by_change: null`.
 
 ## /seneed:docs `dev | business | tech | onboarding | feature <name> | all | update [--force]`
 

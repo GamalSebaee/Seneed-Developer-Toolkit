@@ -18,6 +18,7 @@ import { makeId, SEVERITY_RANK, severityAtLeast, KNOWLEDGE_DIR } from '../../cor
 import { COMMANDS } from '../../core/registry/commands.mjs';
 import { loadFeatures, indexStatus } from '../project-intelligence/scan.mjs';
 import { selectAgents } from './agents.mjs';
+import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
 import { finalizeReport, writeReport, reportFiles } from './report.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
 
@@ -207,7 +208,7 @@ export function numberFindings(findings) {
  * Runs the deterministic review phase and writes the report.
  * route: output of core/registry/commands.route('review', ...)
  */
-export async function runReview({ projectRoot, registry, route, op, prRunner, scopeOverride }) {
+export async function runReview({ projectRoot, registry, route, op, prRunner, scopeOverride, maxFilesOverride }) {
   const reviewId = makeId('REV');
   const limitations = [];
   const executed = [];
@@ -249,7 +250,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     else if (local.found) limitations.push('The base revision has no valid .seneed/config.yaml; the local configuration was used instead.');
   }
   const standardsChanges = changeSet.files
-    .filter((c) => c.path === CONFIG_PATH || c.path === STANDARDS_PATH || c.path.startsWith(`${KNOWLEDGE_DIR}/context/`))
+    .filter((c) => c.path === CONFIG_PATH || c.path === STANDARDS_PATH || c.path === BASELINE_PATH || c.path.startsWith(`${KNOWLEDGE_DIR}/context/`))
     .map((c) => ({ file: c.path, status: c.status, note: 'Changed in the reviewed change. Not applied to this review; needs separate approval.' }));
 
   // 4. Technologies and components
@@ -276,7 +277,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     const hit = (features ?? []).flatMap((f) => f.paths.map((x) => ({ x, id: f.id }))).sort((a, b) => b.x.length - a.x.length).find((e) => p === e.x || p.startsWith(e.x + '/'));
     return hit?.id ?? null;
   };
-  const maxFiles = config.review.max_files ?? 400;
+  const maxFiles = maxFilesOverride ?? config.review.max_files ?? 400;
   const changes = [];
   const reviewable = [];
   for (const c of changeSet.files) {
@@ -378,8 +379,18 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   // 8. Assemble
   const minSeverity = route.flags?.['min-severity'] ?? config.review.minimum_severity ?? 'low';
   const { findings: deduped, removed } = dedupeFindings(drafts);
-  const kept = deduped.filter((f) => severityAtLeast(f.severity, minSeverity));
-  const belowThreshold = deduped.length - kept.length;
+  const baseline = route.flags?.['no-baseline'] ? { found: false, entries: [], error: null } : loadBaseline(trusted ? changeSet.trustedRead : fsReader(projectRoot));
+  if (baseline.error) {
+    op.warn(baseline.error);
+    limitations.push(baseline.error);
+  }
+  const isMandatory = (id) => {
+    const rule = registry.rules.get(id);
+    return Boolean(rule && standards.resolveRule(rule).mandatory);
+  };
+  const { kept: fresh, baselined } = applyBaseline(deduped, baseline.entries, isMandatory);
+  const kept = fresh.filter((f) => severityAtLeast(f.severity, minSeverity));
+  const belowThreshold = fresh.length - kept.length;
   numberFindings(sortFindings(kept));
   if (removed) op.warn(`${removed} duplicate finding(s) removed.`);
 
@@ -399,10 +410,11 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     status: 'completed',
     recommendation: 'no_blocking_issues',
     revisions: changeSet.revisions,
-    summary: { files_in_scope: changes.length, files_reviewed: reviewable.length, files_skipped: changes.length - reviewable.length, critical: 0, high: 0, medium: 0, low: 0, info: 0, introduced: 0, pre_existing: 0, below_threshold: belowThreshold },
+    summary: { files_in_scope: changes.length, files_reviewed: reviewable.length, files_skipped: changes.length - reviewable.length, critical: 0, high: 0, medium: 0, low: 0, info: 0, introduced: 0, pre_existing: 0, below_threshold: belowThreshold, baselined: baselined.length },
     changes,
     affected_features: affected,
     findings: kept,
+    baselined_findings: baselined.map(({ rule_id, category, severity, file, line, end_line, title }) => ({ rule_id, category, severity, file, line, end_line, title })),
     standards_changes: standardsChanges,
     executed_checks: executed,
     skipped_checks: skipped,
@@ -415,7 +427,8 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     limitations: [...new Set(limitations)],
     execution: op.toJSON(),
   };
-  if (!DIFF_SCOPES.has(scope.type)) report.limitations.push('This scope has no baseline: findings are not split into introduced and pre-existing (introduced_by_change is null).');
+  if (baselined.length) report.limitations.push(`${baselined.length} known issue(s) recorded in ${BASELINE_PATH} are not listed. Use --no-baseline to see them.`);
+  if (!DIFF_SCOPES.has(scope.type)) report.limitations.push('This scope has no base revision: findings are not split into introduced and pre-existing (introduced_by_change is null).');
   if (!changes.length) report.limitations.push('No changes found in scope.');
 
   const contextBundle = plan.agents.length ? writeContextBundle({ projectRoot, report, changeSet, registry, techs, components, plan }) : null;
@@ -427,7 +440,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   if (contextBundle) op.output(contextBundle);
   report.execution = op.finish(report.status === 'skipped' ? 'skipped' : report.status);
   writeReport(projectRoot, report);
-  return { report, contextBundle };
+  return { report, contextBundle, isMandatory };
 }
 
 function readCommandFor(changeSet, p) {
@@ -472,6 +485,7 @@ function writeContextBundle({ projectRoot, report, changeSet, registry, techs, c
       .filter((c) => c.reviewed)
       .map((c) => ({ path: c.path, old_path: c.old_path, status: c.status, technology: c.technology, feature: c.feature, read: readCommandFor(changeSet, c.path), diff: diffCommandFor(changeSet, c) })),
     deterministic_findings: report.findings.map((f) => ({ id: f.id, rule_id: f.rule_id, file: f.file, line: f.line, title: f.title })),
+    known_issues: (report.baselined_findings ?? []).map((f) => ({ rule_id: f.rule_id, file: f.file, line: f.line, title: f.title })),
     knowledge: { files: [...knowledge, ...featureDocs], business_documented: plan.businessDocumented },
     ai_rules: aiRules,
     platform_context: platform,

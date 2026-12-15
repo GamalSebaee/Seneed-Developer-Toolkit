@@ -22,7 +22,8 @@ same deterministic validation, whatever tool you are.
 1. **Read the context bundle** at the path in `context_bundle`
    (`.seneed/cache/reviews/<review_id>/context.json`). It lists the files in scope and the exact
    command to read and diff each one (`git show <sha>:<path>` for PR and branch reviews, the
-   working tree for local reviews), the deterministic findings already reported, approved
+   working tree for local reviews), the deterministic findings already reported, `known_issues` the team already accepted (do not
+   report them again), approved
    knowledge files, AI-assisted rules, platform context and `agents_planned`.
 
 2. **Run each planned role** in `agents_planned`, except `findings-validator` (step 3). The role

@@ -147,6 +147,11 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       f.severity = 'high';
     }
 
+    // A known issue hides an AI finding only when it is clearly the same one: the developer does not see it listed.
+    if ((report.baselined_findings ?? []).some((o) => overlaps(o, f) && similarTitle(o.title, f.title))) {
+      duplicates++;
+      continue;
+    }
     const existing = [...report.findings, ...accepted];
     const dup = existing.find((o) => overlaps(o, f) && (o.category === f.category || similarTitle(o.title, f.title)));
     if (dup) {

@@ -6,6 +6,15 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- Review baseline: `/seneed:config baseline` records known issues in
+  `.seneed/review-baseline.json`, and reviews show only new ones (`--no-baseline` shows all).
+  Security findings and mandatory rules are never hidden; PR and branch reviews use the base
+  revision's baseline.
+- `seneed report --format sarif|annotations [--output <file>]`: SARIF 2.1.0 for code scanning and
+  GitHub Actions annotations.
+- Reusable GitHub Action (`action.yml`): findings on the changed lines, job summary, optional
+  SARIF. The deterministic workflow template now uses it.
+- `seneed setup hooks`: git pre-commit hook that checks staged files.
 - Support for any AI coding agent: an MCP server (`seneed-mcp`, no dependencies) exposing every
   operation as a tool, prompts, and agent-neutral instructions for the AI review and docs phases
   (`seneed_instructions`, `seneed_review_submit`, `seneed_docs_apply`), with the same
@@ -36,6 +45,11 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - Documentation facts for Android and iOS adapters.
 - Tests for documentation, API workflows and the three extractors; API change evaluation
   (`tests/evaluation/run-api-eval.mjs`) in CI.
+
+### Fixed
+- `npm test` works on Node 18 and 20 (`node --test` expands patterns only from Node 21).
+- An unknown `--fail-on` or `--min-severity` value is an error; `--fail-on` used to be ignored, so
+  the gate always passed.
 
 ### Changed
 - README rewritten as a usage guide covering every command.

@@ -1,6 +1,6 @@
 # Implementation tracker
 
-_Last updated: 2026-12-14 · toolkit 0.1.0_
+_Last updated: 2026-12-15 · toolkit 0.1.0_
 
 ## Current phase
 
@@ -55,7 +55,8 @@ extraction and documentation facts for Android and iOS). All eight commands are 
   through import chains; changelog; validation; snapshots and `rev:` comparisons
 - Swagger explorer: Swagger UI 5.36.0 bundled locally, environment selector, production lock,
   static server (`tools/swagger-explorer/serve.mjs`)
-- Tests: 75 automated tests (unit 34, integration 31, regression 10), a deterministic review
+- Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
+- Tests: 87 automated tests (unit 34, integration 43, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -123,7 +124,7 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  75 tests, 75 pass, 0 fail
+npm test                                  87 tests, 87 pass, 0 fail
 node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 28 rules, 15 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed
@@ -138,7 +139,7 @@ The evaluation cases are synthetic seeded issues, not real pull requests.
 
 1. Load the plugin in Claude Code (`claude --plugin-dir …/plugins/seneed`) on a real Flutter
    project and run `/seneed:init`, `/seneed:config approve` and `/seneed:review`, including the AI phase.
-2. Publish the repository, then validate `/plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit` and updates.
+2. Validate `/plugin marketplace add GamalSebaee/Seneed-Developer-Toolkit` and updates.
 3. Run the AI evaluation protocol on about 20 real PRs per team.
 4. Run `/seneed:docs all` and `/seneed:api` on a real project and review the generated documents
    and API files with the team.

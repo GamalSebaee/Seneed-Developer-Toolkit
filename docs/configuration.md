@@ -6,6 +6,7 @@ Seneed keeps project knowledge in `.seneed/`:
 .seneed/
 ├── config.yaml          # project configuration (commit)
 ├── standards.yaml       # engineering standards: proposed → approved (commit)
+├── review-baseline.json # known issues hidden from reviews, optional (commit)
 ├── context/             # approved knowledge: architecture.md, business.md, features/, workflows/, rules/ (commit)
 ├── index/               # generated indexes (ignored)
 ├── api/contracts/       # approved API contracts (commit), snapshots/, imports/
@@ -97,3 +98,22 @@ or an import prefix such as `package:flutter/`.
 - A rule is mandatory when its definition says `mandatory: true` or the organization layer marks
   it. The project cannot disable a mandatory rule; the attempt is ignored with a warning.
 - An exception to a mandatory rule needs `approved_by`.
+
+## Review baseline
+
+`seneed config baseline` runs a whole-project deterministic review and records its findings in
+`.seneed/review-baseline.json`. Later reviews leave those issues out, count them
+(`summary.baselined`) and say so in the report.
+
+- Matching uses the rule, file, title and quoted code, not the line number, so moving code inside a
+  file does not bring an issue back. Renaming the file or editing the offending line does.
+- If the same issue appears more often than recorded, the extra ones are shown.
+- Security findings and mandatory rules are never recorded. AI findings are not recorded either.
+- PR and branch reviews read the baseline from the base revision, so a change cannot hide its own
+  findings. Edits to the file are listed with the changes to approved standards.
+- Findings of static tools (dart analyze, ktlint, SwiftLint) are recorded only if the tool ran:
+  create the baseline on a machine that has them. The command lists what did not run.
+- After cleaning up old issues, run it again with `--force`. This also accepts everything added
+  since, so check the diff of the file before committing it.
+
+Use an [exception](#standardsyaml) instead when a rule should not apply to some paths at all.

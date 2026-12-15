@@ -41,7 +41,8 @@
         "info": { "type": "integer" },
         "introduced": { "type": "integer" },
         "pre_existing": { "type": "integer" },
-        "below_threshold": { "type": "integer" }
+        "below_threshold": { "type": "integer" },
+        "baselined": { "type": "integer", "description": "Known issues hidden by .seneed/review-baseline.json." }
       }
     },
     "changes": {
@@ -64,6 +65,23 @@
     },
     "affected_features": { "type": "array", "items": { "type": "string" } },
     "findings": { "type": "array", "items": { "$ref": "finding" } },
+    "baselined_findings": {
+      "type": "array",
+      "description": "Known issues hidden by the review baseline, without their evidence.",
+      "items": {
+        "type": "object",
+        "required": ["file", "title"],
+        "properties": {
+          "rule_id": { "type": ["string", "null"] },
+          "category": { "type": "string" },
+          "severity": { "type": "string" },
+          "file": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"] },
+          "end_line": { "type": ["integer", "null"] },
+          "title": { "type": "string" }
+        }
+      }
+    },
     "standards_changes": {
       "type": "array",
       "description": "Modifications to approved standards or configuration included in the reviewed change. Reported separately; never applied to this review.",

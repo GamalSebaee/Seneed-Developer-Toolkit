@@ -34,7 +34,7 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
    - this instruction: "Return ONLY a JSON object matching
      plugins/seneed/schemas/ai-findings.schema.json: `{ "agent": "<your agent name>", "status":
      "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`. Do not
-     repeat the deterministic findings listed in the bundle."
+     repeat the deterministic findings or known_issues listed in the bundle."
 
 3. **Save each agent result** with the Write tool to
    `.seneed/cache/reviews/<review_id>/<agent-name-without-prefix>.json` exactly as returned

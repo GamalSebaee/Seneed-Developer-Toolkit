@@ -31,3 +31,21 @@ jobs:
         run: node tests/evaluation/run-eval.mjs
       - name: API change evaluation
         run: node tests/evaluation/run-api-eval.mjs
+
+  action:
+    name: Reusable action (action.yml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: seneed
+        uses: ./
+        with:
+          fail-on: none
+          sarif-file: seneed.sarif
+      - name: The action wrote its outputs
+        env:
+          RECOMMENDATION: ${{ steps.seneed.outputs.recommendation }}
+          REPORT: ${{ steps.seneed.outputs.report }}
+        run: test -n "$RECOMMENDATION" && test -f "$REPORT" && test -f seneed.sarif

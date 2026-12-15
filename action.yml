@@ -1,0 +1,56 @@
+name: Seneed DevKit review
+description: Deterministic code review of a pull request against your approved standards. No AI, no secrets, no project code executed.
+author: Gamal Sebaee
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  base:
+    description: Base branch to compare with. Default is the pull request's base branch, else the default branch.
+    default: ${{ github.base_ref || github.event.repository.default_branch }}
+  fail-on:
+    description: Fail the job on introduced findings of this severity or higher (critical, high, medium, low, info), or "none".
+    default: high
+  filters:
+    description: Optional review filters separated by spaces (style architecture security api tests ...).
+    default: ''
+  min-severity:
+    description: Leave out findings below this severity. Default is review.minimum_severity in .seneed/config.yaml.
+    default: ''
+  annotations:
+    description: Show findings on the changed lines of the pull request.
+    default: 'true'
+  sarif-file:
+    description: Also write a SARIF file here (relative to the workspace), for github/codeql-action/upload-sarif.
+    default: ''
+  working-directory:
+    description: Project folder inside the repository.
+    default: .
+
+outputs:
+  recommendation:
+    description: changes_required, review_suggested, no_blocking_issues or incomplete.
+    value: ${{ steps.review.outputs.recommendation }}
+  introduced:
+    description: Number of findings introduced by the change.
+    value: ${{ steps.review.outputs.introduced }}
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.review.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - id: review
+      shell: bash
+      env:
+        SENEED_BASE: ${{ inputs.base }}
+        SENEED_FAIL_ON: ${{ inputs.fail-on }}
+        SENEED_FILTERS: ${{ inputs.filters }}
+        SENEED_MIN_SEVERITY: ${{ inputs.min-severity }}
+        SENEED_ANNOTATIONS: ${{ inputs.annotations }}
+        SENEED_SARIF_FILE: ${{ inputs.sarif-file }}
+        SENEED_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        SENEED_ACTION_PATH: ${{ github.action_path }}
+      run: node "$SENEED_ACTION_PATH/integrations/github-actions/action.mjs"

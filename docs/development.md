@@ -34,7 +34,7 @@ One-time setup:
    authentication.
 2. First publish from your machine, so the package name is yours:
    `npm login`, then `npm publish` from the repository root. `prepublishOnly` runs the self-test
-   and the pack-agents check; `npm publish --dry-run` shows the 112 files that will be published
+   and the pack-agents check; `npm publish --dry-run` shows the 116 files that will be published
    (the plugin, README, LICENSE and notices only: no tests or examples).
 3. On npmjs.com create a granular access token with publish rights for `seneed` and add it to
    the GitHub repository as the secret `NPM_TOKEN` (Settings › Secrets and variables › Actions).

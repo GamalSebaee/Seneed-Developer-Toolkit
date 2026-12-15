@@ -107,6 +107,7 @@ export function renderMarkdown(r) {
   out.push('| Files reviewed | Critical | High | Medium | Low | Info | Introduced | Pre-existing |', '|---|---|---|---|---|---|---|---|');
   out.push(`| ${s.files_reviewed}/${s.files_in_scope} | ${s.critical} | ${s.high} | ${s.medium} | ${s.low} | ${s.info} | ${s.introduced} | ${s.pre_existing} |`, '');
   if (s.below_threshold) out.push(`_${s.below_threshold} finding(s) below the minimum severity were omitted._`, '');
+  if (s.baselined) out.push(`_${s.baselined} known issue(s) from the review baseline are not listed._`, '');
 
   const groups = [
     ['Confirmed defects', (f) => f.kind === 'defect' && f.introduced_by_change !== false],
