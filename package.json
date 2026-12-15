@@ -50,8 +50,8 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test --test-reporter=spec \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\" \"tests/regression/*.test.mjs\"",
-    "test:unit": "node --test \"tests/unit/*.test.mjs\"",
+    "test": "node scripts/run-tests.mjs",
+    "test:unit": "node scripts/run-tests.mjs unit",
     "vendor": "node scripts/build-vendor.mjs",
     "validate": "node plugins/seneed/scripts/seneed.mjs selftest",
     "prepublishOnly": "node plugins/seneed/scripts/seneed.mjs selftest && node plugins/seneed/scripts/sync-pack-agents.mjs --check"
