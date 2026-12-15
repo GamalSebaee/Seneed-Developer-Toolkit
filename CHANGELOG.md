@@ -5,6 +5,26 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 
 ## [Unreleased]
 
+### Added
+- `/seneed:ui`: reads the project's UI from source. `scan` (colors, fonts, text styles, spacing, themes,
+  icons, images and problems), `screens`, `screen <name>` and `report` (design guide, screen map,
+  `design-tokens.json` and a visual page). Flutter is supported; Android and iOS are partial.
+- `/seneed:plan`: prepares a new feature. Collects the details from the developer, files and code, keeps
+  asking until nothing is open, records approval or change requests by version, and writes the final plan
+  only after approval. Tasks are checked against the project and the approved details.
+- `plan` starts by understanding the whole project. Seneed lists its features, screens and API calls, names
+  the parts it cannot analyse (such as a backend), and refuses a review until the agent recorded what it read.
+- `docs/skills.md` explains every skill, and `AGENTS.md` lets any agent use Seneed from the repo link.
+- Save locations: name a folder in the request (`--output`, `--save-default` in a terminal) for `docs`,
+  `api`, `ui` and `plan`. Folders outside the project and files Seneed did not write need a confirmation.
+- `/seneed:config list` and `reset`, and settings changed in plain words. New `config.yaml` files explain
+  each setting, and all save locations are together in `output`.
+- MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
+
+### Changed
+- `documentation.output` and `api.output` are now `output.docs` and `output.api`. The old names still work.
+- `config set` refuses unknown settings and suggests the closest name.
+
 ## [0.2.0] - 2026-12-15
 
 Documentation, API intelligence, support for any AI coding agent, and easier team adoption.

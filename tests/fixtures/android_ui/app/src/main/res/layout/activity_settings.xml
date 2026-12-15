@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:padding="16dp">
+  <TextView android:text="@string/settings_title" android:textColor="@color/brand" style="@style/TextAppearance.Shop.Title" />
+  <Button android:text="Sign out" android:background="#1E88E5" />
+  <ImageView android:src="@drawable/logo" />
+</LinearLayout>

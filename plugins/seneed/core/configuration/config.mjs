@@ -38,10 +38,25 @@ export const DEFAULT_CONFIG = {
     max_files: 400,
     tools: { static_analysis: true, tests: false },
   },
-  documentation: { output: 'docs', format: 'markdown' },
-  api: { openapi_version: '3.0.3', output: 'docs/api', default_environment: 'development', allow_production_testing: false },
+  output: { docs: 'docs', api: 'docs/api', ui: 'docs/ui', plans: 'docs/plans' },
+  documentation: { format: 'markdown' },
+  api: { openapi_version: '3.0.3', default_environment: 'development', allow_production_testing: false },
   packs: { external: [] },
 };
+
+/** Where the output folders lived before the `output` section. Still read, and followed by `config set`. */
+export const LEGACY_OUTPUT_KEYS = { 'documentation.output': 'output.docs', 'api.output': 'output.api' };
+
+/** Merges a project's settings over the defaults. A folder in `output` wins over its old key. */
+function effectiveConfig(raw) {
+  const config = structuredClone(deepMerge(DEFAULT_CONFIG, raw));
+  for (const [legacy, key] of Object.entries(LEGACY_OUTPUT_KEYS)) {
+    const old = getPath(raw, legacy);
+    if (getPath(raw, key) === undefined && typeof old === 'string') setPath(config, key, old);
+    setPath(config, legacy, getPath(config, key));
+  }
+  return config;
+}
 
 export function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -94,15 +109,15 @@ export const STANDARDS_PATH = `${KNOWLEDGE_DIR}/standards.yaml`;
  */
 export function loadConfig(read) {
   const text = read(CONFIG_PATH);
-  if (text == null) return { found: false, config: structuredClone(DEFAULT_CONFIG), raw: null, errors: [] };
+  if (text == null) return { found: false, config: effectiveConfig({}), raw: null, errors: [] };
   let raw;
   try {
     raw = parseYaml(text, CONFIG_PATH) ?? {};
   } catch (e) {
-    return { found: true, config: structuredClone(DEFAULT_CONFIG), raw: null, errors: [e.message] };
+    return { found: true, config: effectiveConfig({}), raw: null, errors: [e.message] };
   }
   const { valid, errors } = validate('config', raw);
-  return { found: true, config: deepMerge(DEFAULT_CONFIG, raw), raw, errors: valid ? [] : errors.map((e) => `${CONFIG_PATH}: ${e}`) };
+  return { found: true, config: effectiveConfig(raw), raw, errors: valid ? [] : errors.map((e) => `${CONFIG_PATH}: ${e}`) };
 }
 
 export function loadStandardsDoc(read, rel) {

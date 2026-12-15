@@ -2,7 +2,7 @@
 
 **Your AI coding agent, following your team's rules.**
 
-Seneed learns how your project is built, then helps your AI agent do four things:
+Seneed learns how your project is built, then helps your AI agent do six things:
 
 | | What you get |
 |---|---|
@@ -10,12 +10,16 @@ Seneed learns how your project is built, then helps your AI agent do four things
 | **Document** | Writes developer, technical, business and onboarding docs, and keeps them up to date without losing your edits |
 | **Map your API** | Turns the API calls in your app into OpenAPI, a Swagger page and a Postman collection |
 | **Catch API changes** | Tells you what a new backend version breaks, and which of your files to change |
+| **Extract your UI** | Collects the colors, fonts, styles and every screen of your app, and finds inconsistencies |
+| **Plan features** | Asks about everything that is missing, gets your approval, then writes a plan that is ready to execute |
 
 It works with **Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf** and other MCP agents, or on its own in a terminal and CI.
 
 It supports **Flutter** fully, and **Android** and **iOS** [partially](#supported-technologies).
 
-**On this page:** [Quick start](#quick-start) · [Full guide](#full-guide) ([1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Team setup](#step-9-set-it-up-for-your-team)) · [Basic mode, without Node.js](#basic-mode-without-nodejs) · [All commands](#all-commands) · [Settings and files](#settings-and-files) · [Words Seneed uses](#words-seneed-uses) · [Problems?](#common-problems) · [How it works](#how-it-works)
+**New here?** [All ten skills, explained with examples](docs/skills.md)
+
+**On this page:** [Quick start](#quick-start) · [Use it from the repo link](#use-it-from-the-repo-link) · [Full guide](#full-guide) ([1 Install](#step-1-install-seneed) · [2 Connect your agent](#step-2-connect-your-ai-agent) · [3 Set up the project](#step-3-set-up-your-project) · [4 Approve the rules](#step-4-check-and-approve-the-rules) · [5 Review code](#step-5-review-your-code) · [6 Write docs](#step-6-generate-documentation) · [7 Document the API](#step-7-document-your-api) · [8 Backend changes](#step-8-handle-a-new-backend-version) · [9 Extract the UI](#step-9-extract-your-apps-ui) · [10 Plan a feature](#step-10-plan-a-new-feature) · [11 Team setup](#step-11-set-it-up-for-your-team)) · [Basic mode, without Node.js](#basic-mode-without-nodejs) · [All commands](#all-commands) · [Settings and files](#settings-and-files) · [Words Seneed uses](#words-seneed-uses) · [Problems?](#common-problems) · [How it works](#how-it-works)
 
 ## Quick start
 
@@ -29,6 +33,34 @@ For Claude Code. Using something else? Follow the [full guide](#full-guide).
 /seneed:config approve       # 3. You approve the rules
 /seneed:review               # 4. Seneed reviews your changes
 ```
+
+## Use it from the repo link
+
+For Codex, and any other agent that can run commands. There is nothing to set up, but you need git and [Node.js](https://nodejs.org) 18.17 or later. Open your project in the agent and paste this:
+
+```
+Use Seneed DevKit from this repo: https://github.com/GamalSebaee/Seneed-Developer-Toolkit
+Read its AGENTS.md first and follow it. Run Seneed's own program; do not imitate it.
+
+Skill: plan
+Request: customers can cancel an order before it ships. Plan both the mobile app and the backend.
+```
+
+Change the last two lines to use another skill:
+
+| Skill | What it does | What it needs first |
+|---|---|---|
+| `init` | Sets up your project and proposes rules | A Flutter, Android or iOS project |
+| `config` | Approves the rules, changes settings | `init` |
+| `scan`, `sync` | Reads the project again | A Flutter, Android or iOS project |
+| `review` | Finds problems in your changes | git. Better with approved rules |
+| `docs` | Writes and updates documentation | A Flutter, Android or iOS project |
+| `api` | Swagger, Postman, and what a new backend breaks | An app that calls an API |
+| `ui` | Colors, fonts, styles and every screen | A Flutter, Android or iOS project |
+| `plan` | Prepares a new feature | Your idea. It studies the whole project first, also a backend |
+| `help` | Shows every command | Nothing |
+
+[Every skill in detail, with requests you can copy](docs/skills.md)
 
 ## Full guide
 
@@ -143,8 +175,8 @@ To check the connection in any agent, ask it to *"run seneed_help"*.
 > | Your agent | How to type it |
 > |---|---|
 > | Claude Code | `/seneed:review` |
-> | Gemini CLI | `/seneed:review`. It has `init`, `review`, `docs` and `api`; ask in plain words for the rest |
-> | Cursor, Copilot, Windsurf | `/seneed-review`. Also `init`, `review`, `docs` and `api`; ask for the rest |
+> | Gemini CLI | `/seneed:review`. It has `init`, `review`, `docs`, `api`, `ui` and `plan`; ask in plain words for the rest |
+> | Cursor, Copilot, Windsurf | `/seneed-review`. Also `init`, `docs`, `api`, `ui` and `plan`; ask for the rest |
 > | Codex and others | *"Review my changes with Seneed"* |
 > | Terminal | `seneed review` |
 
@@ -264,7 +296,7 @@ Report: .seneed/reports/reviews/REV-20261215-140554-eaq7.md
 /seneed:docs all
 ```
 
-Seneed writes these files in your `docs` folder:
+Seneed writes these files in your `docs` folder, or [where you say](#choose-where-files-are-saved):
 
 | Command | Creates | For |
 |---|---|---|
@@ -359,7 +391,60 @@ Seneed knows which fields your app reads. Removing a field you use is breaking; 
 
 The [API guide](docs/api-guide.md) explains every option.
 
-### Step 9: Set it up for your team
+### Step 9: Extract your app's UI
+
+Seneed reads your source code and collects the colors, fonts, text styles, spacing, themes, icons and images, and every screen.
+
+```
+/seneed:ui scan
+```
+
+```
+Colors       11 named, 3 written directly
+Fonts        Cairo
+Screens      3
+Problems     7
+    #1E88E5 is written directly. Use AppColors.primary. lib/.../order_list_page.dart:19
+    #1E88E6 is almost the same as AppColors.primary (#1E88E5). lib/.../order_tile.dart:14
+```
+
+| Command | What you get |
+|---|---|
+| `/seneed:ui scan` | Colors, fonts, styles, spacing, themes and UI problems |
+| `/seneed:ui screens` | Every screen: file, feature, route and the screens it opens |
+| `/seneed:ui screen OrderListPage` | Everything about one screen: components, texts, colors, navigation |
+| `/seneed:ui report` | Files in `docs/ui`: a design guide, a screen list with a map, `design-tokens.json`, and `index.html` to open in your browser |
+
+Seneed doesn't run your app or take screenshots. When it can't read something, such as a route built at run time, it lists it as unresolved instead of guessing.
+
+### Step 10: Plan a new feature
+
+Seneed prepares the feature with you before any code is written:
+
+```
+/seneed:plan new "cancel order", use docs/requirements.pdf
+```
+
+1. **It understands the whole project first**: features, screens, API calls, your files, and any part Seneed can't analyse itself, such as a backend. It shows you a short summary to correct.
+2. **It asks** about what is missing, such as users, business rules, screens, API, errors and tests, until nothing is open.
+3. **You read** the full details. Approve them, or say what to change. Each change makes a new version.
+4. **It writes the final plan**: tasks in order, the files to change, tests, and when each task is done.
+
+Only you can approve, and there is no final plan before that. Seneed writes the plan, not the code.
+
+**Mobile and backend together?** Open the folder that contains both, and one plan covers both.
+
+| Command | What it does |
+|---|---|
+| `/seneed:plan new "cancel order"` | Start. You can also describe the feature in your own words |
+| `/seneed:plan resume cancel-order` | Continue later |
+| `/seneed:plan changes cancel-order "make the reason optional"` | Ask for a change |
+| `/seneed:plan approve cancel-order` | Approve the details |
+| `/seneed:plan list` | See every plan |
+
+The plans are in `docs/plans`. Commit the `.seneed` folder too, so a teammate can continue a plan.
+
+### Step 11: Set it up for your team
 
 One person does parts 1, 2 and 4. Each developer does part 3.
 
@@ -425,6 +510,7 @@ In basic mode, your AI agent does Seneed's work by itself. It follows written in
 | Check that the AI didn't invent a problem | ✅ Seneed checks it | 🟡 The AI checks itself |
 | Write and update documentation | ✅ | 🟡 AI only |
 | Swagger, Postman and backend changes (`api`) | ✅ | ❌ |
+| Extract the UI (`ui`) and plan features (`plan`) | ✅ | ❌ |
 | Hide known problems (`config baseline`) | ✅ | ❌ |
 | Check every commit (`setup hooks`) | ✅ | ❌ |
 | Check pull requests on GitHub | ✅ | ✅ GitHub's computers have Node.js |
@@ -542,11 +628,14 @@ Then commit `AGENTS.md` and the `.seneed` folder. Agents use full mode where Nod
 | `/seneed:config` | Show the current settings and rules |
 | `/seneed:config approve` | Approve the rules |
 | `/seneed:config baseline` | Hide today's known problems |
+| `/seneed:config list` | See every setting ([change one](#change-a-setting)) |
 | `/seneed:config set git.base_branch develop` | Change one setting |
 | `/seneed:config validate` | Check your settings files for mistakes |
 | `/seneed:review` | Review code ([options](#step-5-review-your-code)) |
 | `/seneed:docs` | Write documentation ([options](#step-6-generate-documentation)) |
 | `/seneed:api` | Document and compare APIs ([options](#step-7-document-your-api)) |
+| `/seneed:ui` | Colors, fonts, styles and screens ([options](#step-9-extract-your-apps-ui)) |
+| `/seneed:plan` | Prepare a new feature ([options](#step-10-plan-a-new-feature)) |
 | `/seneed:scan`, `/seneed:sync` | Read the project again. Use `sync` if a review says the project index is stale |
 | `/seneed:help` | Show help, also for one command: `/seneed:help review` |
 
@@ -563,25 +652,53 @@ Every command also works in a terminal: `/seneed:review pr 125` becomes `seneed 
 | `context/` | Your business rules and notes. Seneed reads them and never invents them | Yes |
 | `review-baseline.json` | Known problems that reviews hide | Yes |
 | `api/contracts/` | Backend API versions you imported | Yes |
+| `plans/` | Your feature plans: answers, versions and approvals | Yes |
 | `SENEED-BASIC.md` | Basic mode instructions, if you added them | Yes |
 | `reports/` | Review and API reports | No |
 | `index/`, `cache/` | Seneed's own working files | No |
 
 You don't have to remember this: `.seneed/.gitignore` already leaves out what should not be committed.
 
-### Useful settings
+### Choose where files are saved
 
-Change a setting with `/seneed:config set <name> <value>`, or edit `.seneed/config.yaml`.
+Seneed saves files in the folders from your settings, without asking. To use another place, say so in your own words:
+
+| You write | Saved in |
+|---|---|
+| `/seneed:ui report` | `docs/ui`, the default |
+| `/seneed:ui report save it in design/mobile` | `design/mobile`, this time only |
+| `/seneed:plan new "cancel order", put it in plans/sprint-5` | `plans/sprint-5/cancel-order` |
+| `/seneed:docs dev always save in documentation` | `documentation`, from now on |
+
+This works for `docs`, `api`, `ui` and `plan`. `/seneed:docs update` and a plan you continue later use the place you chose before.
+
+Seneed asks first if the place is outside your project, or if it would replace a file it didn't write.
+
+In a terminal, add `--output design/mobile`, and `--save-default` to keep it.
+
+### Change a setting
+
+Use the way you like:
+
+| | Example |
+|---|---|
+| **In your own words** | `/seneed:config save plans in planning/features` |
+| **With the exact name** | `/seneed:config set output.plans planning/features` |
+| **By hand** | Edit `.seneed/config.yaml`, then type `/seneed:config validate` |
+
+`/seneed:config list` shows every setting with its value, default and allowed values. `/seneed:config reset output.plans` restores a default. A wrong value is refused, and your comments in the file are kept.
+
+### Useful settings
 
 | Setting | What it does | Example |
 |---|---|---|
+| `output.docs`, `output.api`, `output.ui`, `output.plans` | Folders where files are saved | `docs/ui` |
 | `git.base_branch` | Your main branch | `develop` |
 | `review.default_scope` | What `/seneed:review` reviews when you add nothing: `local`, `staged` or `branch` | `branch` |
 | `review.minimum_severity` | Leaves out less important problems | `medium` |
 | `review.ignore` | Files to skip | `["**/*.g.dart", "build/**"]` |
 | `review.checks.performance` | Turns one kind of check on or off | `false` |
 | `review.max_files` | The most files in one review | `800` |
-| `documentation.output` | Folder for documents | `docs` |
 | `api.environments` | Servers to choose from in Swagger and Postman | [Example](docs/configuration.md#configyaml) |
 
 ### Turn off a rule, or allow an exception
@@ -659,6 +776,8 @@ And three promises:
 | AI review | ✅ | ✅ | ✅ |
 | Documentation | ✅ | 🟡 | 🟡 |
 | Read API calls from | Dio, Retrofit, `http` | 🟡 Retrofit | 🟡 URLSession, Alamofire, Moya |
+| Read the UI from | Widgets, themes, go_router, GetX, named routes | 🟡 Compose, XML resources and layouts, navigation graphs | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+| Plan features (also backend and web) | ✅ | ✅ | ✅ |
 
 🟡 Partial: common patterns work, with gaps listed in [engineering packs](docs/engineering-packs.md). You can [add your own technology](docs/create-a-pack.md) without changing Seneed itself.
 
@@ -674,7 +793,7 @@ And three promises:
 
 | | |
 |---|---|
-| **Using Seneed** | [Walkthrough](docs/quick-start.md) · [Commands](docs/commands.md) · [API guide](docs/api-guide.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) |
+| **Using Seneed** | [All skills](docs/skills.md) · [Walkthrough](docs/quick-start.md) · [Commands](docs/commands.md) · [API guide](docs/api-guide.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) |
 | **Setting it up** | [Each AI agent](docs/ai-agents.md) · [Claude Code plugin](docs/installation.md) · [GitHub and CI](docs/github-integration.md) |
 | **Extending it** | [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Create a pack](docs/create-a-pack.md) · [Development](docs/development.md) |
 | **Project** | [Status and roadmap](IMPLEMENTATION.md) · [Changelog](CHANGELOG.md) |

@@ -13,6 +13,7 @@
 // identify_components        -> identifyComponents      -> project_analysis
 // extract_api_endpoints      -> extractApiEndpoints     -> api_extraction
 // extract_models             -> extractModels           -> model_extraction
+// extract_ui                 -> extractUi               -> ui_extraction
 // run_static_checks          -> runStaticChecks         -> static_analysis
 // resolve_source_references  -> resolveSourceReferences -> project_analysis
 // generate_platform_context  -> generatePlatformContext -> documentation
@@ -28,6 +29,7 @@ export const ADAPTER_METHODS = {
   identifyComponents: { requiredFor: null, doc: '(ctx, component, files) => [{ file, name, role, layer }]' },
   extractApiEndpoints: { requiredFor: 'api_extraction', doc: '(ctx, component) => normalized endpoints' },
   extractModels: { requiredFor: 'model_extraction', doc: '(ctx, component) => normalized models' },
+  extractUi: { requiredFor: 'ui_extraction', doc: '(ctx, component) => UiFacts (core/utilities/ui.mjs): style values, screens, navigation' },
   runStaticChecks: { requiredFor: 'static_analysis', doc: '(ctx, component, files) => { checks, findings }' },
   resolveSourceReferences: { requiredFor: null, doc: '(ctx, symbol) => [{ file, line }]' },
   generatePlatformContext: { requiredFor: null, doc: '(ctx, component) => markdown for AI agents' },
@@ -48,6 +50,7 @@ export const CAPABILITY_METHODS = {
   identifyFeatures: 'feature_detection',
   extractApiEndpoints: 'api_extraction',
   extractModels: 'model_extraction',
+  extractUi: 'ui_extraction',
   runStaticChecks: 'static_analysis',
   generatePlatformContext: 'documentation',
   documentationFacts: 'documentation',

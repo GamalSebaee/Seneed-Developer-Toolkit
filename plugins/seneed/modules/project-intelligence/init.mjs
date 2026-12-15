@@ -9,6 +9,7 @@ import { writeInside, mkdirInside, exists, stringifyYaml, readText } from '../..
 import { KNOWLEDGE_DIR, nowIso, toolkitVersion } from '../../core/utilities/toolkit.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 import { DEFAULT_CONFIG, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
+import { renderConfig } from '../../core/configuration/settings.mjs';
 
 const KNOWLEDGE_DIRS = ['context/features', 'context/workflows', 'context/rules', 'index', 'api/contracts', 'api/snapshots', 'api/imports', 'reports/reviews', 'reports/documentation', 'reports/api', 'cache'];
 
@@ -90,6 +91,7 @@ export function buildProposals({ projectRoot, registry, detection }) {
       ignore: [...generated, 'build/**', '**/build/**'],
       tools: { ...DEFAULT_CONFIG.review.tools },
     },
+    output: { ...DEFAULT_CONFIG.output },
     documentation: { ...DEFAULT_CONFIG.documentation },
     api: { ...DEFAULT_CONFIG.api },
   };
@@ -248,7 +250,7 @@ export async function initProject({ projectRoot, registry, dryRun = false, force
         writeInside(projectRoot, rel, content);
         written.push(rel);
       };
-      put(CONFIG_PATH, `# Seneed DevKit project configuration. Schema: plugins/seneed/schemas/config.schema.json\n${stringifyYaml(proposals.config)}`, { approvalSensitive: true });
+      put(CONFIG_PATH, renderConfig(proposals.config), { approvalSensitive: true });
       put(STANDARDS_PATH, `# Seneed DevKit engineering standards. Status "proposed" until you approve them with /seneed:config approve.\n# provenance: detected = measured in this codebase, inferred = proposed from the detected pattern, default = pack default.\n${stringifyYaml(proposals.standards)}`, { approvalSensitive: true });
       put(`${KNOWLEDGE_DIR}/.gitignore`, GITIGNORE);
       put(`${KNOWLEDGE_DIR}/context/business.md`, BUSINESS_MD);

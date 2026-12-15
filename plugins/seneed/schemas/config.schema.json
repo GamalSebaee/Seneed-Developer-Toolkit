@@ -9,11 +9,12 @@
   "properties": {
     "schema_version": { "const": 1 },
     "project": {
+      "description": "Your project, detected by /seneed:init.",
       "type": "object",
       "required": ["name", "domain", "technologies"],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "description": "Shown in reports and documents." },
         "domain": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
         "technologies": { "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true },
         "components": {
@@ -33,14 +34,16 @@
       }
     },
     "git": {
+      "description": "Branches used by reviews.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "base_branch": { "type": "string" },
-        "remote": { "type": "string" }
+        "base_branch": { "type": "string", "description": "Branch that changes are compared with." },
+        "remote": { "type": "string", "description": "Git remote used for pull requests." }
       }
     },
     "architecture": {
+      "description": "Detected architecture. The rules themselves are in standards.yaml.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -49,15 +52,17 @@
       }
     },
     "technology_config": {
+      "description": "Detected libraries for each technology.",
       "type": "object",
       "additionalProperties": { "type": "object" }
     },
     "review": {
+      "description": "Code review (/seneed:review).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "default_scope": { "type": "string", "enum": ["local", "staged", "branch"] },
-        "minimum_severity": { "$ref": "#/definitions/severity" },
+        "default_scope": { "type": "string", "description": "What /seneed:review checks when you name nothing.", "enum": ["local", "staged", "branch"] },
+        "minimum_severity": { "$ref": "#/definitions/severity", "description": "Hide findings below this level." },
         "checks": {
           "type": "object",
           "additionalProperties": false,
@@ -74,8 +79,8 @@
             "static_analysis": { "type": "boolean" }
           }
         },
-        "ignore": { "type": "array", "items": { "type": "string" } },
-        "max_files": { "type": "integer", "minimum": 1 },
+        "ignore": { "type": "array", "items": { "type": "string" }, "description": "Files that reviews skip (glob patterns)." },
+        "max_files": { "type": "integer", "minimum": 1, "description": "Most files in one review." },
         "tools": {
           "type": "object",
           "additionalProperties": false,
@@ -86,23 +91,37 @@
         }
       }
     },
-    "documentation": {
+    "output": {
+      "description": "Where Seneed saves the files it writes. Use folders inside this project.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "output": { "type": "string" },
+        "docs": { "$ref": "#/definitions/folder", "description": "/seneed:docs" },
+        "api": { "$ref": "#/definitions/folder", "description": "/seneed:api" },
+        "ui": { "$ref": "#/definitions/folder", "description": "/seneed:ui" },
+        "plans": { "$ref": "#/definitions/folder", "description": "/seneed:plan" }
+      }
+    },
+    "documentation": {
+      "description": "Documentation (/seneed:docs).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output": { "type": "string", "description": "Old name of output.docs. Still works." },
         "format": { "type": "string", "enum": ["markdown"] }
       }
     },
     "api": {
+      "description": "API files (/seneed:api).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "openapi_version": { "type": "string", "enum": ["3.0.3"] },
-        "output": { "type": "string" },
-        "default_environment": { "type": "string" },
-        "allow_production_testing": { "type": "boolean" },
+        "output": { "type": "string", "description": "Old name of output.api. Still works." },
+        "default_environment": { "type": "string", "description": "Selected first in the API explorer." },
+        "allow_production_testing": { "type": "boolean", "description": "Allow sending requests to production from the API explorer." },
         "environments": {
+          "description": "Servers shown in the API explorer: name, base_url, production.",
           "type": "array",
           "items": {
             "type": "object",
@@ -118,6 +137,7 @@
       }
     },
     "packs": {
+      "description": "Extra engineering packs.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -137,6 +157,7 @@
     }
   },
   "definitions": {
+    "folder": { "type": "string", "pattern": "^(?![\\\\/~])(?![A-Za-z]:)(?!(.*[\\\\/])?\\.\\.([\\\\/]|$))(?!\\.(git|seneed)([\\\\/]|$)).*\\S" },
     "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] }
   }
 }

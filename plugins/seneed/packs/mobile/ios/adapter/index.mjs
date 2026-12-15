@@ -7,6 +7,7 @@ import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
 import { matchAny } from '../../../../core/utilities/glob.mjs';
 import { extractSwiftApi, extractSwiftModels } from '../extractors/swift-api.mjs';
+import { extractSwiftUi } from '../extractors/swift-ui.mjs';
 
 const VERSION = '0.1.0';
 const GENERATED = ['**/Pods/**', '**/DerivedData/**', '**/*.generated.swift', '**/R.generated.swift', '**/Generated/**', '**/.build/**'];
@@ -193,6 +194,11 @@ const adapter = {
       test_dirs: [],
       sources: ctx.files.filter((f) => under(comp.root, f) && /(Podfile|Package\.swift)$/.test(f)),
     };
+  },
+
+  extractUi(ctx, comp) {
+    const files = ctx.files.filter((f) => under(comp.root, f) && /\.(swift|storyboard|xib|plist|json|ttf|otf)$/.test(f) && !matchAny(GENERATED, f) && !/(^|\/)\w*Tests\//.test(f));
+    return extractSwiftUi(ctx, files);
   },
 
   runStaticChecks(ctx, comp, files) {

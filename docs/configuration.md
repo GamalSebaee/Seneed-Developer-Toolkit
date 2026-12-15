@@ -9,6 +9,7 @@ Seneed keeps project knowledge in `.seneed/`:
 ├── review-baseline.json # known issues hidden from reviews, optional (commit)
 ├── context/             # approved knowledge: architecture.md, business.md, features/, workflows/, rules/ (commit)
 ├── index/               # generated indexes (ignored)
+├── plans/               # feature plans: details, versions, approvals (commit)
 ├── api/contracts/       # approved API contracts (commit), snapshots/, imports/
 ├── reports/             # review reports (ignored by default)
 ├── cache/               # temporary data, AI agent results, execution logs (ignored)
@@ -43,8 +44,13 @@ review:
   ignore: ["**/*.g.dart", "**/*.freezed.dart", "build/**"]
   max_files: 400
   tools: { static_analysis: true, tests: false }   # tests execute project code: off by default
-documentation: { output: docs, format: markdown }
-api: { openapi_version: "3.0.3", output: docs/api, default_environment: development, allow_production_testing: false }
+output:                       # where files are saved; folders inside the project
+  docs: docs                  # /seneed:docs
+  api: docs/api               # /seneed:api
+  ui: docs/ui                 # /seneed:ui
+  plans: docs/plans           # /seneed:plan
+documentation: { format: markdown }
+api: { openapi_version: "3.0.3", default_environment: development, allow_production_testing: false }
 packs:
   external: []                # paths to trusted engineering packs
 organization:
@@ -55,7 +61,6 @@ API environments, used by the Swagger explorer and Postman files:
 
 ```yaml
 api:
-  output: docs/api
   default_environment: staging
   allow_production_testing: false
   environments:
@@ -64,8 +69,13 @@ api:
     - { name: production, base_url: "https://api.example.com", production: true }
 ```
 
-Use `/seneed:config set <key> <value>` for single values and `/seneed:config validate` after editing
-the file by hand.
+`init` writes this file with a comment on each setting. To change one, say it in your own words
+(`/seneed:config save plans in planning/features`), use `/seneed:config set <key> <value>`, or edit the
+file and run `/seneed:config validate`. `/seneed:config list` shows every setting with its default and
+allowed values, and `/seneed:config reset <key>` restores a default.
+
+`documentation.output` and `api.output` are the old names of `output.docs` and `output.api`. They still
+work. The first `config set output.*` moves them to the new section.
 
 ## standards.yaml
 

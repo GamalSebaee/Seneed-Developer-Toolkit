@@ -3,7 +3,7 @@
   "name": "seneed",
   "displayName": "Seneed DevKit",
   "version": "0.2.0",
-  "description": "Understand. Review. Document. Improve. Project-aware code review, project intelligence, documentation and API intelligence for engineering teams, starting with Flutter, Android and iOS.",
+  "description": "Understand. Review. Document. Improve. Project-aware code review, project intelligence, documentation, API intelligence, UI extraction and feature planning for engineering teams, starting with Flutter, Android and iOS.",
   "author": {
     "name": "Seneed"
   },

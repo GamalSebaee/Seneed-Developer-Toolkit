@@ -1,8 +1,13 @@
-// Public command surface and argument routing for the eight /seneed:* commands.
+// Public command surface and argument routing for the /seneed:* commands.
 // Skills call `seneed route <group> <args...>` first, so argument handling is
 // deterministic, testable and identical for every technology.
 import { closest } from '../utilities/naming.mjs';
 import { SEVERITIES } from '../utilities/toolkit.mjs';
+
+// Where files are saved for one run, or from now on (core/project/output.mjs).
+const LOCATION_FLAGS = ['--output', '--save-default', '--overwrite', '--allow-outside'];
+const VALUE_FLAGS = ['min-severity', 'base', 'output', 'by', 'fail-on', 'as', 'name', 'describe', 'input', 'file'];
+const REPEATABLE_FLAGS = ['file'];
 
 /**
  * status: "available" = implemented; "planned" = recognised but not implemented
@@ -30,16 +35,18 @@ export const COMMANDS = {
   config: {
     summary: 'View, validate and approve configuration and standards.',
     operations: {
+      list: { summary: 'List every setting with its value, default and allowed values.', status: 'available' },
       show: { summary: 'Show the effective configuration, standards and registered packs.', status: 'available' },
       validate: { summary: 'Validate .seneed/config.yaml and .seneed/standards.yaml against the schemas.', status: 'available' },
       approve: { summary: 'Mark the proposed standards as approved (after you have reviewed them).', status: 'available' },
       baseline: { summary: 'Record the current deterministic findings as known issues, so reviews show only new ones (--force replaces an existing baseline).', status: 'available' },
       get: { summary: 'Read one configuration value: config get review.minimum_severity', status: 'available', args: ['key'] },
-      set: { summary: 'Set one configuration value: config set git.base_branch develop', status: 'available', args: ['key', 'value'] },
+      set: { summary: 'Set one configuration value: config set output.docs documentation', status: 'available', args: ['key', 'value'] },
+      reset: { summary: 'Restore one setting to its default: config reset output.docs', status: 'available', args: ['key'] },
     },
     defaultOperation: 'show',
     flags: ['--by', '--force'],
-    examples: ['/seneed:config', '/seneed:config validate', '/seneed:config approve', '/seneed:config baseline', '/seneed:config set git.base_branch develop'],
+    examples: ['/seneed:config', '/seneed:config validate', '/seneed:config approve', '/seneed:config baseline', '/seneed:config list', '/seneed:config set output.docs documentation', '/seneed:config reset output.docs'],
   },
   help: {
     summary: 'Show commands, usage examples and the registered engineering packs.',
@@ -89,25 +96,52 @@ export const COMMANDS = {
       all: { summary: 'Every applicable documentation workflow.', status: 'available' },
       update: { summary: 'Update generated documentation, preserving manual content.', status: 'available' },
     },
-    flags: ['--force'],
-    examples: ['/seneed:docs dev', '/seneed:docs feature orders', '/seneed:docs all', '/seneed:docs update'],
+    savesFiles: true,
+    flags: ['--force', ...LOCATION_FLAGS],
+    examples: ['/seneed:docs dev', '/seneed:docs feature orders', '/seneed:docs all', '/seneed:docs update', '/seneed:docs dev --output documentation'],
   },
   api: {
     summary: 'Extract, document, compare and validate APIs.',
     operations: {
       scan: { summary: 'Extract APIs from source code into .seneed/index/api.json (plus a snapshot).', status: 'available' },
-      openapi: { summary: 'Generate docs/api/openapi.json (OpenAPI 3.0.3).', status: 'available' },
-      swagger: { summary: 'Generate the reusable Swagger UI explorer in docs/api.', status: 'available' },
-      postman: { summary: 'Generate a Postman collection and environment.', status: 'available' },
+      openapi: { summary: 'Generate openapi.json (OpenAPI 3.0.3) in docs/api.', status: 'available', savesFiles: true },
+      swagger: { summary: 'Generate the reusable Swagger UI explorer in docs/api.', status: 'available', savesFiles: true },
+      postman: { summary: 'Generate a Postman collection and environment.', status: 'available', savesFiles: true },
       import: { summary: 'Import an OpenAPI/Swagger/Postman file: api import <file> --as baseline|new_version|proposed|reference', status: 'available', args: ['path'] },
       diff: { summary: 'Compare two API sources: api diff [from] [to] (source, baseline, latest, <contract>, <file>, rev:<ref>, snapshot:<name>)', status: 'available', optionalArgs: ['from', 'to'] },
       breaking: { summary: 'Breaking and potentially breaking changes, with migrations: api breaking [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
       impact: { summary: 'Source files and features affected by API changes: api impact [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
-      changelog: { summary: "What's New document for an API change: api changelog [from] [to]", status: 'available', optionalArgs: ['from', 'to'] },
+      changelog: { summary: "What's New document for an API change: api changelog [from] [to]", status: 'available', savesFiles: true, optionalArgs: ['from', 'to'] },
       validate: { summary: 'Validate OpenAPI, Postman, contracts and the API index (or one file).', status: 'available', optionalArgs: ['path'] },
     },
-    flags: ['--as', '--name', '--force'],
+    flags: ['--as', '--name', '--force', ...LOCATION_FLAGS],
     examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api import backend/openapi.yaml --as new_version', '/seneed:api diff baseline latest', '/seneed:api breaking', '/seneed:api impact', '/seneed:api changelog'],
+  },
+  ui: {
+    summary: "Extract the project's UI: colors, fonts, styles, spacing, icons, themes and every screen.",
+    operations: {
+      scan: { summary: 'Colors, fonts, text styles, spacing, themes, icons and UI problems found in the source.', status: 'available' },
+      screens: { summary: 'Every screen with its file, feature, route and the screens it opens.', status: 'available' },
+      screen: { summary: 'Full details of one screen: ui screen OrderListPage', status: 'available', args: ['name'] },
+      report: { summary: 'Write the design guide, design-tokens.json and a visual page in docs/ui.', status: 'available', savesFiles: true },
+    },
+    flags: [...LOCATION_FLAGS],
+    examples: ['/seneed:ui scan', '/seneed:ui screens', '/seneed:ui screen OrderListPage', '/seneed:ui report', '/seneed:ui report --output design/mobile'],
+  },
+  plan: {
+    summary: 'Prepare a new feature: collect the details, get your approval, write the final plan.',
+    operations: {
+      new: { summary: 'Start planning a feature: plan new "cancel order"', status: 'available', args: ['name'], rest: 'name', savesFiles: true },
+      list: { summary: 'Every feature plan and its state.', status: 'available' },
+      resume: { summary: 'Continue a plan: what is decided, what is missing, what to do next.', status: 'available', args: ['name'] },
+      update: { summary: 'Record details from the discussion: plan update <name> --input <details.json>', status: 'available', args: ['name'] },
+      review: { summary: 'Write the full details for approval (only when nothing is missing).', status: 'available', args: ['name'] },
+      changes: { summary: 'Request changes: plan changes <name> "make the reason optional"', status: 'available', args: ['name', 'text'], rest: 'text' },
+      approve: { summary: 'Approve the reviewed details (your decision only).', status: 'available', args: ['name'] },
+      finalize: { summary: 'Write the final plan from tasks: plan finalize <name> --input <tasks.json>', status: 'available', args: ['name'] },
+    },
+    flags: ['--describe', '--file', '--input', '--by', ...LOCATION_FLAGS],
+    examples: ['/seneed:plan new "cancel order"', '/seneed:plan resume cancel-order', '/seneed:plan approve cancel-order', '/seneed:plan list'],
   },
 };
 
@@ -144,13 +178,17 @@ export function tokenize(argString) {
 function splitFlags(tokens) {
   const flags = {};
   const rest = [];
+  const put = (k, v) => {
+    if (REPEATABLE_FLAGS.includes(k)) (flags[k] ??= []).push(v);
+    else flags[k] = v;
+  };
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.startsWith('--')) {
-      const [k, v] = t.slice(2).split('=');
-      if (v !== undefined) flags[k] = v;
-      else if (tokens[i + 1] && !tokens[i + 1].startsWith('--') && ['min-severity', 'base', 'output', 'by', 'fail-on', 'as', 'name'].includes(k)) flags[k] = tokens[++i];
-      else flags[k] = true;
+      const [k, v] = t.slice(2).split(/=(.*)/s);
+      if (v !== undefined) put(k, v);
+      else if (tokens[i + 1] && !tokens[i + 1].startsWith('--') && VALUE_FLAGS.includes(k)) put(k, tokens[++i]);
+      else put(k, true);
     } else rest.push(t);
   }
   return { flags, rest };
@@ -235,8 +273,14 @@ function routeOperations(group, tokens, flags) {
   (def.optionalArgs ?? []).forEach((a, i) => {
     if (rest[required.length + i] !== undefined) params[a] = rest[required.length + i];
   });
-  const extra = rest.slice(required.length + (def.optionalArgs?.length ?? 0));
+  // A name or sentence may be typed without quotes: plan new cancel order
+  if (def.rest) params[def.rest] = rest.slice(required.length - 1).join(' ');
+  const extra = def.rest ? [] : rest.slice(required.length + (def.optionalArgs?.length ?? 0));
   if (extra.length) return error(group, `Unexpected extra arguments for "/seneed:${group} ${op}": ${extra.join(' ')}`);
+  if (!c.savesFiles && !def.savesFiles && (flags.output !== undefined || flags['save-default'])) {
+    return error(group, `"/seneed:${group} ${op}" writes no files for you to place, so --output does not apply.`);
+  }
+  if (flags['save-default'] && (flags.output === undefined || flags.output === true)) return error(group, '--save-default needs the folder: --output <folder> --save-default');
   const implemented = def.status === 'available';
   return {
     status: implemented ? 'ok' : 'planned',

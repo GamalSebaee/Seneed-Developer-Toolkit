@@ -7,6 +7,7 @@ import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
 import { matchAny } from '../../../../core/utilities/glob.mjs';
 import { extractDartApi, extractModels as extractDartModels } from '../extractors/dart-api.mjs';
+import { extractDartUi } from '../extractors/dart-ui.mjs';
 
 const VERSION = '0.1.0';
 const HOST_DIRS = ['android', 'ios', 'web', 'macos', 'linux', 'windows'];
@@ -517,6 +518,10 @@ const adapter = {
       test_dirs: ['test', 'integration_test'].filter((d) => ctx.files.some((x) => x.startsWith(join(comp.root, d + '/')))),
       sources: [join(comp.root, 'pubspec.yaml'), ...[...env.values()].map((e) => e.source.split(':')[0])],
     };
+  },
+
+  extractUi(ctx, comp) {
+    return extractDartUi(ctx, comp, dartFiles(ctx, comp));
   },
 
   generatePlatformContext(ctx, comp) {

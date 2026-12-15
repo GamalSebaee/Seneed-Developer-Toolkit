@@ -48,9 +48,9 @@ test('mcp: handshake, tools, prompts and protocol errors', async () => {
     assert.ok(init.result.capabilities.tools && init.result.capabilities.prompts);
     s.notify('notifications/initialized');
     const tools = (await s.rpc('tools/list')).result.tools.map((t) => t.name);
-    for (const t of ['seneed_init', 'seneed_review', 'seneed_review_submit', 'seneed_docs', 'seneed_docs_apply', 'seneed_api', 'seneed_instructions', 'seneed_config']) assert.ok(tools.includes(t), t);
+    for (const t of ['seneed_init', 'seneed_review', 'seneed_review_submit', 'seneed_docs', 'seneed_docs_apply', 'seneed_api', 'seneed_instructions', 'seneed_config', 'seneed_ui', 'seneed_plan']) assert.ok(tools.includes(t), t);
     const prompts = (await s.rpc('prompts/list')).result.prompts.map((p) => p.name);
-    assert.deepEqual(prompts.sort(), ['seneed-api', 'seneed-docs', 'seneed-init', 'seneed-review']);
+    assert.deepEqual(prompts.sort(), ['seneed-api', 'seneed-docs', 'seneed-init', 'seneed-plan', 'seneed-review', 'seneed-ui']);
     const p = (await s.rpc('prompts/get', { name: 'seneed-review', arguments: { args: 'pr 12 security' } })).result;
     assert.match(p.messages[0].content.text, /pr 12 security/);
     assert.equal((await s.rpc('unknown/method')).error.code, -32601);
@@ -86,6 +86,29 @@ test('mcp: API and docs tools run against project_root, errors are tool errors',
     assert.deepEqual(applied.json.written, [`${sec.file}#${sec.section}`]);
     assert.match(read(dir, sec.file), /written through MCP/);
     assert.ok((await call(s, 'seneed_api', { project_root: path.join(dir, 'nope'), operation: 'scan' })).isError, 'bad project_root');
+  } finally {
+    await s.close();
+    cleanup(dir);
+  }
+});
+
+test('mcp: UI and feature planning, with a location in the request', async () => {
+  const dir = tempProject(FLUTTER_EXAMPLE);
+  const s = startServer();
+  const plan = (args) => call(s, 'seneed_plan', { project_root: dir, ...args });
+  try {
+    const ui = await call(s, 'seneed_ui', { project_root: dir, operation: 'report', save_to: 'design/mobile' });
+    assert.equal(ui.isError, false, ui.text);
+    assert.ok(ui.json.files.includes('design/mobile/index.html'));
+    assert.equal((await call(s, 'seneed_ui', { project_root: dir, operation: 'screen', screen: 'OrderListPage' })).json.screens[0].feature, 'orders');
+
+    assert.equal((await plan({ operation: 'new', feature: '--cancel order' })).isError, true, 'a name cannot act as an option');
+    assert.match((await plan({ operation: 'new', feature: 'cancel order' })).text, /NEXT: .*plan-workflow/);
+    assert.equal((await plan({ operation: 'update', feature: 'cancel-order', details: { topics: { nope: { status: 'open' } } } })).isError, true);
+    const up = await plan({ operation: 'update', feature: 'cancel-order', details: { topics: { goal: { status: 'answered', items: [{ text: 'Cancel', source: 'user' }] } } } });
+    assert.equal(up.json.open.length, 11, up.text);
+    assert.equal((await plan({ operation: 'approve', feature: 'cancel-order', approved_by: 'Lead' })).isError, true, 'a draft cannot be approved');
+    assert.match((await call(s, 'seneed_instructions', { name: 'plan-workflow' })).text, /Only the developer approves/);
   } finally {
     await s.close();
     cleanup(dir);

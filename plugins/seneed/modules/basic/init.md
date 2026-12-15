@@ -84,8 +84,13 @@ review:
   default_scope: local
   minimum_severity: low
   ignore: ["**/*.g.dart", "**/*.freezed.dart", "build/**"]
+# Where Seneed saves the files it writes. Use folders inside this project.
+output:
+  docs: docs # /seneed:docs
+  api: docs/api # /seneed:api
+  ui: docs/ui # /seneed:ui
+  plans: docs/plans # /seneed:plan
 documentation:
-  output: docs
   format: markdown
 ```
 

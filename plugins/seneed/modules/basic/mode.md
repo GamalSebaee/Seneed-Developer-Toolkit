@@ -23,8 +23,8 @@ Otherwise ask, and wait for the answer:
 >
 > 1. **Install Node.js (recommended).** Fixed checks that give the same result every time, and every
 >    AI finding is verified. Free, about two minutes: https://nodejs.org (choose LTS).
-> 2. **Continue in basic mode.** I do the work with AI only. It can miss problems, and the API
->    tools, the known-issues baseline and the commit hook are not available.
+> 2. **Continue in basic mode.** I do the work with AI only. It can miss problems, and the API,
+>    UI and planning tools, the known-issues baseline and the commit hook are not available.
 
 - **Install:** let the developer install it. Run an installer yourself only if they ask you to. Then
   tell them to restart Claude Code, so it finds `node`, and to type the same command again. Stop.
@@ -46,11 +46,12 @@ run something different instead.
 | `docs` | Read `$PLUGIN/modules/basic/docs.md` and follow it |
 | `config` or `config show` | Show `.seneed/config.yaml` in short, and the approval status in `standards.yaml` |
 | `config approve` | See "Approving standards" in `init.md` |
-| `config get`, `config set` | Read or edit that one value in `.seneed/config.yaml`. Check it against `$PLUGIN/schemas/config.schema.json` before saving |
+| `config list` | Show the settings in `.seneed/config.yaml`, with the descriptions in `$PLUGIN/schemas/config.schema.json` |
+| `config get`, `config set`, `config reset` | Read or edit that one value in `.seneed/config.yaml`, keeping its comments. Check it against `$PLUGIN/schemas/config.schema.json` before saving |
 | `config validate` | Compare both YAML files with the schemas in `$PLUGIN/schemas/` and list what does not match |
 | `config baseline` | Not available. Needs Node.js |
 | `scan`, `sync` | Nothing to do: basic mode reads the project each time |
-| `api` (any operation) | Not available yet. Needs Node.js. Do not improvise a replacement |
+| `api`, `ui`, `plan` (any operation) | Not available yet. Needs Node.js. Do not improvise a replacement |
 | `help` | Show this table |
 
 ## 4. Rules for everything in basic mode

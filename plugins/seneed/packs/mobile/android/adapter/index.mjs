@@ -7,6 +7,7 @@ import { runTool } from '../../../../core/execution/tools.mjs';
 import { detectCase } from '../../../../core/utilities/naming.mjs';
 import { matchAny } from '../../../../core/utilities/glob.mjs';
 import { extractKotlinApi, extractKotlinModels } from '../extractors/kotlin-api.mjs';
+import { extractAndroidUi } from '../extractors/android-ui.mjs';
 
 const VERSION = '0.1.0';
 const GENERATED = ['**/build/**', '**/generated/**', '**/R.java', '**/BuildConfig.java', '**/*_Impl.kt', '**/*_Factory.java', '**/Hilt_*.java'];
@@ -235,6 +236,11 @@ const adapter = {
       test_dirs: [],
       sources: ctx.files.filter((f) => f.startsWith(comp.root === '.' ? '' : comp.root + '/') && /build\.gradle(\.kts)?$/.test(f)),
     };
+  },
+
+  extractUi(ctx, comp) {
+    const files = ctx.files.filter((f) => under(comp.root, f) && (/\.(kt|java)$/.test(f) || /\/res\//.test(f) || f.endsWith('AndroidManifest.xml')) && !/\/src\/(test|androidTest)\//.test(f) && !matchAny(GENERATED, f));
+    return extractAndroidUi(ctx, files);
   },
 
   runStaticChecks(ctx, comp, files) {

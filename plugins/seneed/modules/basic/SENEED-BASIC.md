@@ -71,11 +71,12 @@ run something different instead.
 | `docs` | Follow "Part: docs" |
 | `config` or `config show` | Show `.seneed/config.yaml` in short, and the approval status in `standards.yaml` |
 | `config approve` | See "Approving standards" in "Part: init" |
-| `config get`, `config set` | Read or edit that one value in `.seneed/config.yaml`. Use only keys shown in "Part: init" |
+| `config list` | Show the settings in `.seneed/config.yaml` |
+| `config get`, `config set`, `config reset` | Read or edit that one value in `.seneed/config.yaml`, keeping its comments. Use only keys shown in "Part: init" |
 | `config validate` | Check that both YAML files are well formed and use only the keys shown in "Part: init" |
 | `config baseline` | Not available. Needs Node.js |
 | `scan`, `sync` | Nothing to do: basic mode reads the project each time |
-| `api` (any operation) | Not available yet. Needs Node.js. Do not improvise a replacement |
+| `api`, `ui`, `plan` (any operation) | Not available yet. Needs Node.js. Do not improvise a replacement |
 | `help` | Show this table |
 
 ## Rules for everything
@@ -184,8 +185,13 @@ review:
   default_scope: local
   minimum_severity: low
   ignore: ["**/*.g.dart", "**/*.freezed.dart", "build/**"]
+# Where Seneed saves the files it writes. Use folders inside this project.
+output:
+  docs: docs # /seneed:docs
+  api: docs/api # /seneed:api
+  ui: docs/ui # /seneed:ui
+  plans: docs/plans # /seneed:plan
 documentation:
-  output: docs
   format: markdown
 ```
 
@@ -417,8 +423,8 @@ Do not fix anything unless the developer asks afterwards.
 
 ## Part: docs
 
-You write the documents yourself. The output folder is `documentation.output` in
-`.seneed/config.yaml`, or `docs`.
+You write the documents yourself. The output folder is the one the developer names, or
+`output.docs` in `.seneed/config.yaml` (`documentation.output` in older files), or `docs`.
 
 | Operation | Files |
 |---|---|

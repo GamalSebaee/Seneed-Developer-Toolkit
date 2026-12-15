@@ -14,6 +14,7 @@ capabilities:
   documentation: partial
   api_extraction: partial
   model_extraction: partial
+  ui_extraction: partial
 rules: rules
 defaults: defaults/standards.yaml
 agents:

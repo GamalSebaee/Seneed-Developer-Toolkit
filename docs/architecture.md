@@ -5,7 +5,7 @@
 ```
 plugins/seneed/                     the installable plugin (everything needed at runtime)
 ├── .claude-plugin/plugin.json
-├── skills/<command>/SKILL.md        8 public commands: thin orchestration
+├── skills/<command>/SKILL.md        10 public commands: thin orchestration
 ├── agents/*.md                      shared agents + packaged pack agents (generated copies)
 ├── scripts/seneed.mjs               deterministic CLI used by skills and CI
 ├── scripts/vendor/deps.mjs          bundled yaml + ajv (no npm install at runtime)
@@ -13,7 +13,7 @@ plugins/seneed/                     the installable plugin (everything needed at
 ├── core/                            technology-independent
 │   ├── configuration/               config + layered standards, precedence, exceptions
 │   ├── registry/                    packs, adapters, rules, checkers, command routing
-│   ├── project/                     project context, component detection, embedded hosts
+│   ├── project/                     project context, component detection, embedded hosts, save locations
 │   ├── git/                         read-only git, change sets, GitHub PR metadata
 │   ├── execution/                   operation tracking, safe external tool runner
 │   ├── validation/                  JSON Schema validation
@@ -22,17 +22,20 @@ plugins/seneed/                     the installable plugin (everything needed at
 │   ├── project-intelligence/        init, scan, sync
 │   ├── review/                      engine, checkers, agent selection, report, merge, workflows
 │   ├── documentation/               facts, document specs, markers (merge/preserve), AI plans
+│   ├── ui/                          style values, screens, problems, report files
+│   ├── planning/                    feature plans: states, completeness, approval, task checks
 │   └── api/                         orchestration, OpenAPI/Postman generation, importers, diff, impact, validation
 ├── packs/
 │   ├── common/                      technology-independent rules
 │   └── mobile/{shared,flutter,android,ios}
-└── schemas/                         config, standards, pack, technology, rule, finding, report, execution, index, api-index
+└── schemas/                         config, standards, pack, technology, rule, finding, report, execution, index, api-index, feature plans
 ```
 
 `tools/swagger-explorer` holds the Swagger UI explorer template (Swagger UI pinned and bundled
 locally) and a small static server. API extraction lives in each technology's adapter
 (`packs/mobile/<tech>/extractors`) and produces the normalized API index; everything after that
-(generation, comparison, impact) is technology-independent.
+(generation, comparison, impact) is technology-independent. UI extraction works the same way: an adapter's
+`extractUi` returns the facts described in `core/utilities/ui.mjs`, and `modules/ui` does the rest.
 
 ## How requests flow
 
@@ -40,7 +43,7 @@ locally) and a small static server. API extraction lives in each technology's ad
 Claude Code ──/seneed:*──► skills (thin) ─────┐
 Cursor · Copilot · Windsurf                    ├──► scripts/seneed.mjs (deterministic CLI)
 Codex · Gemini · Cline ──MCP──► mcp/server.mjs ┘        ├─ core/     config · registry · git · project · validation
-                                                        ├─ modules/  review · project-intelligence · documentation · api
+                                                        ├─ modules/  review · project-intelligence · documentation · api · ui · planning
                                                         └─ packs/    common · mobile/{flutter, android, ios} · your packs
 AI phase (any agent): role instructions ──► JSON results ──► Seneed validates against the source ──► report / documents
 ```

@@ -37,6 +37,7 @@ const section = (from, to) => mode.slice(mode.indexOf(from), to ? mode.indexOf(t
 const command = replaceOnce(
   section('## 3. Run the command', '## 4. Rules').replace('## 3. Run the command', '## Which command'),
   [
+    [', with the descriptions in `$PLUGIN/schemas/config.schema.json`', ''],
     ['Read `$PLUGIN/modules/basic/init.md` and follow it', 'Follow "Part: init"'],
     ['Read `$PLUGIN/modules/basic/review.md` and follow it', 'Follow "Part: review"'],
     ['Read `$PLUGIN/modules/basic/docs.md` and follow it', 'Follow "Part: docs"'],

@@ -5,7 +5,7 @@ _Last updated: 2026-12-15 · toolkit 0.2.0_
 ## Current phase
 
 **Phases 3 (Documentation) and 4 (API intelligence) complete; phase 5 partially done** (API
-extraction and documentation facts for Android and iOS). All eight commands are implemented.
+extraction and documentation facts for Android and iOS). All ten commands are implemented.
 
 ## Phase status
 
@@ -17,6 +17,7 @@ extraction and documentation facts for Android and iOS). All eight commands are 
 | 4 API intelligence | ✅ Done | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate; lossless OpenAPI and Postman round trips |
 | 5 Android / iOS expansion | 🟡 Partial | Done: detection, naming, renames, classification, layer rules (Android), ktlint / SwiftLint, API extraction (Retrofit; URLSession, Alamofire, Moya), documentation facts. Remaining: deeper platform rules, feature/placement conventions, iOS module layering |
 | 6 Distribution and automation | 🟡 Partial | Any AI coding agent: MCP server, `seneed setup` (AGENTS.md; Cursor, Copilot, Gemini, Windsurf, Codex, Claude), npm package `seneed` (global install, auto-detected by setup) and release publishing. Marketplace + plugin manifests validated by `claude plugin validate`; CI (3 OS × Node 18/22), release workflow, Actions templates. Not done: tested inside Cursor/Copilot/Windsurf/Codex/Gemini, marketplace install and update flow |
+| 8 UI and feature planning | ✅ Done* | `ui` (Flutter; Android and iOS partial), `plan`, save locations, easier configuration. *Not yet tried on large real projects, and the planning discussion was not evaluated with an AI agent* |
 | 7 Team extensibility | 🟡 Mostly done | Pack, adapter, skill and agent guides; working external pack (`examples/custom-pack`) with tests |
 
 ## Completed tasks
@@ -55,14 +56,20 @@ extraction and documentation facts for Android and iOS). All eight commands are 
   through import chains; changelog; validation; snapshots and `rev:` comparisons
 - Swagger explorer: Swagger UI 5.36.0 bundled locally, environment selector, production lock,
   static server (`tools/swagger-explorer/serve.mjs`)
+- UI module: extractors per technology (Dart, Kotlin/XML, Swift), screens connected through routes and
+  navigation, problems, design guide, design tokens and visual page
+- Planning module: feature plan states, completeness rules, versioned approval, task validation
+- Save locations (`core/project/output.mjs`) and schema-driven settings (`core/configuration/settings.mjs`)
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
-- Tests: 98 automated tests (unit 35, integration 53, regression 10), a deterministic review
+- Tests: 119 automated tests (unit 36, integration 73, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
 
 - API extraction beyond the covered clients: OkHttp/Ktor built by hand (Android), URLs assembled
   across types (iOS), Objective-C; request/response models for endpoint-enum cases
+- Try `ui` on large real projects; navigation inside Blocs, ViewModels and coordinators
+- Evaluate the planning discussion with an AI agent
 - Review AI-written documentation on real projects
 - Phase 5: Android and iOS feature/placement conventions, platform-specific deterministic rules,
   iOS module-level layering

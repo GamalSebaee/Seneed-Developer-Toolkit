@@ -1,0 +1,9 @@
+<resources>
+  <style name="Theme.Shop" parent="Theme.Material3.Light">
+    <item name="colorPrimary">@color/brand</item>
+  </style>
+  <style name="TextAppearance.Shop.Title" parent="TextAppearance.Material3.TitleLarge">
+    <item name="android:textSize">22sp</item>
+    <item name="android:textStyle">bold</item>
+  </style>
+</resources>

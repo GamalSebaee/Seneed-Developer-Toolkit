@@ -1,5 +1,7 @@
 # Command reference
 
+Every option of every command. For an introduction with examples, read [All Seneed skills](skills.md).
+
 Every command routes its arguments through `seneed.mjs route <command> <args>` first. Unknown
 arguments return an error with the closest supported alternative; nothing else runs in their
 place. Run `/seneed:help <command>` for the live version of this page.
@@ -22,7 +24,7 @@ Incremental update since the last analysis (size, mtime and content hash per fil
 to a full scan when the toolkit or adapter version changed, config or standards changed, the
 components changed, or more than 30% of files changed. Reports affected features.
 
-## /seneed:config `[show | validate | approve | baseline | get <key> | set <key> <value>]`
+## /seneed:config `[show | list | validate | approve | baseline | get <key> | set <key> <value> | reset <key>]`
 
 | Operation | Behaviour |
 |---|---|
@@ -30,8 +32,13 @@ components changed, or more than 30% of files changed. Reports affected features
 | `validate` | Schema validation of config, standards and packs, with locations |
 | `approve [--by "<name>"]` | Marks standards approved with name (default: `git config user.name`) and time |
 | `baseline [--force]` | Records every current deterministic finding in `.seneed/review-baseline.json`, so reviews show only new ones. `--force` replaces an existing baseline. See [configuration.md](configuration.md#review-baseline) |
+| `list` | Every setting with its value, default, allowed values and description, read from the schema |
 | `get review.minimum_severity` | One value |
-| `set git.base_branch develop` | Writes one value; refuses values that fail the schema; keeps comments |
+| `set git.base_branch develop` | Writes one value; refuses values that fail the schema and names that do not exist; keeps comments. Lists may be written as `a/**, b/**` |
+| `reset output.docs` | Restores the default |
+
+In an AI agent you can also describe the change: `/seneed:config save plans in planning/features`.
+`approve` and `baseline` always need the exact command.
 
 ## /seneed:help `[command]`
 
@@ -85,7 +92,7 @@ How it works:
 - **Business knowledge comes from you.** Put approved rules in `.seneed/context/business.md` and `.seneed/context/features/<feature>.md`; they are quoted as **Approved**. Without them, behaviour seen in code is shown as **Observed**, never as a requirement.
 - Running the same operation twice changes nothing.
 
-The output folder is `documentation.output`. Sections that need prose are listed in a plan
+The output folder is `output.docs`, or the [location in the request](#save-locations). Sections that need prose are listed in a plan
 (`.seneed/cache/docs/<id>/plan.json`) that the agent works through and applies with `docs-apply`.
 `feature <name>` with an unknown name fails and lists the known features.
 
@@ -96,18 +103,69 @@ Explained with examples in [api-guide.md](api-guide.md).
 | Operation | Arguments | Writes |
 |---|---|---|
 | `scan` | | `.seneed/index/api.json`, `.seneed/api/snapshots/<commit>-<hash>.json` |
-| `openapi` | | `<api.output>/openapi.json` |
-| `swagger` | | `<api.output>/`: `openapi.json`, `index.html`, `assets/`, `environments.json`, `README.md` |
-| `postman` | | `<api.output>/postman_collection.json`, `postman_environment.json` |
+| `openapi` | | `<output.api>/openapi.json` |
+| `swagger` | | `<output.api>/`: `openapi.json`, `index.html`, `assets/`, `environments.json`, `README.md` |
+| `postman` | | `<output.api>/postman_collection.json`, `postman_environment.json` |
 | `import` | `<file> --as baseline\|new_version\|proposed\|reference [--name <n>] [--force]` | `.seneed/api/contracts/<name>.json`, `registry.json`, `.seneed/api/imports/<time>-<file>` |
 | `diff`, `breaking`, `impact` | `[from] [to]` | `.seneed/reports/api/API-*.md` and `.json` |
-| `changelog` | `[from] [to]` | `<api.output>/changelog/<date>-<id>.md` and `.json` |
+| `changelog` | `[from] [to]` | `<output.api>/changelog/<date>-<id>.md` and `.json` |
 | `validate` | `[file]` | nothing (exit code 2 when a file is invalid) |
 
 Sources for `from` / `to`: `source`, `baseline`, `latest`, an imported contract name, a file
 path, `rev:<git-ref>`, `snapshot:<name>`. Defaults: baseline vs latest import, else baseline vs
 source, else last snapshot vs source. `import` without `--as` is refused; replacing the baseline
 needs `--force` and archives the previous one.
+
+## /seneed:ui
+
+Reads the UI from source code. It does not run the app. The full result is in `.seneed/index/ui.json`.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `scan` | | Named colors and values written directly, fonts, text styles, spacing, radius, themes, icons, images, problems |
+| `screens` | | Every screen: feature, file, routes, screens it opens or contains |
+| `screen` | `<name>` | One screen, with its components and what they use. `order list` finds `OrderListPage` |
+| `report` | | `<output.ui>/`: `design-guide.md`, `screens.md`, `design-tokens.json` ([Design Tokens format](https://www.designtokens.org/)), `index.html` |
+
+- **What counts as a screen:** a name ending in `Screen` or `Page`, an activity, fragment or view controller, the target of a route or of a push, and the first screen of the app. A widget that only builds a `Scaffold`, or a view that only has a navigation title, is listed with `confidence: medium`.
+- **Problems:** colors written directly although a named color exists, colors that are almost the same, named colors that are never used, text styles written directly, image files that do not exist.
+- **Unresolved:** routes and destinations chosen at run time are listed, never guessed. Android and iOS are partial, see [engineering-packs.md](engineering-packs.md).
+
+## /seneed:plan
+
+Prepares a feature with the developer. Your AI agent holds the discussion; Seneed enforces the order and the rules.
+
+| Operation | Arguments | Behaviour |
+|---|---|---|
+| `new` | `<feature> [--file <path>]... [--describe "<text>"]` | Creates the plan. Returns the open points and an overview of the whole project, with the parts Seneed cannot analyse in `read_yourself` |
+| `resume` | `<name>` | State, details, open points and next step |
+| `update` | `<name> --input <details.json> [--file <path>]...` | Records answers. New information after a review or approval makes a new draft version |
+| `review` | `<name>` | Writes `details.md`. Refused while the project summary is missing, a point is open, an assumption is not confirmed, or a requested change was not applied |
+| `changes` | `<name> <text>` | Records a change request and returns to draft |
+| `approve` | `<name> [--by "<name>"]` | Accepts exactly the reviewed text. Refused when the file was edited since |
+| `finalize` | `<name> --input <tasks.json>` | Writes `plan.md`. Refused before approval, when a path does not match the project, or when a business rule or acceptance criterion has no task |
+| `list` | | Every plan and its state |
+
+The first open point is always the project itself: the agent must read it and record a summary, with
+findings that name existing files.
+
+Every detail records where it comes from: the developer, an attached file, existing code, or an
+unconfirmed assumption. The state is in `.seneed/plans/<name>/plan.json` (commit it). The documents are
+in `<output.plans>/<name>/`. Input formats are in `modules/planning/workflows/plan-feature.md`.
+
+## Save locations
+
+`docs`, `api openapi|swagger|postman|changelog`, `ui report` and `plan new` accept:
+
+| Option | Meaning |
+|---|---|
+| `--output <folder>` | Save there this time. `docs feature` and `plan new` also accept a file name ending in `.md` |
+| `--save-default` | With `--output`: also make it the default in `config.yaml` |
+| `--allow-outside` | Allow a folder outside the project |
+| `--overwrite` | Replace files that Seneed did not write, or that were edited since. In `docs`, files without Seneed markers are always skipped |
+
+In an AI agent, name the place in your own words instead. The order is: the request, then `output.*` in
+`config.yaml`, then the built-in default. `docs update` follows each document to the place it was saved in.
 
 ## Command line
 

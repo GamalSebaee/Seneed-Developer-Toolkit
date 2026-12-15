@@ -1,7 +1,7 @@
 # Basic mode: docs
 
-You write the documents yourself. The output folder is `documentation.output` in
-`.seneed/config.yaml`, or `docs`.
+You write the documents yourself. The output folder is the one the developer names, or
+`output.docs` in `.seneed/config.yaml` (`documentation.output` in older files), or `docs`.
 
 | Operation | Files |
 |---|---|

@@ -15,14 +15,31 @@ is not a reason to use basic mode.
 
 `$SENEED` means `node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs"`. Run it from the project root.
 
-1. Route: `$SENEED route api $ARGUMENTS`.
+## Where files are saved
+
+The developer may name a place in their own words, in any language: "save it in design/mobile", "put
+it in plans/sprint-5". Before you run the commands below, take those words out of the arguments and add:
+
+- `--output "<folder>"` for this time only.
+- `--output "<folder>" --save-default` when they say always, from now on, or by default.
+
+No place named: add nothing and do not ask. The folder from `.seneed/config.yaml` is used. Always say
+where the files were saved. If the command stops because the place is **outside the project** or a
+**file already exists**, show the message and ask. Only after a clear yes, run it again with
+`--allow-outside` or `--overwrite`.
+
+This applies to `openapi`, `swagger`, `postman` and `changelog`.
+
+## Steps
+
+1. Route: `$SENEED route api <arguments>`.
    - `status: "menu"` (no arguments): show the operations and examples, ask which to run, stop.
    - `status: "error"`: show `message` and `suggestion`, stop.
 2. **`import` needs a classification.** If `--as` is missing, do not guess: ask the user whether
    the file is the approved `baseline`, a `new_version` of the backend, a `proposed` contract or a
    `reference` only, then continue with their answer. Never add `--force` yourself: it replaces
    the approved baseline (the old one is archived).
-3. Run: `$SENEED api $ARGUMENTS --json`.
+3. Run: `$SENEED api <arguments> --json`.
 4. Report briefly, by operation (do not paste whole files):
    - `scan`: endpoint count, models, base URLs, authentication, and every endpoint with
      `unresolved` items or `low` confidence. Say plainly that this is **observed client usage**,

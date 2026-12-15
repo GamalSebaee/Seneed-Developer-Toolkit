@@ -1,6 +1,6 @@
 # Create a skill
 
-Public commands are fixed at eight (`init scan sync config help review docs api`), so new
+There are ten public commands (`init scan sync config help review docs api ui plan`). Most new
 capabilities are **operations** of an existing command or **internal workflows**, not new
 top-level commands.
 

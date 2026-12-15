@@ -36,18 +36,21 @@ Built-in packs keep working.
 ## Capabilities
 
 `project_detection`, `project_analysis`, `convention_detection`, `feature_detection`,
-`code_review`, `static_analysis`, `documentation`, `api_extraction`, `model_extraction`,
+`code_review`, `static_analysis`, `documentation`, `api_extraction`, `model_extraction`, `ui_extraction`,
 `test_analysis`, each declared `supported`, `partial`, `planned` or `unsupported`.
 `Registry.invoke()` returns `{ status: 'unsupported', reason }` for anything not
 supported, so the core never needs technology-specific conditions.
 
 ## Current support
 
-| Technology | Detection | Conventions | Review rules | Static tools | Docs | API |
-|---|---|---|---|---|---|---|
-| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http |
-| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | 🟡 | 🟡 Retrofit (Kotlin, Java) |
-| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | 🟡 | 🟡 URLSession, Alamofire, Moya / endpoint enums |
+| Technology | Detection | Conventions | Review rules | Static tools | Docs | API | UI |
+|---|---|---|---|---|---|---|---|
+| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http | ✅ themes, named values, go_router, GetX, auto_route, named routes |
+| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | 🟡 | 🟡 Retrofit (Kotlin, Java) | 🟡 Compose, XML resources and layouts, navigation graphs, intents |
+| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | 🟡 | 🟡 URLSession, Alamofire, Moya / endpoint enums | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+
+UI extraction does not read interfaces built at run time, navigation inside a Bloc, ViewModel or
+coordinator, Objective-C, or design packages outside the project.
 
 ## Future packs
 

@@ -30,6 +30,9 @@ export const SCHEMA_IDS = {
   projectIndex: 'seneed/project-index',
   aiFindings: 'seneed/ai-findings',
   apiIndex: 'seneed/api-index',
+  featurePlan: 'seneed/feature-plan',
+  planDetails: 'seneed/plan-details',
+  planTasks: 'seneed/plan-tasks',
 };
 
 function formatError(e) {
@@ -43,6 +46,9 @@ function formatError(e) {
       return `${where}: missing required property "${e.params.missingProperty}"`;
     case 'const':
       return `${where}: must be ${JSON.stringify(e.params.allowedValue)}`;
+    case 'pattern':
+      if (e.instancePath.startsWith('/output/')) return `${where}: must be a folder inside the project, for example docs/design`;
+      return `${where}: ${e.message}`;
     default:
       return `${where}: ${e.message}`;
   }

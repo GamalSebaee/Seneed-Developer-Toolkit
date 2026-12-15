@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { route, tokenize, PUBLIC_COMMANDS } from '../../plugins/seneed/core/registry/commands.mjs';
 
-test('exactly eight public command groups', () => {
-  assert.deepEqual(PUBLIC_COMMANDS, ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api']);
+test('the public command groups', () => {
+  assert.deepEqual(PUBLIC_COMMANDS, ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan']);
 });
 
 test('review routing: default, scopes, filters and combinations', () => {
@@ -60,6 +60,18 @@ test('operation commands: menu, availability, suggestions, extra args', () => {
   const unknown = route('reveiw', '');
   assert.equal(unknown.status, 'error');
   assert.equal(unknown.suggestion, '/seneed:review');
+});
+
+test('names may be typed without quotes, files repeat, and locations apply only where files are written', () => {
+  assert.equal(route('plan', ['new', 'cancel', 'order']).params.name, 'cancel order');
+  assert.deepEqual(route('plan', ['changes', 'cancel-order', 'make', 'it', 'optional']).params, { name: 'cancel-order', text: 'make it optional' });
+  assert.equal(route('plan', 'new').status, 'error');
+  assert.deepEqual(route('plan', ['new', 'x', '--file', 'a.md', '--file=b=c.md']).flags.file, ['a.md', 'b=c.md']);
+  assert.equal(route('docs', 'dev --output design').flags.output, 'design');
+  assert.equal(route('api', 'scan --output design').status, 'error');
+  assert.equal(route('ui', 'screens --output design').status, 'error');
+  assert.equal(route('ui', 'report --save-default').status, 'error', 'a default needs a folder');
+  assert.equal(route('config', 'reset').status, 'error');
 });
 
 test('flags and tokenization', () => {

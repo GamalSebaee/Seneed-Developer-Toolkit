@@ -1,0 +1,1013 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "seneed/plan-details",
+  "title": "Input of `plan update`: details collected in the discussion. A topic given here replaces the recorded one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "topics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "users": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "flow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "screens": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "edge_cases": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "quality": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "delivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "acceptance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "answered",
+                "not_applicable",
+                "open"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "file",
+                      "code",
+                      "assumption"
+                    ],
+                    "description": "user: the developer said it. file: an attached file says it. code: seen in the project. assumption: not confirmed yet."
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "code",
+                        "file"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "topic",
+          "text"
+        ],
+        "properties": {
+          "topic": {
+            "enum": [
+              "goal",
+              "users",
+              "scope",
+              "flow",
+              "rules",
+              "screens",
+              "data",
+              "edge_cases",
+              "quality",
+              "delivery",
+              "acceptance"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "answer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "description": "What the agent learned by reading the whole project before asking questions.",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "text",
+              "ref"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "A project file that shows it: path or path:line."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

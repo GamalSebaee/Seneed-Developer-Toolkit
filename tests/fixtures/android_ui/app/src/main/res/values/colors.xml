@@ -1,0 +1,8 @@
+<resources>
+  <color name="brand">#1E88E5</color>
+  <color name="button">@color/brand</color>
+  <!-- <color name="gone">#FFFFFF</color> -->
+  <color name="scrim">#80000000</color>
+  <dimen name="padding_small">8dp</dimen>
+  <string name="settings_title">Settings</string>
+</resources>

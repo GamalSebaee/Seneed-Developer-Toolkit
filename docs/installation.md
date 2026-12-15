@@ -78,5 +78,5 @@ develop the toolkit itself, see [development.md](development.md).
 /seneed:help
 ```
 
-It lists the eight commands and the registered engineering packs (Common, Mobile with Flutter,
+It lists the ten commands and the registered engineering packs (Common, Mobile with Flutter,
 Android and iOS). Then run `/seneed:init` in a project.

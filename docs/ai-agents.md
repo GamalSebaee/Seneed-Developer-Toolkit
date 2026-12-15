@@ -13,6 +13,12 @@ plugin is one integration among several; the engine, rules and validation are th
 | Commands | `/seneed-review`-style commands in each agent's own format | Generated per agent |
 | Claude Code plugin | `/seneed:*` skills and parallel subagents | Claude Code only |
 
+## Without any setup
+
+Give the agent the link or the folder of this repo, and the skill you want. [AGENTS.md](../AGENTS.md) tells it
+what to do. See [Give your agent the repo link](skills.md#give-your-agent-the-repo-link). For regular use,
+set it up once instead:
+
 ## Install and set up a project
 
 Node.js 18.17+ and git are required. Install once per machine, then run `setup` in each project:
@@ -32,7 +38,7 @@ This writes, merging with anything already there:
 | Agent | Files written | Manual step |
 |---|---|---|
 | All | `AGENTS.md` (a marked Seneed section; the rest of the file is kept) | |
-| Cursor | `.cursor/mcp.json`, `.cursor/commands/seneed-{init,review,docs,api}.md` | |
+| Cursor | `.cursor/mcp.json`, `.cursor/commands/seneed-{init,review,docs,api,ui,plan}.md` | |
 | GitHub Copilot (VS Code agent mode) | `.vscode/mcp.json`, `.github/prompts/seneed-*.prompt.md` | |
 | Gemini CLI | `.gemini/settings.json`, `.gemini/commands/seneed/*.toml` (`/seneed:review` …), `GEMINI.md` importing `AGENTS.md` | |
 | Windsurf | `.windsurf/workflows/seneed-*.md` | Add the printed MCP entry to your Windsurf MCP config |
@@ -123,7 +129,7 @@ cd /path/to/your/app
 seneed setup cursor
 ```
 
-`setup` writes `.cursor/mcp.json` and `.cursor/commands/seneed-{init,review,docs,api}.md`. Reload Cursor and make sure the `seneed` server is enabled in Cursor's MCP settings. Then, in the agent chat: `/seneed-init`, `/seneed-review`, `/seneed-review pr 125 security`, `/seneed-docs all`, `/seneed-api swagger`.
+`setup` writes `.cursor/mcp.json` and `.cursor/commands/seneed-{init,review,docs,api,ui,plan}.md`. Reload Cursor and make sure the `seneed` server is enabled in Cursor's MCP settings. Then, in the agent chat: `/seneed-init`, `/seneed-review`, `/seneed-review pr 125 security`, `/seneed-docs all`, `/seneed-api swagger`.
 
 ### GitHub Copilot in VS Code
 
@@ -168,12 +174,15 @@ In any agent, either use the generated command (Cursor `/seneed-review`, Copilot
 | `seneed_review`, `seneed_review_submit`, `seneed_report` | Review; AI phase submission; reports |
 | `seneed_docs`, `seneed_docs_apply` | Documentation; AI section submission |
 | `seneed_api` | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate |
+| `seneed_ui` | scan, screens, screen, report |
+| `seneed_plan` | new, list, resume, update, review, changes, approve, finalize (approval only when the user says so) |
 | `seneed_instructions` | Instructions for the AI workflows and every review role |
 
-Prompts (`seneed-review`, `seneed-docs`, `seneed-api`, `seneed-init`) are also exposed for
+Prompts (`seneed-review`, `seneed-docs`, `seneed-api`, `seneed-ui`, `seneed-plan`, `seneed-init`) are also exposed for
 agents that show MCP prompts as commands.
 
-Every tool accepts `project_root`. Otherwise the server uses `SENEED_PROJECT_ROOT` (set to
+`seneed_docs`, `seneed_api`, `seneed_ui` and `seneed_plan` accept `save_to` when you name a place to save
+the files. Every tool accepts `project_root`. Otherwise the server uses `SENEED_PROJECT_ROOT` (set to
 `${workspaceFolder}` in the Cursor and VS Code configs) or its working directory.
 
 ## How the AI phases work outside Claude Code

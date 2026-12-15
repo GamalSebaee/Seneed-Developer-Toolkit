@@ -1,0 +1,6 @@
+<navigation xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" app:startDestination="@id/inbox">
+  <fragment android:id="@+id/inbox" android:name="com.acme.ui.legacy.InboxFragment">
+    <action android:id="@+id/open_message" app:destination="@id/message" />
+  </fragment>
+  <fragment android:id="@+id/message" android:name="com.acme.ui.legacy.MessageFragment" />
+</navigation>

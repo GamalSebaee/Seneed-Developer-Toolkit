@@ -9,6 +9,8 @@ import { route, COMMANDS, tokenize } from '../core/registry/commands.mjs';
 import { loadRegistry } from '../core/registry/registry.mjs';
 import { Operation } from '../core/execution/operation.mjs';
 import { loadConfig, fsReader, CONFIG_PATH, STANDARDS_PATH, getPath, loadStandardsDoc } from '../core/configuration/config.mjs';
+import { describeSettings, setSetting, resetSetting } from '../core/configuration/settings.mjs';
+import { resolveOutput } from '../core/project/output.mjs';
 import { validate } from '../core/validation/schemas.mjs';
 import { toolkitVersion, PLUGIN_ROOT, SEVERITY_RANK, KNOWLEDGE_DIR, nowIso } from '../core/utilities/toolkit.mjs';
 import { exists, writeInside } from '../core/utilities/fs.mjs';
@@ -111,6 +113,28 @@ async function baselineCommand(projectRoot, r, reg) {
   return 0;
 }
 
+/** Sets or resets one setting in config.yaml, keeping the developer's comments. Throws when the value is not allowed. */
+function changeSetting(projectRoot, op, key, value) {
+  const p = path.join(projectRoot, CONFIG_PATH);
+  if (!exists(p)) throw new Error('No .seneed/config.yaml. Run /seneed:init first.');
+  const doc = YAML.parseDocument(fs.readFileSync(p, 'utf8'));
+  if (doc.errors.length) throw new Error(`${CONFIG_PATH} is not valid YAML: ${doc.errors[0].message}`);
+  const { config } = loadConfig(fsReader(projectRoot));
+  const res = op === 'reset' ? resetSetting(doc, config, key) : setSetting(doc, config, key, value);
+  fs.writeFileSync(p, doc.toString({ lineWidth: 0 }));
+  return { ...res, previous: getPath(config, res.key) };
+}
+
+/** "Always save here": the location given for this run becomes the project's default. */
+function saveDefaultLocation(projectRoot, r) {
+  const kind = { docs: 'docs', api: 'api', ui: 'ui', plan: 'plans' }[r.group];
+  const { config } = loadConfig(fsReader(projectRoot));
+  const out = resolveOutput({ projectRoot, config, kind, flags: { output: r.flags.output } });
+  const res = changeSetting(projectRoot, 'set', `output.${kind}`, out.label);
+  delete r.flags.output;
+  return res;
+}
+
 function configCommand(projectRoot, r, reg) {
   const read = fsReader(projectRoot);
   const op = r.operation;
@@ -145,27 +169,35 @@ function configCommand(projectRoot, r, reg) {
     print(result, text);
     return 0;
   }
+  if (op === 'list') {
+    const c = loadConfig(read);
+    const list = describeSettings(c.config, c.raw);
+    const show = (v) => (v == null ? '-' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+    const short = (v) => (show(v).length > 60 ? `${show(v).slice(0, 57)}...` : show(v));
+    print({ config_found: c.found, file: CONFIG_PATH, settings: list, errors: c.errors }, [
+      ...list.flatMap((s) => [`${s.key.padEnd(34)} ${short(s.value)}`, ...(s.description ? [`    ${s.description}`] : []), ...(s.allowed && s.allowed.length > 1 ? [`    Allowed: ${s.allowed.join(', ')}`] : []), ...(show(s.value) !== show(s.default) && s.default != null ? [`    Default: ${short(s.default)}`] : [])]),
+      '',
+      'Change one:   /seneed:config set <setting> <value>     Restore: /seneed:config reset <setting>',
+      `Or edit ${CONFIG_PATH} and run /seneed:config validate`,
+    ].join('\n'));
+    return 0;
+  }
   if (op === 'get') {
     const c = loadConfig(read);
     const v = getPath(c.config, r.params.key);
     print({ key: r.params.key, value: v ?? null }, v === undefined ? `${r.params.key} is not set` : typeof v === 'object' ? YAML.stringify(v) : String(v));
     return v === undefined ? 1 : 0;
   }
-  if (op === 'set') {
+  if (op === 'set' || op === 'reset') {
     const p = path.join(projectRoot, CONFIG_PATH);
     if (!exists(p)) fail('No .seneed/config.yaml. Run /seneed:init first.', 1);
-    const doc = YAML.parseDocument(fs.readFileSync(p, 'utf8'));
-    let value = r.params.value;
+    let res;
     try {
-      value = YAML.parse(value);
-    } catch {
-      /* keep string */
+      res = changeSetting(projectRoot, op, r.params.key, r.params.value);
+    } catch (e) {
+      fail(e.message, 1, e.errors ? { errors: e.errors } : {});
     }
-    doc.setIn(r.params.key.split('.'), value);
-    const { valid, errors } = validate('config', doc.toJS());
-    if (!valid) fail(`Refusing to write an invalid configuration: ${errors.join('; ')}`, 1, { errors });
-    fs.writeFileSync(p, doc.toString());
-    print({ status: 'ok', key: r.params.key, value }, `Set ${r.params.key} = ${JSON.stringify(value)} in ${CONFIG_PATH}`);
+    print({ status: 'ok', ...res }, `${op === 'set' ? 'Set' : 'Reset'} ${res.key} = ${JSON.stringify(res.value)} in ${CONFIG_PATH}${res.previous !== undefined && typeof res.previous !== 'object' ? ` (was ${JSON.stringify(res.previous)})` : ''}`);
     return 0;
   }
   if (op === 'approve') {
@@ -221,9 +253,9 @@ async function selftest() {
   for (const rule of reg.rules.values()) {
     if (rule.enforcement === 'deterministic' && !reg.checkers.has(rule.check.type)) problems.push(`${rule.id}: unknown checker ${rule.check.type}`);
   }
-  const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api'];
+  const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan'];
   for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
-  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
+  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/planning/workflows/plan-feature.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
   const d = reg.describe();
   print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
   return problems.length ? 2 : 0;
@@ -459,6 +491,7 @@ async function main() {
 
   const op = new Operation(r.group, rest);
   try {
+    const savedDefault = r.flags['save-default'] ? saveDefaultLocation(projectRoot, r) : null;
     if (r.group === 'init') {
       const { initProject } = await import('../modules/project-intelligence/init.mjs');
       const res = await initProject({ projectRoot, registry: reg, dryRun: Boolean(r.flags['dry-run']), force: Boolean(r.flags.force), op });
@@ -485,8 +518,9 @@ async function main() {
     if (r.group === 'docs') {
       const docs = await import('../modules/documentation/index.mjs');
       const res = r.operation === 'update'
-        ? await docs.updateDocs({ projectRoot, registry: reg, op, force: Boolean(r.flags.force) })
-        : await docs.generateDocs({ projectRoot, registry: reg, operation: r.operation, params: r.params, op, force: Boolean(r.flags.force) });
+        ? await docs.updateDocs({ projectRoot, registry: reg, op, force: Boolean(r.flags.force), flags: r.flags })
+        : await docs.generateDocs({ projectRoot, registry: reg, operation: r.operation, params: r.params, op, force: Boolean(r.flags.force), flags: r.flags });
+      if (savedDefault) res.saved_default = savedDefault;
       const execution = op.finish(res.status === 'skipped' ? 'skipped' : res.status);
       writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
       print({ ...res, execution }, docsText(r, res));
@@ -494,7 +528,7 @@ async function main() {
     }
     if (r.group === 'api') {
       const api = await import('../modules/api/index.mjs');
-      const args = { projectRoot, registry: reg, op, from: r.params.from, to: r.params.to };
+      const args = { projectRoot, registry: reg, op, from: r.params.from, to: r.params.to, flags: r.flags };
       let res;
       switch (r.operation) {
         case 'scan': {
@@ -534,10 +568,30 @@ async function main() {
           res = api.validateCommand({ projectRoot, file: r.params.path });
           break;
       }
+      if (savedDefault) res.saved_default = savedDefault;
       const execution = op.finish(res.status === 'invalid' ? 'completed' : res.status === 'skipped' ? 'skipped' : 'completed');
       writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
       print({ ...res, execution }, apiText(r.operation, res));
       return res.status === 'invalid' ? 2 : 0;
+    }
+    if (r.group === 'ui') {
+      const ui = await import('../modules/ui/index.mjs');
+      const res = await ui.uiCommand({ projectRoot, registry: reg, op, operation: r.operation, params: r.params, flags: r.flags });
+      if (savedDefault) res.saved_default = savedDefault;
+      const execution = op.finish(res.status === 'skipped' ? 'skipped' : res.status === 'not_found' ? 'failed' : 'completed');
+      writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
+      print({ ...res, execution }, ui.uiText(r.operation, res));
+      return res.status === 'not_found' ? 1 : 0;
+    }
+    if (r.group === 'plan') {
+      const planning = await import('../modules/planning/index.mjs');
+      if (r.operation === 'approve' && (!r.flags.by || r.flags.by === true)) r.flags.by = isGitAvailable() ? (runGit(projectRoot, ['config', 'user.name'], { allowFail: true }) ?? '').trim() : '';
+      const res = await planning.planCommand({ projectRoot, registry: reg, op, operation: r.operation, params: r.params, flags: r.flags });
+      if (savedDefault) res.saved_default = savedDefault;
+      const execution = op.finish('completed');
+      writeExecution(projectRoot, execution, true);
+      print({ ...res, execution }, planning.planText(r.operation, res));
+      return res.status === 'refused' ? 1 : 0;
     }
     if (r.group === 'review') {
       const { runReview } = await import('../modules/review/engine.mjs');

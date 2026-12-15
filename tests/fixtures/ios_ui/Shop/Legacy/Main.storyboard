@@ -1,0 +1,7 @@
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" initialViewController="nav">
+  <scenes>
+    <scene><objects><navigationController id="nav"><connections><segue destination="set" kind="relationship" relationship="rootViewController" id="a1"/></connections></navigationController></objects></scene>
+    <scene><objects><viewController id="set" customClass="SettingsViewController"><view><subviews><label text="Settings"/></subviews></view><connections><segue destination="inb" kind="show" id="a2"/></connections></viewController></objects></scene>
+    <scene><objects><viewController id="inb" customClass="InboxViewController"></viewController></objects></scene>
+  </scenes>
+</document>

@@ -14,6 +14,7 @@ capabilities:
   documentation: supported
   api_extraction: supported
   model_extraction: supported
+  ui_extraction: supported
   test_analysis: planned
 rules: rules
 defaults: defaults/standards.yaml

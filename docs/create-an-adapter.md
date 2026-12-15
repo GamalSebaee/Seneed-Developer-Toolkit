@@ -22,6 +22,7 @@ export default {
   scanStructure(ctx, component) { return {}; },
   detectArchitecture(ctx, component) { return { pattern: 'modular', organization: 'feature_first', confidence: 'medium', evidence: [] }; },
   detectDependencies(ctx, component) { return { categories: {}, primary: {} }; },
+  extractUi(ctx, component) { return facts; },          // a UiFacts (core/utilities/ui.mjs); capability ui_extraction
   runStaticChecks(ctx, component, files, { categories }) { return { checks: [], findings: [] }; },
   generatePlatformContext(ctx, component) { return 'text for AI agents'; },
   checkers: { /* optional custom deterministic checkers */ },
