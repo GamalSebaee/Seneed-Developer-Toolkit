@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exitAfterOutput } from '../../plugins/seneed/core/utilities/exit.mjs';
 
 const CLI = fileURLToPath(new URL('../../plugins/seneed/scripts/seneed.mjs', import.meta.url));
 const SUMMARY_LIMIT = 900 * 1024; // GitHub rejects step summaries over 1 MiB.
@@ -16,13 +17,13 @@ const project = path.resolve(workspace, input('WORKING_DIRECTORY', '.'));
 const seneed = (args) => spawnSync(process.execPath, [CLI, ...args, '--project', project], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const append = (file, text) => file && fs.appendFileSync(file, text);
 const escape = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-function stop(message) {
+async function stop(message) {
   console.log(`::error title=Seneed::${escape(message)}`);
-  process.exit(1);
+  await exitAfterOutput(1);
 }
 
 const base = input('BASE');
-if (!base) stop('No base branch: set the "base" input.');
+if (!base) await stop('No base branch: set the "base" input.');
 const failOn = input('FAIL_ON', 'high');
 const args = ['review', 'branch', base, ...input('FILTERS').split(/[\s,]+/).filter(Boolean), '--deterministic-only'];
 if (failOn !== 'none') args.push(`--fail-on=${failOn}`);
@@ -33,7 +34,7 @@ const review = seneed(args);
 const token = randomUUID();
 console.log(`::stop-commands::${token}\n${review.stdout}${review.stderr}\n::${token}::`);
 if (review.status !== 0 && review.status !== 3) {
-  stop(`The review did not run (exit code ${review.status}). If the base branch was not found, use actions/checkout with fetch-depth: 0.\n${review.stdout}`);
+  await stop(`The review did not run (exit code ${review.status}). If the base branch was not found, use actions/checkout with fetch-depth: 0.\n${review.stdout}`);
 }
 
 const reportDir = path.join(project, '.seneed', 'reports', 'reviews');
@@ -46,8 +47,8 @@ append(process.env.GITHUB_STEP_SUMMARY, markdown.length > SUMMARY_LIMIT ? `${mar
 const sarif = input('SARIF_FILE');
 if (sarif) {
   const r = seneed(['report', 'latest', '--format', 'sarif', '--output', path.resolve(workspace, sarif)]);
-  if (r.status !== 0) stop(`Could not write ${sarif}: ${r.stdout}${r.stderr}`);
+  if (r.status !== 0) await stop(`Could not write ${sarif}: ${r.stdout}${r.stderr}`);
 }
 
 append(process.env.GITHUB_OUTPUT, `recommendation=${report.recommendation}\nintroduced=${report.summary.introduced}\nreport=${path.join(reportDir, `${report.review_id}.md`)}\n`);
-process.exit(review.status === 3 ? 1 : 0);
+await exitAfterOutput(review.status === 3 ? 1 : 0);

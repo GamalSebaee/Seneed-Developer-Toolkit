@@ -13,6 +13,8 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
   `seneed setup basic` to add it for teammates without Node.js.
 
 ### Fixed
+- Output cut off on macOS: commands with long output (`init`, `help`, `api impact`) could exit before
+  everything was printed, so agents received incomplete JSON.
 - False "hard-coded secret" on text labels such as `"Password:"` in minified code, including the Swagger
   files Seneed generates.
 

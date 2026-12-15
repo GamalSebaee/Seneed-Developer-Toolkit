@@ -12,6 +12,7 @@ import { loadConfig, fsReader, CONFIG_PATH, STANDARDS_PATH, getPath, loadStandar
 import { validate } from '../core/validation/schemas.mjs';
 import { toolkitVersion, PLUGIN_ROOT, SEVERITY_RANK, KNOWLEDGE_DIR, nowIso } from '../core/utilities/toolkit.mjs';
 import { exists, writeInside } from '../core/utilities/fs.mjs';
+import { exitAfterOutput, ExitRequest } from '../core/utilities/exit.mjs';
 import { YAML } from './vendor/deps.mjs';
 import { runGit, isGitAvailable, repoPrefix } from '../core/git/git.mjs';
 import { isGhAvailable } from '../core/git/github.mjs';
@@ -42,7 +43,7 @@ function print(obj, text) {
 
 function fail(message, code = 2, extra = {}) {
   print({ status: 'error', message, ...extra }, `Error: ${message}`);
-  process.exit(code);
+  throw new ExitRequest(code);
 }
 
 async function registryFor(projectRoot) {
@@ -645,10 +646,11 @@ function initText(res) {
 }
 
 main()
-  .then((code) => process.exit(code ?? 0))
   .catch((e) => {
+    if (e instanceof ExitRequest) return e.exitCode;
     print({ status: 'error', message: e.message, stack: process.env.SENEED_DEBUG ? e.stack : undefined }, `Seneed DevKit internal error: ${e.message}${process.env.SENEED_DEBUG ? `\n${e.stack}` : '\n(set SENEED_DEBUG=1 for a stack trace)'}`);
-    process.exit(2);
-  });
+    return 2;
+  })
+  .then((code) => exitAfterOutput(code ?? 0));
 
 export { tokenize };

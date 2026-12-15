@@ -56,7 +56,7 @@ extraction and documentation facts for Android and iOS). All eight commands are 
 - Swagger explorer: Swagger UI 5.36.0 bundled locally, environment selector, production lock,
   static server (`tools/swagger-explorer/serve.mjs`)
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
-- Tests: 95 automated tests (unit 35, integration 50, regression 10), a deterministic review
+- Tests: 98 automated tests (unit 35, integration 53, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -126,7 +126,7 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  95 tests, 95 pass, 0 fail
+npm test                                  98 tests, 98 pass, 0 fail
 node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 28 rules, 15 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed

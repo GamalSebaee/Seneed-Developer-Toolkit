@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { exitAfterOutput } from '../core/utilities/exit.mjs';
 import { fileURLToPath } from 'node:url';
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,6 +64,9 @@ function runCli(projectRoot, args) {
     const child = spawn(process.execPath, [CLI, ...args, '--json', '--project', projectRoot], { cwd: projectRoot, env: process.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let out = '';
     let err = '';
+    // Decodes characters that are split between two chunks.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
     child.on('error', (e) => resolve({ code: 2, json: null, text: e.message }));
@@ -391,11 +395,11 @@ process.stdin.on('data', (chunk) => {
       )
       .finally(() => {
         pending--;
-        if (ended && !pending) process.exit(0);
+        if (ended && !pending) exitAfterOutput(0);
       });
   }
 });
 process.stdin.on('end', () => {
   ended = true;
-  if (!pending) process.exit(0);
+  if (!pending) exitAfterOutput(0);
 });
