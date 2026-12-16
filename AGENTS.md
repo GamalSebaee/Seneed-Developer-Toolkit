@@ -14,11 +14,21 @@ output.**
 If you already have the `seneed_*` tools, use them and skip to step 3 (`seneed_instructions` has the workflows).
 
 Otherwise you need this repo on disk, git and Node.js 18.17 or later. If the developer gave you a folder, use it.
-If they gave you a link, clone it **outside their project**, after they allow it:
+If they gave you a link and you can go online, clone it **outside their project**, after they allow it:
 
 ```bash
 git clone --depth 1 https://github.com/GamalSebaee/Seneed-Developer-Toolkit <a folder outside the project>
 ```
+
+**Can't go online, or the clone failed?** Don't guess what Seneed does. Ask the developer to run this in a
+terminal, in any folder outside their project, and to send you the full path of the new folder:
+
+```bash
+git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
+```
+
+Then work from that folder only. Seneed runs locally: don't open the web links in its files. If you aren't allowed to
+read the folder, ask the developer to allow it or to add it to the workspace.
 
 In this file, `$PLUGIN` is `<that folder>/plugins/seneed`. Check that it works:
 

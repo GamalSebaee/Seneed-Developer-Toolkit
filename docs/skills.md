@@ -3,7 +3,7 @@
 A skill is one job that Seneed does with your AI agent. There are ten. This page explains what each one
 does, what it needs first, and what to type.
 
-**On this page:** [Give your agent the repo link](#give-your-agent-the-repo-link) · [Which skill do I need?](#which-skill-do-i-need) · [What each skill needs first](#what-each-skill-needs-first) · Skills: [init](#init) · [config](#config) · [scan](#scan) · [sync](#sync) · [review](#review) · [docs](#docs) · [api](#api) · [ui](#ui) · [plan](#plan) · [help](#help)
+**On this page:** [Give your agent the repo link](#give-your-agent-the-repo-link) · [Use a local folder](#use-a-local-folder) · [Which skill do I need?](#which-skill-do-i-need) · [What each skill needs first](#what-each-skill-needs-first) · Skills: [init](#init) · [config](#config) · [scan](#scan) · [sync](#sync) · [review](#review) · [docs](#docs) · [api](#api) · [ui](#ui) · [plan](#plan) · [help](#help)
 
 ## Give your agent the repo link
 
@@ -16,6 +16,7 @@ can run commands on your computer. You need git and [Node.js](https://nodejs.org
    ```
    Check this repo and read its AGENTS.md:
    https://github.com/GamalSebaee/Seneed-Developer-Toolkit
+   If you can't open the link, tell me how to clone it, then ask me for the folder path.
 
    List all the skills I can use in my project, and what each one needs first.
    ```
@@ -31,10 +32,33 @@ can run commands on your computer. You need git and [Node.js](https://nodejs.org
 The agent downloads Seneed to a folder outside your project, reads the instructions of that skill, and
 runs it on your project. It may ask for permission to download and to run commands.
 
-**Already downloaded the repo?** Give its folder instead of the link, for example
-`D:\Tools\Seneed-Developer-Toolkit`.
-
 **In a new chat,** start with the link again, then ask.
+
+### Use a local folder
+
+Use this when your agent can't go online or open links, or when you already downloaded the repo.
+
+1. In a terminal, go to any folder **outside your project** and clone Seneed. You do this once:
+
+   ```bash
+   git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
+   ```
+
+2. Open **your project** in the agent, and give it the full path of the new folder:
+
+   ```
+   Seneed is on my computer, in this folder:
+   D:\Tools\Seneed-Developer-Toolkit
+
+   Read the AGENTS.md file in that folder and follow it. Use the local files, don't go online.
+
+   List all the skills I can use in my project, and what each one needs first.
+   ```
+
+3. Ask for a skill in the same chat, as above.
+
+If the agent says it can't read the folder, allow access to it or add it to the workspace as a second folder.
+In a new chat, paste the message again. To update Seneed, run `git pull` in its folder.
 
 ### Requests you can copy
 

@@ -4,7 +4,7 @@
 
 Give your agent this repo, and it can plan a feature, review your code, write your documentation, map your API and extract your app's design. It works with **Codex, Claude Code, Cursor, GitHub Copilot, Gemini CLI, Windsurf** and others.
 
-**[Start here](#start-here-give-your-agent-the-repo-link)** · [Skills](#the-skills) · [Example](#example-plan-a-feature) · [Set up once](#use-it-every-day) · [How it works](#how-it-works) · [Documentation](#documentation)
+**[Start here](#start-here-give-your-agent-the-repo-link)** · [Agent can't open links?](#your-agent-cant-open-links-use-a-local-folder) · [Skills](#the-skills) · [Example](#example-plan-a-feature) · [Set up once](#use-it-every-day) · [How it works](#how-it-works) · [Documentation](#documentation)
 
 > **AI agents:** read [AGENTS.md](AGENTS.md) before you use this repo.
 
@@ -23,9 +23,12 @@ Copy and paste this:
 ```
 Check this repo and read its AGENTS.md:
 https://github.com/GamalSebaee/Seneed-Developer-Toolkit
+If you can't open the link, tell me how to clone it, then ask me for the folder path.
 
 List all the skills I can use in my project, and what each one needs first.
 ```
+
+Already know your agent can't open links? [Use a local folder](#your-agent-cant-open-links-use-a-local-folder).
 
 ### 3. Use a skill
 
@@ -37,12 +40,40 @@ customers can cancel an order before it ships.
 Plan both the mobile app and the backend.
 ```
 
-That's all. The agent downloads Seneed to a folder outside your project, and asks for permission when it needs it.
+That's all. With the link, the agent downloads Seneed to a folder outside your project, and asks for permission when it needs it.
 
 > **Good to know**
-> - **New chat?** Paste the link from step 2 again.
+> - **New chat?** Paste the message from step 2 again.
 > - **Want the files somewhere else?** Add *"save it in design/mobile"*.
 > - **Want short commands and a faster start?** [Set it up once](#use-it-every-day).
+
+## Your agent can't open links? Use a local folder
+
+Many local coding agents can't go online. Download Seneed yourself, once, and give the agent the folder. The agent must still be able to read files and run commands on your computer.
+
+**1. Clone Seneed.** In a terminal, go to any folder **outside your project**, such as `D:\Tools`, and run:
+
+```bash
+git clone https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git
+```
+
+**2. Open your own project in the agent,** then copy and paste this, with your folder path:
+
+```
+Seneed is on my computer, in this folder:
+D:\Tools\Seneed-Developer-Toolkit
+
+Read the AGENTS.md file in that folder and follow it. Use the local files, don't go online.
+
+List all the skills I can use in my project, and what each one needs first.
+```
+
+**3. Use a skill,** as in [step 3 above](#3-use-a-skill). All the skills work the same way.
+
+> **Good to know**
+> - **The agent can't read the folder?** Some agents only see the open project. Allow access to the Seneed folder, or add it to the workspace as a second folder.
+> - **New chat?** Paste the message again. You don't need to clone again.
+> - **Want the latest version?** Run `git pull` in the Seneed folder.
 
 ## The skills
 

@@ -16,8 +16,9 @@ plugin is one integration among several; the engine, rules and validation are th
 ## Without any setup
 
 Give the agent the link or the folder of this repo, and the skill you want. [AGENTS.md](../AGENTS.md) tells it
-what to do. See [Give your agent the repo link](skills.md#give-your-agent-the-repo-link). For regular use,
-set it up once instead:
+what to do. See [Give your agent the repo link](skills.md#give-your-agent-the-repo-link), or
+[Use a local folder](skills.md#use-a-local-folder) if your agent can't open links. For regular use, set it up
+once instead:
 
 ## Install and set up a project
 

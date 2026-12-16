@@ -7,6 +7,8 @@
 | Problem | What to do |
 |---|---|
 | Claude Code doesn't know `/seneed:` commands | Type `/plugin` and check that `seneed` is installed and enabled |
+| Your agent can't open the repo link | Clone the repo and give the agent [the local folder](skills.md#use-a-local-folder) |
+| Your agent can't read the Seneed folder | Allow access to it in your agent, or add it to the workspace as a second folder |
 | Your agent doesn't see Seneed | Restart it, then ask it to *"run seneed_help"*. If that fails, run `seneed doctor` in a terminal |
 | `seneed` is not recognized in the terminal | [Install it](setup.md#1-install-seneed) and open a new terminal |
 | `node: command not found` | Install [Node.js](https://nodejs.org) 18.17 or later, then restart your agent |
