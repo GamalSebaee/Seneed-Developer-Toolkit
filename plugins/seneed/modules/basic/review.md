@@ -130,7 +130,9 @@ row.
 
 ## 6. Write the report
 
-Save it as `.seneed/reports/reviews/BASIC-<YYYYMMDD-HHMMSS>.md`:
+Save it as `.seneed/reports/reviews/<subject>/BASIC-<YYYYMMDD>.md`, with the local date. The subject is `pr-<number>`, the
+reviewed branch with `-` for every other character (`feature-login`), or `commit-<short id>`. If that file exists, ask
+whether to replace it or make a new version, which is `BASIC-<YYYYMMDD>-<HHMMSS>.md`. Never overwrite it without asking:
 
 ```markdown
 # Seneed review (basic mode)

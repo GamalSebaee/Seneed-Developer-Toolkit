@@ -65,7 +65,7 @@ The agent then:
 2. checks each file against each rule: names, folders, layers, secrets and broken files;
 3. looks for deeper problems in architecture, security, performance and business rules;
 4. looks up every problem in your code again, and removes any it can't find;
-5. saves a report in `.seneed/reports/reviews/`, in a file whose name starts with `BASIC-`.
+5. saves a report in `.seneed/reports/reviews/<pull request or branch>/`, in a file whose name starts with `BASIC-`.
 
 A problem in the report looks like this:
 

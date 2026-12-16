@@ -6,7 +6,7 @@
 // Usage: node tests/evaluation/run-eval.mjs [--out tests/evaluation/results/latest.json]
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempProject, initApproved, cli, read, write, git, cleanup, FLUTTER_EXAMPLE, REPO_ROOT } from '../helpers.mjs';
+import { tempProject, initApproved, cli, read, write, git, cleanup, FLUTTER_EXAMPLE, REPO_ROOT, latestReview } from '../helpers.mjs';
 
 const { cases } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'tests/evaluation/cases.json'), 'utf8'));
 const outArg = process.argv.indexOf('--out');
@@ -26,7 +26,7 @@ for (const c of cases) {
     const t0 = Date.now();
     const r = cli(dir, ['review', ...c.review, '--deterministic-only']);
     const duration = Date.now() - t0;
-    const report = JSON.parse(read(dir, '.seneed/reports/reviews/latest.json'));
+    const report = latestReview(dir);
     const found = report.findings.map((f) => ({ rule: f.rule_id, file: f.file }));
     const key = (x) => `${x.rule}|${x.file}`;
     const foundKeys = found.map(key);

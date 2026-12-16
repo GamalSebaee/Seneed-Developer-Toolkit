@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIXTURES, FLUTTER_EXAMPLE, tempProject, cleanup, cli, write, read, commitAll } from '../helpers.mjs';
+import { FIXTURES, FLUTTER_EXAMPLE, tempProject, cleanup, cli, write, read, commitAll, latestReview } from '../helpers.mjs';
 import { translationGroups, translationGaps } from '../../plugins/seneed/core/utilities/translations.mjs';
 
 const review = (dir, ...args) => {
   cli(dir, ['review', ...args, '--deterministic-only']);
-  return JSON.parse(read(dir, '.seneed/reports/reviews/latest.json')).findings;
+  return latestReview(dir).findings;
 };
 const rules = (findings, file) => findings.filter((f) => f.file.endsWith(file)).map((f) => f.rule_id).sort();
 

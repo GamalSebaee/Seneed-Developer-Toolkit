@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findReview, reportPaths } from '../plugins/seneed/modules/review/report-store.mjs';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugins', 'seneed');
@@ -51,9 +52,12 @@ export function commitAll(dir, message = 'change') {
   git(dir, 'commit', '-q', '-m', message);
 }
 
-/** Runs the CLI with --json and returns { code, json, stdout, stderr }. */
+/** The last review that was written. */
+export const latestReview = (dir) => JSON.parse(read(dir, reportPaths(findReview(dir)).json));
+
+/** Runs the CLI with --json and returns { code, json, stdout, stderr }. As in CI, a second review never asks. */
 export function cli(cwd, args, { env = {} } = {}) {
-  const r = spawnSync(process.execPath, [CLI, ...args, '--json'], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+  const r = spawnSync(process.execPath, [CLI, ...args, '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: 'true', ...env } });
   let json = null;
   try {
     json = JSON.parse(r.stdout);

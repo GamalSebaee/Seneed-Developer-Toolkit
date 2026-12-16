@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempProject, cli, read, write, git, commitAll, initApproved, cleanup, FLUTTER_EXAMPLE } from '../helpers.mjs';
+import { tempProject, cli, read, write, git, commitAll, initApproved, cleanup, FLUTTER_EXAMPLE, latestReview } from '../helpers.mjs';
 
 const byRule = (r, id) => r.json.findings.filter((f) => f.rule === id);
-const report = (dir) => JSON.parse(read(dir, '.seneed/reports/reviews/latest.json'));
+const report = (dir) => latestReview(dir);
 
 test('spec scenario: CustomerListScreen / CustomerManager / CustomerRepo naming violations', () => {
   const dir = tempProject(FLUTTER_EXAMPLE);
@@ -93,7 +93,7 @@ test('sensitive files and hard-coded secrets are reported, and secrets never rea
     assert.ok(sec.some((s) => s.startsWith('COMMON-SEC-001:lib/core/network/keys.dart:1')), sec.join('\n'));
     assert.ok(sec.some((s) => s.includes('android/key.properties')), 'keystore properties flagged');
     assert.ok(sec.some((s) => s.includes('config/.env') && !s.includes('.example')), '.env flagged, .env.example not');
-    const raw = read(dir, '.seneed/reports/reviews/latest.json') + read(dir, r.json.reports.markdown);
+    const raw = read(dir, r.json.reports.json) + read(dir, r.json.reports.markdown);
     assert.ok(!raw.includes(fakeKey), 'secret value redacted from reports');
     assert.ok(r.json.findings.some((f) => f.severity === 'critical'));
   } finally {

@@ -32,7 +32,7 @@ for (const c of cases.filter((x) => !only || x.id === only)) {
     const t0 = Date.now();
     const r = claude(dir, `/seneed:review ${c.review.join(' ')}`.trim());
     const reports = path.join(dir, '.seneed/reports/reviews');
-    const file = fs.existsSync(reports) ? fs.readdirSync(reports).find((f) => f.startsWith('BASIC-')) : null;
+    const file = fs.existsSync(reports) ? fs.readdirSync(reports, { recursive: true }).map(String).find((f) => /(^|[\\/])BASIC-/.test(f) && !f.endsWith('-report.md')) : null;
     if (!file) {
       console.error(`${c.id}: no basic-mode report (exit ${r.status}).\n${(r.stdout + r.stderr).slice(-800)}`);
       process.exitCode = 2;

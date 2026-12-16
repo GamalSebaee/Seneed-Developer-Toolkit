@@ -32,6 +32,6 @@ export function nowIso() {
 export function makeId(prefix) {
   const d = new Date();
   const stamp = d.toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
-  const rand = Math.random().toString(36).slice(2, 6);
+  const rand = Math.random().toString(36).slice(2, 6).padEnd(4, '0');
   return `${prefix}-${stamp}-${rand}`;
 }

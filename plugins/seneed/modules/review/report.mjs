@@ -1,11 +1,11 @@
 // Review report assembly: status, recommendation, summary, JSON + Markdown output.
 import path from 'node:path';
 import { writeInside } from '../../core/utilities/fs.mjs';
-import { KNOWLEDGE_DIR, SEVERITIES } from '../../core/utilities/toolkit.mjs';
+import { SEVERITIES } from '../../core/utilities/toolkit.mjs';
+import { reportPaths, removeOldCopies } from './report-store.mjs';
 import { renderHumanReport } from './human-report.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 
-const REPORT_DIR = `${KNOWLEDGE_DIR}/reports/reviews`;
 const BENIGN_SKIP = /(disabled|not requested|No .+ in scope|dry run)/i;
 
 export function computeSummary(report) {
@@ -52,26 +52,12 @@ export function writeReport(projectRoot, report) {
   }
   const json = JSON.stringify(report, null, 2) + '\n';
   const md = renderMarkdown(report);
-  const files = [`${REPORT_DIR}/${report.review_id}.json`, `${REPORT_DIR}/${report.review_id}.md`, humanReportFile(report.review_id), `${REPORT_DIR}/latest.json`, `${REPORT_DIR}/latest.md`, humanReportFile('latest')];
-  const human = renderHumanReport(report, { fullReport: `${report.review_id}.md`, benignSkip: BENIGN_SKIP });
-  writeInside(projectRoot, files[0], json);
-  writeInside(projectRoot, files[1], md);
-  writeInside(projectRoot, files[2], human);
-  writeInside(projectRoot, files[3], json);
-  writeInside(projectRoot, files[4], md);
-  writeInside(projectRoot, files[5], human);
-  return files.slice(0, 3);
-}
-
-/** The report for people. The other Markdown file keeps the technical details. */
-export const humanReportFile = (id) => `${REPORT_DIR}/${id}-report.md`;
-
-export function reportFiles(id) {
-  return [`${REPORT_DIR}/${id}.json`, `${REPORT_DIR}/${id}.md`, humanReportFile(id)];
-}
-
-export function reportPath(projectRoot, id) {
-  return path.join(projectRoot, REPORT_DIR, `${id}.json`);
+  const files = reportPaths(report.review_id);
+  writeInside(projectRoot, files.json, json);
+  writeInside(projectRoot, files.markdown, md);
+  writeInside(projectRoot, files.human, renderHumanReport(report, { fullReport: path.posix.basename(files.markdown), benignSkip: BENIGN_SKIP }));
+  removeOldCopies(projectRoot);
+  return Object.values(files);
 }
 
 const REC = {

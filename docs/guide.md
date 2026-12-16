@@ -17,14 +17,14 @@ Each part of this page is one job, with real examples. These pages use the Claud
 **2. Read the result.** Here someone renamed a screen and used a data source directly in a BLoC:
 
 ```
-Review REV-20261215-140554-eaq7: changes required
+Review feature-login.REV-20261215: changes required
 Files reviewed 2/2 | critical 0 high 2 medium 2 low 0 info 0 | introduced 4, pre-existing 0
   FIND-001 HIGH     .../pages/CustomerListScreen.dart    Inconsistent rename
   FIND-002 HIGH     .../bloc/order_bloc.dart:1           Forbidden dependency: presentation → data_sources
   FIND-003 MEDIUM   .../pages/CustomerListScreen.dart    File naming convention violation
   FIND-004 MEDIUM   .../pages/CustomerListScreen.dart:3  Missing required "_page.dart" suffix for a screen
-Report to read: .seneed/reports/reviews/REV-20261215-140554-eaq7-report.md
-Full details: .seneed/reports/reviews/REV-20261215-140554-eaq7.md
+Report to read: .seneed/reports/reviews/feature-login/REV-20261215-report.md
+Full details: .seneed/reports/reviews/feature-login/REV-20261215.md
 ```
 
 | You see | It means |

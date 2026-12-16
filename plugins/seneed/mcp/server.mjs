@@ -108,6 +108,9 @@ function writeCacheJson(projectRoot, rel, value) {
 
 // Text that tells the agent what to do next, attached to results that need an AI step.
 function nextSteps(tool, json) {
+  if (tool === 'seneed_review' && json?.kind === 'existing_report') {
+    return 'NEXT: ask the user: replace the report, or make a new version? Then call seneed_review again with the same arguments and existing_report. Never choose for the user.';
+  }
   if (tool === 'seneed_review' && json?.status === 'choice_needed') {
     return 'NEXT: show the options as a short numbered list and ask which one. Then call seneed_review again with the scope, target and against from the arguments of that option. Never choose for the user.';
   }
@@ -201,9 +204,10 @@ const TOOLS = [
       filters: { type: 'array', items: { type: 'string', enum: ['style', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'translations'] } },
       min_severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low', 'info'] },
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
+      existing_report: { type: 'string', enum: ['replace', 'new_version'], description: 'Only after the user chose: what to do with a report of the same thing from today.' },
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only)],
+    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('replace', a.existing_report === 'replace'), ...flag('new-version', a.existing_report === 'new_version')],
   },
   {
     name: 'seneed_review_submit',
@@ -225,7 +229,7 @@ const TOOLS = [
   {
     name: 'seneed_report',
     description: 'Read a review report (Markdown) by id, or the latest one.',
-    inputSchema: schema({ id: { type: 'string', description: 'Review id; default latest.' } }),
+    inputSchema: schema({ id: { type: 'string', description: 'Review id, a folder such as pr-42 for its newest review, or latest (default).' } }),
     annotations: READ,
     args: (a) => ['report', str(a.id) ?? 'latest'],
   },

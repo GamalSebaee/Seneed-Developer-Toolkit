@@ -69,7 +69,7 @@ run something different instead.
   ids, always in quotes. Use the Grep and Read tools to look for code.
 - **Never print a secret.** Show the first four characters and `***`.
 - **Do not write files that belong to the engine**: `.seneed/index/`, `.seneed/api/`,
-  `.seneed/review-baseline.json` and `.seneed/reports/reviews/latest.*`.
+  `.seneed/review-baseline.json` and `.seneed/reports/reviews/*/REV-*`.
 
 Files written in basic mode use the same format as full mode. When Node.js is installed later, every
 command switches to full mode by itself and uses the same approved standards.

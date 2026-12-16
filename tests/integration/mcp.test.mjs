@@ -84,9 +84,14 @@ test('mcp: missing tests, upgrade plans, release checks and review targets', asy
     commitAll(dir);
     const last = await run('seneed_review', { scope: 'last', target: '1', deterministic_only: true });
     assert.equal(last.json.scope, 'compare', last.text);
-    const pair = await run('seneed_review', { scope: 'compare', target: 'HEAD~1', against: 'HEAD', filters: ['style'], deterministic_only: true });
+    const compare = { scope: 'compare', target: 'HEAD~1', against: 'HEAD', filters: ['style'], deterministic_only: true };
+    if (!process.env.CI) {
+      const again = await run('seneed_review', compare);
+      assert.deepEqual([again.isError, again.json.kind], [false, 'existing_report'], 'the second review of a day asks');
+    }
+    const pair = await run('seneed_review', { ...compare, existing_report: 'new_version' });
     assert.deepEqual(pair.json.scope_details, { from: 'HEAD~1', to: 'HEAD' });
-    const branch = await run('seneed_review', { scope: 'branch', target: 'HEAD', against: 'HEAD~1', deterministic_only: true });
+    const branch = await run('seneed_review', { scope: 'branch', target: 'HEAD', against: 'HEAD~1', deterministic_only: true, existing_report: 'replace' });
     assert.deepEqual(branch.json.scope_details, { base_branch: 'HEAD~1', branch: 'HEAD' });
   } finally {
     await s.close();
@@ -165,7 +170,7 @@ test('mcp: review AI phase from any agent: pending, instructions, submit, valida
       ],
     });
     assert.equal(submit.isError, false, submit.text);
-    const report = JSON.parse(read(dir, `.seneed/reports/reviews/${r.json.review_id}.json`));
+    const report = JSON.parse(read(dir, r.json.reports.json));
     assert.ok(report.findings.some((x) => x.title === 'Hard-coded text'), 'finding with real evidence merged');
     assert.ok(!report.findings.some((x) => x.title === 'Token logged'), 'fabricated evidence rejected');
     assert.equal(fs.readdirSync(path.join(dir, '.seneed/cache/reviews', r.json.review_id)).filter((x) => x.endsWith('.json') && x !== 'context.json').length, 2);

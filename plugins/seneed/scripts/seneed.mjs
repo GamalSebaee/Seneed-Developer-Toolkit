@@ -18,6 +18,7 @@ import { exitAfterOutput, ExitRequest } from '../core/utilities/exit.mjs';
 import { YAML } from './vendor/deps.mjs';
 import { runGit, isGitAvailable, repoPrefix } from '../core/git/git.mjs';
 import { isGhAvailable } from '../core/git/github.mjs';
+import { findReview, reportPaths } from '../modules/review/report-store.mjs';
 import { findTool } from '../core/execution/tools.mjs';
 
 const argv = process.argv.slice(2);
@@ -99,7 +100,7 @@ async function baselineCommand(projectRoot, r, reg) {
   const { BASELINE_PATH, buildBaseline } = await import('../modules/review/baseline.mjs');
   if (exists(path.join(projectRoot, BASELINE_PATH)) && !r.flags.force) fail(`${BASELINE_PATH} already exists. Replacing it also accepts every issue added since: pass --force to do that.`, 1);
   const flags = { 'deterministic-only': true, 'min-severity': 'info', 'no-baseline': true };
-  const { report, isMandatory } = await runReview({ projectRoot, registry: reg, route: { operation: 'all', params: {}, filters: [], flags }, op: new Operation('review', ['all']), maxFilesOverride: Infinity });
+  const { report, isMandatory } = await runReview({ projectRoot, registry: reg, route: { operation: 'all', params: {}, filters: [], flags: { ...flags, 'new-version': true } }, op: new Operation('review', ['all']), maxFilesOverride: Infinity });
   const { doc, excluded } = buildBaseline(report.findings, isMandatory);
   writeInside(projectRoot, BASELINE_PATH, JSON.stringify(doc, null, 2) + '\n');
   const skipped = report.skipped_checks.filter((c) => !/disabled/i.test(c.reason ?? ''));
@@ -280,7 +281,7 @@ function reviewSummary(report, contextBundle) {
     limitations: report.limitations,
     ai_review: report.ai_review,
     context_bundle: contextBundle,
-    reports: { json: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.json`, markdown: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.md`, human: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}-report.md` },
+    reports: reportPaths(report.review_id),
   };
 }
 
@@ -326,9 +327,9 @@ async function main() {
       else if (args[i] === '--input') inputs.push(args[++i]);
     }
     if (!inputs.length) fail('Give at least one --input file with agent findings.', 1);
-    const dir = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews');
-    const reportFile = reportArg.endsWith('.json') ? path.resolve(projectRoot, reportArg) : path.join(dir, `${reportArg}.json`);
-    if (!exists(reportFile)) fail(`Review report not found: ${reportFile}`, 1);
+    const found = reportArg.endsWith('.json') ? null : findReview(projectRoot, reportArg);
+    const reportFile = found ? path.join(projectRoot, reportPaths(found).json) : path.resolve(projectRoot, reportArg);
+    if (!exists(reportFile) || !reportFile.endsWith('.json')) fail(`Review report not found: ${reportArg}`, 1);
     const payloads = [];
     for (const f of inputs) {
       let data;
@@ -430,7 +431,7 @@ async function main() {
   }
 
   if (command === 'report') {
-    const usage = 'Usage: seneed report [id|latest] [--format markdown|sarif|annotations] [--output <file>]';
+    const usage = 'Usage: seneed report [id|folder|latest] [--format markdown|sarif|annotations] [--output <file>]';
     let id = 'latest';
     let format = 'markdown';
     let output = null;
@@ -444,9 +445,10 @@ async function main() {
       else id = rest[i];
     }
     if (!['markdown', 'sarif', 'annotations'].includes(format)) fail(usage, 1);
-    if (!/^[\w.-]+$/.test(id)) fail(`Invalid report id "${id}".`, 1);
-    const p = path.join(projectRoot, KNOWLEDGE_DIR, 'reports', 'reviews', `${id}.${format === 'markdown' ? 'md' : 'json'}`);
-    if (!exists(p)) fail(`No report ${id}.`, 1);
+    if (!/^[\w-]+([./\\][\w-]+)?$/.test(id)) fail(`Invalid report id "${id}".`, 1);
+    const found = findReview(projectRoot, id);
+    const p = found && path.join(projectRoot, reportPaths(found)[format === 'markdown' ? 'markdown' : 'json']);
+    if (!p || !exists(p)) fail(`No report ${id}.`, 1);
     let text = fs.readFileSync(p, 'utf8');
     if (format !== 'markdown') {
       const { toSarif, toAnnotations } = await import('../modules/review/formats.mjs');
@@ -629,7 +631,8 @@ async function main() {
       const { report, contextBundle, choice } = await runReview({ projectRoot, registry: reg, route: r, op });
       if (choice) {
         const extra = [...r.filters, ...Object.entries(r.flags).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`))].join(' ');
-        const options = choice.options.map((o) => ({ ...o, arguments: [o.arguments, extra].filter(Boolean).join(' ') }));
+        const given = rest.map((a) => (/\s/.test(a) && rest.length > 1 ? `"${a}"` : a)).join(' ');
+        const options = choice.options.map(({ flag, ...o }) => ({ ...o, arguments: (flag ? [given, `--${flag}`] : [o.arguments, extra]).filter(Boolean).join(' ') }));
         const list = options.map((o, i) => `  ${i + 1}. ${o.label}${o.detail ? `\n     ${o.detail}` : ''}\n     seneed review ${o.arguments}`);
         print({ status: 'choice_needed', ...choice, options }, [choice.message, ...list, ...(choice.more ? [`  ... ${choice.more} more. Name one: review pr <number>, or review branch <name>`] : []), ...choice.notes.map((n) => `  note: ${n}`)].join('\n'));
         // Nothing was reviewed: a CI gate must not pass.

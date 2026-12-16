@@ -15,12 +15,13 @@ import { makeProjectContext, detectComponents, componentFor } from '../../core/p
 import { loadConfig, loadStandards, fsReader, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
 import { SENSITIVE_FILE_GLOBS, redact } from '../../core/utilities/redact.mjs';
-import { makeId, SEVERITY_RANK, severityAtLeast, KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
+import { SEVERITY_RANK, severityAtLeast, KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
 import { COMMANDS } from '../../core/registry/commands.mjs';
 import { loadFeatures, indexStatus } from '../project-intelligence/scan.mjs';
 import { selectAgents } from './agents.mjs';
 import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
-import { finalizeReport, writeReport, reportFiles } from './report.mjs';
+import { finalizeReport, writeReport } from './report.mjs';
+import { reportFolder, todaysReview, newReviewId, reportPaths } from './report-store.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
 
 const DIFF_SCOPES = new Set(['local', 'staged', 'work', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since']);
@@ -207,6 +208,32 @@ export function numberFindings(findings) {
   return findings;
 }
 
+/** Nobody can answer in a pipeline: there, an earlier report is always kept. */
+const canAsk = (flags) => !flags['fail-on'] && !/^(1|true)$/i.test(process.env.CI ?? '');
+
+/** The id of this review, or a question when a review of the same thing was already saved today. */
+function chooseReviewId(projectRoot, changeSet, flags) {
+  const folder = reportFolder(projectRoot, changeSet);
+  const today = todaysReview(projectRoot, folder);
+  if (!today) return { id: newReviewId(projectRoot, folder) };
+  if (flags.replace) return { id: today, replaced: true };
+  if (flags['new-version'] || !canAsk(flags)) return { id: newReviewId(projectRoot, folder) };
+  const file = reportPaths(today).human;
+  return {
+    choice: {
+      kind: 'existing_report',
+      message: `You already reviewed ${folder} today. Replace that report, or keep it and make a new version?`,
+      existing: file,
+      options: [
+        { label: 'Make a new version', detail: 'Keeps the old report. The new file name also has the time.', flag: 'new-version' },
+        { label: 'Replace the report', detail: `Overwrites ${path.posix.basename(file)}, with its .md and .json.`, flag: 'replace' },
+      ],
+      more: 0,
+      notes: [],
+    },
+  };
+}
+
 /** Projects set up earlier have review.default_scope: local. Say so when that leaves commits of the branch out. */
 function leftOutByLocal(projectRoot, config) {
   const g = repoRoot(projectRoot);
@@ -222,7 +249,6 @@ function leftOutByLocal(projectRoot, config) {
  * route: output of core/registry/commands.route('review', ...)
  */
 export async function runReview({ projectRoot, registry, route, op, prRunner, scopeOverride, maxFilesOverride }) {
-  const reviewId = makeId('REV');
   const limitations = [];
   const executed = [];
   const skipped = [];
@@ -269,6 +295,9 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     return cs;
   });
   limitations.push(...changeSet.limitations);
+  // Asked before the checks run, so nobody waits for a review that is then not saved.
+  const target = chooseReviewId(projectRoot, changeSet, route.flags ?? {});
+  if (target.choice) return { choice: target.choice };
   if (detected || changeSet.scope === 'pull_request') {
     const r = changeSet.revisions;
     const commits = r.merge_base ? Number(runGit(projectRoot, ['rev-list', '--count', `${r.merge_base}..${r.head ?? 'HEAD'}`], { allowFail: true }) ?? 0) : null;
@@ -434,7 +463,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
 
   const report = {
     schema_version: 1,
-    review_id: reviewId,
+    review_id: target.id,
     scope: changeSet.scope,
     scope_details: changeSet.details ?? {},
     filters,
@@ -464,12 +493,14 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   if (!DIFF_SCOPES.has(scope.type)) report.limitations.push('This scope has no base revision: findings are not split into introduced and pre-existing (introduced_by_change is null).');
   if (!changes.length) report.limitations.push('No changes found in scope.');
 
+  // Agent results of the replaced review must not be merged into this one.
+  if (target.replaced) fs.rmSync(path.join(projectRoot, KNOWLEDGE_DIR, 'cache/reviews', target.id), { recursive: true, force: true });
   const contextBundle = plan.agents.length ? writeContextBundle({ projectRoot, report, changeSet, registry, techs, components, plan }) : null;
   await op.step('Classify severity and recommendation', async (detail) => {
     finalizeReport(report);
     detail(`${report.status}, ${report.recommendation}`);
   });
-  reportFiles(report.review_id).forEach((f) => op.output(f));
+  Object.values(reportPaths(report.review_id)).forEach((f) => op.output(f));
   if (contextBundle) op.output(contextBundle);
   report.execution = op.finish(report.status === 'skipped' ? 'skipped' : report.status);
   writeReport(projectRoot, report);

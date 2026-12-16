@@ -94,7 +94,7 @@ run something different instead.
   ids, always in quotes. Use the Grep and Read tools to look for code.
 - **Never print a secret.** Show the first four characters and `***`.
 - **Do not write files that belong to the engine**: `.seneed/index/`, `.seneed/api/`,
-  `.seneed/review-baseline.json` and `.seneed/reports/reviews/latest.*`.
+  `.seneed/review-baseline.json` and `.seneed/reports/reviews/*/REV-*`.
 
 Files written in basic mode use the same format as full mode. After installing
 Node.js, run the two commands from "Before the first command": full mode uses the same approved standards.
@@ -412,7 +412,9 @@ row.
 
 ### 6. Write the report
 
-Save it as `.seneed/reports/reviews/BASIC-<YYYYMMDD-HHMMSS>.md`:
+Save it as `.seneed/reports/reviews/<subject>/BASIC-<YYYYMMDD>.md`, with the local date. The subject is `pr-<number>`, the
+reviewed branch with `-` for every other character (`feature-login`), or `commit-<short id>`. If that file exists, ask
+whether to replace it or make a new version, which is `BASIC-<YYYYMMDD>-<HHMMSS>.md`. Never overwrite it without asking:
 
 ```markdown
 # Seneed review (basic mode)

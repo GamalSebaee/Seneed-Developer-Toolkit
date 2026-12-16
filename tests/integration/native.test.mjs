@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIXTURES, tempProject, cleanup, cli, write, read, commitAll } from '../helpers.mjs';
+import { FIXTURES, tempProject, cleanup, cli, write, read, commitAll, latestReview } from '../helpers.mjs';
 
 const json = (dir, f) => JSON.parse(read(dir, `.seneed/index/${f}.json`));
 const endpoints = (dir) => json(dir, 'api').endpoints;
@@ -13,8 +13,7 @@ const screens = (dir) => Object.fromEntries(json(dir, 'ui').apps.flatMap((a) => 
 const opens = (s) => s.opens.map((o) => o.screen).sort();
 const review = (dir) => {
   const r = cli(dir, ['review', '--deterministic-only']);
-  const id = fs.readdirSync(path.join(dir, '.seneed/reports/reviews')).filter((f) => f.endsWith('.json')).sort().at(-1);
-  return { ...r, findings: JSON.parse(read(dir, `.seneed/reports/reviews/${id}`)).findings };
+  return { ...r, findings: latestReview(dir).findings };
 };
 const rules = (findings, file) => findings.filter((f) => f.file.endsWith(file)).map((f) => f.rule_id).sort();
 

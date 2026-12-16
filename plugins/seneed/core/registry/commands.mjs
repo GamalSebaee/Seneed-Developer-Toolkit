@@ -257,6 +257,7 @@ function expandReview(tokens) {
 function routeReview(given, flags) {
   const tokens = expandReview(given);
   const spec = COMMANDS.review;
+  if (flags.replace && flags['new-version']) return error('review', 'Use --replace or --new-version, not both.');
   // A mistyped severity must not turn a CI gate into one that always passes.
   for (const k of ['fail-on', 'min-severity']) {
     if (flags[k] !== undefined && !SEVERITIES.includes(flags[k])) return error('review', `--${k} must be one of: ${SEVERITIES.join(', ')}${flags[k] === true ? '' : ` (got "${flags[k]}")`}.`);

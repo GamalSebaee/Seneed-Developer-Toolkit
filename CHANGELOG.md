@@ -9,8 +9,11 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - `/seneed:review` finds the branches by itself (`auto`, the new default): the open pull request and its own target, whatever
   branch you are on, or your branch and its closest base. With several possible changes it shows a list to pick from.
   Projects that already have `review.default_scope: local` keep it until you change it.
-- A review report for people, `<id>-report.md`: decision, summary, every issue with its impact and solution, questions to
+- A review report for people, `REV-<date>-report.md`: decision, summary, every issue with its impact and solution, questions to
   discuss and next steps. The `.json` and `.md` reports stay.
+- Review reports have a folder for each pull request, branch or commit: `pr-42/REV-20261216-report.md`. A second review on the
+  same day asks whether to replace the report or make a new version with the time in its name (`--replace`, `--new-version`).
+  The `latest.*` copies are gone: use `seneed report latest`, or `seneed report pr-42` for the newest one of a folder.
 - `/seneed:test`: classes with logic, screens and documented business rules that no test names, where each test belongs,
   and a workflow to write the ones you choose.
 - `/seneed:upgrade`: plans an upgrade of the Android target SDK, Android Gradle plugin, Kotlin, iOS SDK, Swift or Flutter. It

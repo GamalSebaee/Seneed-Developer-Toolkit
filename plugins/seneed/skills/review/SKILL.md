@@ -51,6 +51,8 @@ branches, or post anything to GitHub.
    - `status: "choice_needed"`: several changes are possible. Show `message` and the `options` (label and
      detail) as a short numbered list, or with your question tool, and let the developer pick. Then run this step
      again with the `arguments` of that option. Never pick for them.
+     With `kind: "existing_report"`, the same pull request or branch was already reviewed today: ask whether to replace
+     that report or make a new version. Add `--replace` or `--new-version` yourself only when the developer already said so.
    - `scope_details.detected` says which branches were chosen and why. Tell the developer in one line, before
      the findings. When `confirmed` is false the target is a guess: say so, and that they can name another one with
      `branch <name> against <target>`.
@@ -68,7 +70,7 @@ branches, or post anything to GitHub.
 4. **Report concisely**: recommendation and status; introduced defects first
    (`FIND-id`, severity, `file:line`, title, fix); counts of risks, clarifications and
    pre-existing issues; skipped checks and limitations; then the report made for the human reviewer
-   (`reports.human`), as a link. Mention `reports.markdown` only for the technical details. If `standards_changes` is non-empty, say the change edits approved
+   (`reports.human`), as a link: each pull request or branch has its own folder. Mention `reports.markdown` only for the technical details. If `standards_changes` is non-empty, say the change edits approved
    standards and that those edits were not applied to this review.
 
 If the user asks to fix findings afterwards, treat that as a new request: Seneed reviews never fix

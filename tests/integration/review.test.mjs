@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempProject, cli, read, write, git, commitAll, initApproved, rules, cleanup, FLUTTER_EXAMPLE, REPO_ROOT } from '../helpers.mjs';
+import { tempProject, cli, read, write, git, commitAll, initApproved, rules, cleanup, FLUTTER_EXAMPLE, REPO_ROOT, latestReview } from '../helpers.mjs';
 import { validate } from '../../plugins/seneed/core/validation/schemas.mjs';
 import { loadRegistry } from '../../plugins/seneed/core/registry/registry.mjs';
 import { route } from '../../plugins/seneed/core/registry/commands.mjs';
 import { runReview } from '../../plugins/seneed/modules/review/engine.mjs';
 import { Operation } from '../../plugins/seneed/core/execution/operation.mjs';
 
-const latest = (dir) => JSON.parse(read(dir, '.seneed/reports/reviews/latest.json'));
+const latest = (dir) => latestReview(dir);
 
 test('local review of a clean change set reports no blocking issues and writes valid reports', () => {
   const dir = tempProject(FLUTTER_EXAMPLE);

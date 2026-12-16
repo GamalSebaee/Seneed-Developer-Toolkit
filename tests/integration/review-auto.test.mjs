@@ -1,12 +1,15 @@
 // "/seneed:review" finds the pull request or branch by itself, and writes a report for people.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { FLUTTER_EXAMPLE, tempProject, cleanup, cli, read, write, commitAll, git } from '../helpers.mjs';
 import { loadRegistry } from '../../plugins/seneed/core/registry/registry.mjs';
 import { route } from '../../plugins/seneed/core/registry/commands.mjs';
 import { Operation } from '../../plugins/seneed/core/execution/operation.mjs';
 import { runReview } from '../../plugins/seneed/modules/review/engine.mjs';
 import { detectReviewTarget } from '../../plugins/seneed/core/git/detect.mjs';
+import { reportFolder } from '../../plugins/seneed/modules/review/report-store.mjs';
 import { validate } from '../../plugins/seneed/core/validation/schemas.mjs';
 
 const file = (n) => `lib/features/orders/presentation/widgets/${n}.dart`;
@@ -40,7 +43,8 @@ test('on main, the open pull request is reviewed against its own target, not aga
     assert.deepEqual(paths(report), ['LoginTile.dart'], 'nothing that is only in dev');
     assert.ok(validate('report', report).valid, validate('report', report).errors.join('\n'));
     assert.equal(git(dir, 'branch', '--show-current').trim(), 'main');
-    const md = read(dir, `.seneed/reports/reviews/${report.review_id}-report.md`);
+    assert.match(report.review_id, /^pr-4\.REV-\d{8}$/);
+    const md = read(dir, `.seneed/reports/reviews/${report.review_id.replace('.', '/')}-report.md`);
     assert.match(md, /^# Code review: Pull request #4: `feature\/login` → `dev`/);
   } finally {
     cleanup(dir);
@@ -129,6 +133,87 @@ test('a choice does not pass a CI gate, and keeps filters; an older "local" sett
   }
 });
 
+test('each pull request, branch or commit has its own folder, with a file for each day', () => {
+  const dir = gitFlow();
+  const id = (...args) => cli(dir, ['review', ...args, 'style', '--deterministic-only']).json.review_id.split('.')[0];
+  try {
+    assert.equal(id('branch', 'feature/login'), 'feature-login');
+    assert.equal(id('compare', 'main', 'dev'), 'dev');
+    assert.equal(id('commit', 'dev'), `commit-${sha(dir, 'dev').slice(0, 7)}`);
+    assert.equal(id('local'), 'main');
+    assert.equal(id('file', 'lib/main.dart'), 'file-lib-main-dart', 'never in the way of the branch');
+    git(dir, 'checkout', '-q', '-b', 'ميزة');
+    assert.match(id('local'), /^branch-[a-f0-9]{6}$/);
+    assert.match(reportFolder(dir, { scope: 'branch', details: { branch: 'con' } }), /^con-[a-f0-9]{6}$/, 'Windows cannot make a folder named con');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a second review on the same day asks: replace, or a new version', async (t) => {
+  const dir = gitFlow();
+  const at = (d, h) => t.mock.timers.setTime(new Date(2026, 0, d, h, 4, 5).getTime());
+  const ci = process.env.CI;
+  delete process.env.CI;
+  t.mock.timers.enable({ apis: ['Date'] });
+  const prs = [prOf(dir, 4, 'feature/login', 'dev'), prOf(dir, 5, 'dev', 'main')];
+  const registry = await loadRegistry();
+  const run = async (n, flags = {}) => runReview({ projectRoot: dir, registry, route: { ...route('review', `pr ${n}`), flags: { 'deterministic-only': true, ...flags } }, op: new Operation('review', []), prRunner: gh(prs) });
+  const files = (d) => fs.readdirSync(path.join(dir, '.seneed/reports/reviews', d)).sort();
+  try {
+    at(2, 3);
+    assert.equal((await run(4)).report.review_id, 'pr-4.REV-20260102');
+    assert.deepEqual(files('pr-4'), ['REV-20260102-report.md', 'REV-20260102.json', 'REV-20260102.md']);
+    assert.equal((await run(5)).report.review_id, 'pr-5.REV-20260102', 'another pull request is never asked about');
+
+    at(2, 9);
+    const before = read(dir, '.seneed/reports/reviews/pr-4/REV-20260102.json');
+    const { choice, report } = await run(4);
+    assert.equal(report, undefined);
+    assert.deepEqual([choice.kind, choice.options.map((o) => o.flag)], ['existing_report', ['new-version', 'replace']]);
+    assert.equal(read(dir, '.seneed/reports/reviews/pr-4/REV-20260102.json'), before, 'asking changes nothing');
+
+    write(dir, '.seneed/cache/reviews/pr-4.REV-20260102/old.json', '{}');
+    assert.equal((await run(4, { replace: true })).report.review_id, 'pr-4.REV-20260102');
+    assert.equal(files('pr-4').length, 3);
+    assert.notEqual(read(dir, '.seneed/reports/reviews/pr-4/REV-20260102.json'), before);
+    assert.ok(!fs.existsSync(path.join(dir, '.seneed/cache/reviews/pr-4.REV-20260102/old.json')), 'old agent results are gone');
+
+    assert.equal((await run(4, { 'new-version': true })).report.review_id, 'pr-4.REV-20260102-090405');
+    assert.equal((await run(4, { 'fail-on': 'high' })).report.review_id, 'pr-4.REV-20260102-090405-2', 'a pipeline cannot answer');
+    at(3, 9);
+    assert.equal((await run(4)).report.review_id, 'pr-4.REV-20260103', 'a new day, a new file, no question');
+  } finally {
+    if (ci !== undefined) process.env.CI = ci;
+    cleanup(dir);
+  }
+});
+
+test('the question names the same command; reports open by folder; old "latest" copies are removed', () => {
+  const dir = gitFlow();
+  const ask = { env: { CI: '' } };
+  try {
+    const args = ['review', 'branch', 'feature/login', 'against', 'dev', 'style', '--deterministic-only'];
+    const first = cli(dir, args, ask).json;
+    const again = cli(dir, args, ask);
+    assert.deepEqual([again.code, again.json.status], [0, 'choice_needed']);
+    assert.equal(again.json.options[1].arguments, 'branch feature/login against dev style --deterministic-only --replace');
+    assert.equal(cli(dir, [...args, '--replace', '--new-version'], ask).json.status, 'error');
+
+    const reviews = '.seneed/reports/reviews';
+    const text = read(dir, first.reports.json);
+    write(dir, `${reviews}/REV-20250101-000000-abcd.json`, text.replaceAll(first.review_id, 'REV-20250101-000000-abcd'));
+    write(dir, `${reviews}/latest.json`, text.replaceAll(first.review_id, 'REV-20250101-000000-abcd'));
+    write(dir, `${reviews}/latest.md`, 'old');
+    const second = cli(dir, [...args, '--new-version'], ask).json;
+    assert.deepEqual(fs.readdirSync(path.join(dir, reviews)).sort(), ['REV-20250101-000000-abcd.json', 'feature-login'], 'older reviews stay');
+    for (const name of ['latest', 'feature-login', second.review_id, second.review_id.replace('.', '/')]) assert.ok(cli(dir, ['report', name]).stdout.includes(`# Seneed Review ${second.review_id}`), name);
+    assert.equal(cli(dir, ['report', '../../config']).code, 1);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('the human report: decision, issues with solutions, questions, next steps and what was not checked', () => {
   const dir = gitFlow();
   try {
@@ -150,7 +235,6 @@ test('the human report: decision, issues with solutions, questions, next steps a
     assert.equal(m.merge.accepted, 2, JSON.stringify(m.merge));
     const md = read(dir, m.reports.human);
     for (const part of ['⛔ Fix 1 issue before merging', 'Adds login and saves the session.', 'Token saved as plain text \\| List&lt;String&gt;', '**Why it matters:** Someone with the device', "**Suggested**\n\n```dart\nawait secureStorage", '**Option B:** Log in again: safer', '## ✅ Final recommendation', '1. **Fix issue 1** before merging.', '## Not checked, and good to know']) assert.ok(md.includes(part), `${part}\n---\n${md}`);
-    assert.equal(read(dir, '.seneed/reports/reviews/latest-report.md'), md);
     assert.match(read(dir, m.reports.markdown), /^# Seneed Review/, 'the full report stays');
   } finally {
     cleanup(dir);

@@ -65,10 +65,11 @@ Filters (combinable): `style`, `architecture`, `business`, `security`, `performa
 
 Flags: `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
 (CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
-known issues in `.seneed/review-baseline.json`). An unknown severity is an error, so a typo cannot
+known issues in `.seneed/review-baseline.json`), `--replace` or `--new-version` (when the same thing was already reviewed
+today; without them Seneed asks, and in CI or with `--fail-on` it makes a new version). An unknown severity is an error, so a typo cannot
 disable a CI gate.
 
-`seneed report [id|latest] --format sarif --output review.sarif` exports a review as SARIF 2.1.0;
+`seneed report [id|folder|latest] --format sarif --output review.sarif` exports a review as SARIF 2.1.0;
 `--format annotations` prints GitHub Actions annotations. Both leave out pre-existing findings.
 
 Without a base revision (feature/file/dir/all), findings have `introduced_by_change: null`.

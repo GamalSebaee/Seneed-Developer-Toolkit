@@ -193,8 +193,23 @@ missing tests. It never changes your code.
   installed and signed in, Seneed finds your open pull requests and their real target. Without it, the target is
   detected from git.
 - **Type:** `/seneed:review`, or *"Review my pull request with Seneed"*.
-- **You get:** a report for the human reviewer, `<id>-report.md`: the decision, a summary, every issue with why it matters
-  and how to solve it, questions to discuss and the next steps. `<id>.md` has all technical details.
+- **You get:** a report for the human reviewer: the decision, a summary, every issue with why it matters and how to solve
+  it, questions to discuss and the next steps.
+
+**Where the reports are.** Each pull request, branch or commit has its own folder in `.seneed/reports/reviews/`:
+
+```
+pr-42/
+  REV-20261216-report.md          the report to read
+  REV-20261216.md                 all technical details
+  REV-20261216.json               the same, for tools
+  REV-20261216-140530-report.md   a second review on the same day (with its .md and .json)
+feature-login/
+  REV-20261217-report.md
+```
+
+When you review the same thing again on the same day, Seneed asks: **replace** the report, or make a **new version** with
+the time in its name. To answer in advance, add `--replace` or `--new-version`. Pipelines and git hooks always make a new version.
 
 **You don't need to name branches.** The branch you are on never decides the target, and Seneed never switches or merges:
 

@@ -43,8 +43,9 @@ Rename `customer_list_page.dart` to `CustomerListScreen.dart`, then:
 The deterministic phase reports the file naming violation, the missing `_page.dart` suffix and
 the inconsistent rename, with evidence and a suggested fix. The AI phase (architecture, security,
 performance, Flutter specialists) runs next. Its findings are validated against the code, then
-merged into the same reports in `.seneed/reports/reviews/`. Read `<id>-report.md`: it has the decision, every issue with
-its solution, and the next steps. `<id>.md` and `.json` have all the details.
+merged into the same reports in `.seneed/reports/reviews/`, in a folder for each pull request or branch. Read the file that ends in
+`-report.md`: it has the decision, every issue with its solution, and the next steps. The other `.md` and the `.json` have
+all the details.
 
 ## 4. Pull requests and branches
 

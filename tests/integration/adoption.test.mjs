@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tempProject, cli, read, write, git, commitAll, initApproved, cleanup, FLUTTER_EXAMPLE, REPO_ROOT } from '../helpers.mjs';
+import { tempProject, cli, read, write, git, commitAll, initApproved, cleanup, FLUTTER_EXAMPLE, REPO_ROOT, latestReview } from '../helpers.mjs';
 import { validate } from '../../plugins/seneed/core/validation/schemas.mjs';
 import { applyBaseline, buildBaseline } from '../../plugins/seneed/modules/review/baseline.mjs';
 import { toAnnotations } from '../../plugins/seneed/modules/review/formats.mjs';
@@ -13,7 +13,7 @@ const BASELINE = '.seneed/review-baseline.json';
 const BLOC = 'lib/features/orders/presentation/bloc/order_bloc.dart';
 const BAD_IMPORT = "import '../../data/datasources/order_remote_data_source.dart';";
 const SECRET = `const apiKey = 'sk_live_${'4eC39HqLyjWDarjtT1zdp7dc'}';\n`;
-const latest = (dir) => JSON.parse(read(dir, '.seneed/reports/reviews/latest.json'));
+const latest = (dir) => latestReview(dir);
 const arch = (json) => json.findings.filter((f) => f.rule === 'FLUTTER-ARCH-001');
 const addBadImport = (dir, p = BLOC) => write(dir, p, `${BAD_IMPORT}\n${read(dir, p)}`);
 
