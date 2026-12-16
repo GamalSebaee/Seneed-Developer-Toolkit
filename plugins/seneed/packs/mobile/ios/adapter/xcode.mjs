@@ -77,7 +77,11 @@ export function readPlatform(ctx, root) {
   const packageIos = [...packages.matchAll(/\.iOS\(\s*(?:\.v(\d+)(?:_(\d+))?|"([\d.]+)")/g)].map((m) => m[3] ?? `${m[1]}.${m[2] ?? 0}`);
   const yamlTarget = [...projects.matchAll(/\bdeploymentTarget:\s*(?:\n\s+iOS:\s*)?["']?([\d.]+)/g), ...projects.matchAll(/\bdeploymentTargets?:\s*\.(?:iOS|multiplatform)\(\s*(?:iOS:\s*|targetVersion:\s*)?"([\d.]+)"/g)].map((m) => m[1]);
   const on = (name) => values(name).some((v) => /^(?:YES|true)$/i.test(v));
+  // Xcode writes the version that last updated the project: LastUpgradeCheck = 2600 is Xcode 26.0. It names its
+  // SDK since Xcode 26; before that, Xcode 16 had the iOS 18 SDK.
+  const xcode = Math.floor(Number(highest(values('LastUpgradeCheck')) ?? 0) / 100);
   const out = {
+    ios_sdk: xcode ? (xcode >= 26 ? String(xcode) : String(xcode + 2)) : null,
     deployment_target: lowest([...values('IPHONEOS_DEPLOYMENT_TARGET'), ...yamlTarget]) ?? lowest([...packageIos, ...podIos]),
     swift_version: highest(values('SWIFT_VERSION')),
     swift_tools_version: highest([...packages.matchAll(/swift-tools-version:\s*([\d.]+)/g)].map((m) => m[1])),

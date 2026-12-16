@@ -80,13 +80,16 @@ List all the skills I can use in my project, and what each one needs first.
 | Skill | What you get | Say this | Needs first |
 |---|---|---|---|
 | **`plan`** | A full plan for a new feature, approved by you | *Use the plan skill for this feature: ...* | Your idea |
-| **`review`** | Problems in your changes, and how to fix them | *Use the review skill to check my changes* | A mobile app that uses git |
-| **`docs`** | Developer, technical, business and onboarding documents | *Use the docs skill to write all the documentation* | A mobile app |
-| **`api`** | A Swagger page, Postman files, and what a new backend breaks | *Use the api skill to create a Swagger page* | A mobile app that calls an API |
-| **`ui`** | Your colors, fonts, styles and every screen | *Use the ui skill to write a full report* | A mobile app |
-| **`init`** | Rules for your project, for you to approve | *Use the init skill to set up my project* | A mobile app |
+| **`review`** | Problems in your changes, a branch, a pull request or a commit | *Use the review skill to check the branch feature/login against develop* | A project that uses git |
+| **`docs`** | Developer, technical, business and onboarding documents | *Use the docs skill to write all the documentation* | A supported project |
+| **`api`** | A Swagger page, Postman files, and where the app does not fit its backend | *Use the api skill to compare the app with the backend in ../server* | A supported project |
+| **`ui`** | Your colors, fonts, styles and screens, and how they differ from Figma | *Use the ui skill to write a full report* | A mobile app |
+| **`test`** | What has no test yet, and the tests you choose | *Use the test skill to find missing tests* | A supported project |
+| **`upgrade`** | A plan for a new SDK or Flutter version, ready to implement | *Use the upgrade skill to plan target SDK 37* | A mobile app |
+| **`release`** | What to fix before you publish the app | *Use the release skill to check the app* | A mobile app |
+| **`init`** | Rules for your project, for you to approve | *Use the init skill to set up my project* | A supported project |
 
-*A mobile app* means Flutter, Android or iOS. `plan` works in any project, also backend and web.
+*A mobile app* means Flutter, Android or iOS. *A supported project* is a mobile app or a Node.js backend. `plan` works in any project.
 
 There are four small helpers too: `config` (settings), `scan` and `sync` (read the project again) and `help`.
 
@@ -157,17 +160,17 @@ Then follow the [short steps for your agent](docs/setup.md#2-connect-your-ai-age
 2. **Your AI agent does the thinking.** It reads the code, asks you questions and explains.
 3. **Seneed checks the agent.** A problem that isn't in your code, or a plan that names a missing file, is refused.
 
-**You stay in control.** Only you approve rules and plans. Reviews never change your code. Your edits in documents are kept.
+**You stay in control.** Only you approve rules and plans. Reviews, upgrade plans and release checks never change your code. Your edits in documents are kept.
 
 ### Supported technologies
 
-| | Flutter | Android | iOS | Backend and web |
-|---|---|---|---|---|
-| `plan` | ✅ | ✅ | ✅ | ✅ Your agent reads the code itself |
-| `review` | ✅ | 🟡 | 🟡 | ❌ |
-| `docs` | ✅ | 🟡 | 🟡 | ❌ |
-| `api` | ✅ | 🟡 | 🟡 | ❌ |
-| `ui` | ✅ | 🟡 | 🟡 | ❌ |
+| | Flutter | Android | iOS | Node.js backend | Other backends, web |
+|---|---|---|---|---|---|
+| `plan` | ✅ | ✅ | ✅ | ✅ | ✅ Your agent reads the code itself |
+| `review`, `docs`, `api` | ✅ | 🟡 | 🟡 | 🟡 | ❌ |
+| `test` | ✅ | ✅ | ✅ | 🟡 | ❌ |
+| `ui` | ✅ | 🟡 | 🟡 | | ❌ |
+| `upgrade`, `release` | ✅ | ✅ | ✅ | ❌ | ❌ |
 
 🟡 Common and modern patterns work: Jetpack Compose, Navigation 3, Ktor, Kotlin Multiplatform, SwiftUI, Observation and Swift packages. [See what is covered](docs/engineering-packs.md#native-android-and-ios-in-detail), or [add your own technology](docs/create-a-pack.md).
 

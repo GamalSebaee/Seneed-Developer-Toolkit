@@ -15,7 +15,7 @@ Seneed saves files in the folders from your settings, without asking. To use ano
 | `/seneed:plan new "cancel order", put it in plans/sprint-5` | `plans/sprint-5/cancel-order` |
 | `/seneed:docs dev always save in documentation` | `documentation`, from now on |
 
-This works for `docs`, `api`, `ui` and `plan`. `/seneed:docs update` and a plan you continue later use the place you chose before.
+This works for `docs`, `api`, `ui`, `plan`, `test`, `upgrade` and `release`. `/seneed:docs update` and a plan you continue later use the place you chose before.
 
 Seneed asks first if the place is outside your project, or if it would replace a file it didn't write.
 
@@ -37,7 +37,7 @@ Use the way you like:
 
 | Setting | What it does | Example |
 |---|---|---|
-| `output.docs`, `output.api`, `output.ui`, `output.plans` | Folders where files are saved | `docs/ui` |
+| `output.docs`, `output.api`, `output.ui`, `output.plans`, `output.tests`, `output.release` | Folders where files are saved | `docs/ui` |
 | `git.base_branch` | Your main branch | `develop` |
 | `review.default_scope` | What `/seneed:review` reviews when you add nothing: `local`, `staged` or `branch` | `branch` |
 | `review.minimum_severity` | Leaves out less important problems | `medium` |

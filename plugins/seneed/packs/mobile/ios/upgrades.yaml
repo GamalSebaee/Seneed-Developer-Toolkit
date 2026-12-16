@@ -1,0 +1,100 @@
+# What changes when an iOS project raises a version. Used by /seneed:upgrade, which only writes a plan.
+targets:
+  - id: ios-sdk
+    name: iOS SDK and Xcode
+    current: ios_sdk
+    reference: https://developer.apple.com/documentation/ios-ipados-release-notes
+    declared:
+      - { files: ["**/*.pbxproj"], find: '\bLastUpgradeCheck\b', raw: true }
+    store_note: The App Store requires Xcode 26 or later with an iOS 26 SDK since 28 April 2026, and a deployment target of iOS 13 or later since 9 September 2026 (https://developer.apple.com/news/upcoming-requirements/).
+    prepare:
+      - Install the new Xcode next to the current one, and update the CI image.
+      - Update third-party packages to versions built for the new SDK.
+    versions:
+      "26":
+        source: https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass
+        changes:
+          - id: design
+            kind: check
+            always: true
+            title: The system controls have a new design
+            fix: 'Build with the new SDK and look at every screen: bars, tab bars, sheets and buttons change. Remove custom backgrounds behind bars.'
+            test: Open every screen in light and dark mode, and with Reduce Transparency on.
+          - id: main-screen
+            kind: cleanup
+            title: Stop using UIScreen.main
+            files: ["**/*.swift"]
+            find: ['\bUIScreen\s*\.\s*main\b']
+            fix: Use the trait collection, or the screen of the window scene.
+            test: Use the app in split view on an iPad.
+            source: https://developer.apple.com/documentation/uikit/uiscreen/main
+      "27":
+        source: https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle
+        changes:
+          - id: scenes
+            kind: breaking
+            title: The app needs the scene life cycle
+            files: ["**/*.swift"]
+            find: ['\bclass\s+\w+[^{]*\bUIApplicationDelegate\b']
+            unless_project: 'UIApplicationSceneManifest|configurationForConnecting|:\s*(?:SwiftUI\.)?App\s*\{'
+            fix: Add UIApplicationSceneManifest, create a scene delegate, and create the window in scene(_:willConnectTo:options:). Without it the app does not launch when it is built with the SDK that follows iOS 26.
+            test: Start the app, send it to the background, open it from a link and from a notification.
+          - id: delegate-methods
+            kind: breaking
+            title: Move life cycle methods to the scene delegate
+            files: ["**/*.swift"]
+            find: ['\bfunc\s+application(?:DidBecomeActive|WillResignActive|DidEnterBackground|WillEnterForeground)\s*\(']
+            fix: Move them to sceneDidBecomeActive, sceneWillResignActive, sceneDidEnterBackground and sceneWillEnterForeground.
+            test: Check what the app saves or refreshes when it goes to the background and comes back.
+          - id: compatibility-key
+            kind: breaking
+            title: The old design cannot be kept
+            files: ["**/*.plist"]
+            find: ['UIDesignRequiresCompatibility']
+            fix: The key is ignored with the iOS 27 SDK. Remove it and finish the new design.
+            test: Open every screen.
+            source: https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility
+
+  - id: swift
+    name: Swift language mode
+    current: swift_version
+    reference: https://www.swift.org/migration/documentation/migrationguide/
+    declared:
+      - { files: ["**/*.pbxproj", "**/*.xcconfig", "**/project.yml", "**/project.yaml"], find: '\bSWIFT_VERSION\b', raw: true }
+      - { files: ["**/Package.swift"], find: 'swift-tools-version|swiftLanguageModes?|swiftLanguageVersions', raw: true }
+    prepare:
+      - Set Strict Concurrency Checking to Complete in one module at a time, starting with modules that depend on nothing, and fix the warnings while still in Swift 5 mode.
+      - Update packages to versions that support Swift 6.
+    versions:
+      "6":
+        source: https://www.swift.org/migration/documentation/migrationguide/
+        changes:
+          - id: shared-variables
+            kind: breaking
+            title: Shared variables are data races
+            files: ["**/*.swift"]
+            find: ['^[ \t]*(?:(?:public|internal|private|fileprivate|package)\s+)?static\s+var\s+\w+(?:\s*:\s*[^={\n]+)?\s*=']
+            unless_near: '@MainActor|@TaskLocal|nonisolated\(unsafe\)'
+            fix: Make it a let of a Sendable type, isolate it to an actor such as MainActor, or protect it with a Mutex.
+            test: Run the unit tests with the thread sanitizer.
+          - id: shared-objects
+            kind: check
+            title: Shared objects must be Sendable
+            files: ["**/*.swift"]
+            find: ['\bstatic\s+let\s+(?:shared|instance|default)\s*=\s*\w+\s*\(']
+            fix: Make the type an actor, a MainActor class, or a Sendable final class with no mutable state.
+            test: Build with complete checking.
+          - id: callbacks
+            kind: check
+            title: Callbacks and the main actor
+            files: ["**/*.swift"]
+            find: ['\bNotificationCenter\s*\.\s*default\s*\.\s*addObserver\s*\(\s*forName|\bTimer\s*\.\s*scheduledTimer\s*\(|\bDispatchQueue\s*\.\s*(?:main|global)']
+            fix: Use async sequences or tasks, or MainActor.assumeIsolated when the callback is known to run on the main thread.
+            test: Check that the screen updates from these callbacks.
+          - id: unchecked
+            kind: check
+            title: Types that switch the check off
+            files: ["**/*.swift"]
+            find: ['@unchecked\s+Sendable\b']
+            fix: Confirm that a lock really protects them and write down which.
+            test: Run the unit tests with the thread sanitizer.

@@ -11,7 +11,7 @@
     "description": { "type": "string" },
     "category": {
       "type": "string",
-      "enum": ["naming", "formatting", "structure", "architecture", "business", "security", "performance", "api", "tests", "configuration", "maintainability", "static_analysis"]
+      "enum": ["naming", "formatting", "structure", "architecture", "business", "security", "performance", "api", "tests", "accessibility", "localization", "configuration", "maintainability", "static_analysis"]
     },
     "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
     "enforcement": { "type": "string", "enum": ["deterministic", "ai_assisted"] },

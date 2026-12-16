@@ -66,8 +66,8 @@ test('basic mode: a project it initializes works in full mode', () => {
 test('basic mode: rule ids and secret patterns match the engine', async () => {
   const reg = await loadRegistry();
   const text = basic('review');
-  for (const m of text.matchAll(/\b(?:COMMON|FLUTTER|ANDROID|IOS|MOBILE)-[A-Z]+-\d{3}\b/g)) assert.ok(reg.rules.has(m[0]), m[0]);
-  const named = new Set([...text.matchAll(/[A-Z]+-\d{3}\b/g)].map((m) => m[0]));
+  for (const m of text.matchAll(/\b(?:COMMON|FLUTTER|ANDROID|IOS|MOBILE)-[A-Z][A-Z0-9]*-\d{3}\b/g)) assert.ok(reg.rules.has(m[0]), m[0]);
+  const named = new Set([...text.matchAll(/[A-Z][A-Z0-9]*-\d{3}\b/g)].map((m) => m[0]));
   const toolChecked = new Set(['FORMAT-001', 'ANALYZE-001', 'STANDARDS-001']);
   for (const r of reg.rules.values()) {
     if (r.enforcement !== 'deterministic' || !/^(COMMON|FLUTTER)-/.test(r.id)) continue;

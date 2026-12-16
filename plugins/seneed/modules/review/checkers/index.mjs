@@ -13,6 +13,7 @@ import { getPath } from '../../../core/configuration/config.mjs';
 import { parseYaml, sha256 } from '../../../core/utilities/fs.mjs';
 import { stripCLike, lineAt } from '../../../core/utilities/source.mjs';
 import { balanced } from '../../../core/utilities/calls.mjs';
+import { translationGroups, translationGaps } from '../../../core/utilities/translations.mjs';
 import { YAML } from '../../../scripts/vendor/deps.mjs';
 
 const NEW_STATUSES = new Set(['added', 'untracked', 'renamed', 'copied']);
@@ -342,16 +343,20 @@ export const BUILTIN_CHECKERS = {
         const text = env.content(f.path);
         if (text == null || text.includes('\0')) continue;
         const base = f.change.status === 'unchanged' ? null : env.baseContent(f.path) ?? '';
-        const views = patternViews(f.path, text);
+        const views = env.adapter(f.technology)?.codeViews?.(text, f.path) ?? patternViews(f.path, text);
         for (const p of state.options.patterns ?? []) {
+          // project_has: the rule only makes sense in a project with such files, for example translations.
+          if (p.project_has && !env.projectFiles.some((x) => matchAny(p.project_has, x))) continue;
           if (p.files && !matchAny(p.files, f.path)) continue;
           const code = p.strings ? views.strings : views.code;
           if ((p.only_if && !new RegExp(p.only_if).test(views.strings)) || (p.unless && new RegExp(p.unless).test(views.strings))) continue;
           for (const m of code.matchAll(new RegExp(p.regex, 'g'))) {
+            // requires_before: the match only counts inside a certain construct, such as the label of a button.
+            if (p.requires_before && !new RegExp(p.requires_before).test(code.slice(Math.max(0, m.index - 400), m.index))) continue;
             // unless_args: the call ending the match is fine when its arguments match.
             if (p.unless_args && new RegExp(p.unless_args).test(balanced(views.strings, m.index + m[0].length - 1).inner)) continue;
             // unless_before: a check just above, such as a test of SDK_INT, makes the call correct.
-            if (p.unless_before && new RegExp(p.unless_before).test(views.code.slice(Math.max(0, m.index - 600), m.index))) continue;
+            if (p.unless_before && new RegExp(p.unless_before).test(views.code.slice(Math.max(0, m.index - (p.unless_before.endsWith('$') ? 200 : 600)), m.index))) continue;
             const line = lineAt(code, m.index + (m[0].length - m[0].trimStart().length));
             const source = lineText(text, line);
             out.push({
@@ -367,6 +372,34 @@ export const BUILTIN_CHECKERS = {
               introduced_by_change: base == null ? null : !base.includes(source),
             });
           }
+        }
+      }
+      return out;
+    },
+  },
+
+  missing_translations: {
+    description: 'Every text of the main language exists in the other languages.',
+    run({ files, env }) {
+      const out = [];
+      const changed = new Set(files.map((f) => f.path));
+      for (const group of translationGroups(env.projectFiles)) {
+        if (!group.files.some((x) => changed.has(x.path))) continue;
+        for (const gap of translationGaps(group, (p) => env.content(p))) {
+          const before = files.find((f) => f.path === gap.file || f.path === gap.source);
+          const old = before?.change.status === 'unchanged' ? null : translationGaps(group, (p) => env.baseContent(p)).find((g) => g.language === gap.language)?.keys ?? [];
+          const added = old ? gap.keys.filter((k) => !old.includes(k)) : [];
+          out.push({
+            file: gap.file,
+            line: null,
+            title: `${gap.keys.length} text(s) not translated to ${gap.language}`,
+            description: `${gap.source} has text(s) that ${gap.language} does not: ${gap.keys.slice(0, 12).join(', ')}${gap.keys.length > 12 ? ` and ${gap.keys.length - 12} more` : ''}. People see the main language, or a missing text.`,
+            expected: `Every text of ${gap.source} in ${gap.language}`,
+            actual: `${gap.total - gap.keys.length} of ${gap.total} texts`,
+            evidence: gap.keys.slice(0, 5).join(', '),
+            suggested_fix: 'Add the translations, or mark a text that must stay the same as not translatable.',
+            introduced_by_change: old ? added.length > 0 : null,
+          });
         }
       }
       return out;

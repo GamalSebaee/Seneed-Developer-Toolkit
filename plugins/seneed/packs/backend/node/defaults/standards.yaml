@@ -1,0 +1,6 @@
+# Node.js pack defaults. File naming differs between projects, so it is measured by /seneed:init.
+schema_version: 1
+naming:
+  classes: PascalCase
+  methods: camelCase
+  variables: camelCase

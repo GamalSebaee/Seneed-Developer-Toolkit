@@ -58,8 +58,12 @@ export const COMMANDS = {
     scopes: {
       local: { summary: 'Staged, unstaged and relevant untracked changes (default).', args: [] },
       staged: { summary: 'Only staged changes.', args: [] },
-      pr: { summary: 'A GitHub pull request: review pr 125', args: ['number'] },
-      branch: { summary: 'Current branch vs a base branch (merge base): review branch develop', args: ['base'] },
+      pr: { summary: 'A pull request (GitHub) or merge request (GitLab), by number or link: review pr 125', args: ['number'] },
+      branch: { summary: 'Your branch against a base (branch develop), or any branch against any base (branch feature/login against develop).', args: ['base'] },
+      compare: { summary: 'Any two branches, tags or commits: review compare develop feature/login, or develop..feature/login', args: ['from'] },
+      commit: { summary: 'One commit: review commit a1b2c3d', args: ['commit'] },
+      last: { summary: 'The last commits of your branch: review last 3', args: ['count'] },
+      since: { summary: 'Everything committed since a tag, branch or commit: review since v1.4.0', args: ['ref'] },
       feature: { summary: 'All files of a feature: review feature orders', args: ['name'] },
       file: { summary: 'One file: review file lib/main.dart', args: ['path'] },
       dir: { summary: 'One directory: review dir lib/features/orders', args: ['path'] },
@@ -73,6 +77,8 @@ export const COMMANDS = {
       performance: { summary: 'Performance and resource-management risks.', categories: ['performance'] },
       api: { summary: 'API integration and contract usage.', categories: ['api'] },
       tests: { summary: 'Missing or weak tests.', categories: ['tests'] },
+      accessibility: { summary: 'Labels and descriptions for screen readers.', categories: ['accessibility'] },
+      translations: { summary: 'Missing translations and fixed texts.', categories: ['localization'] },
     },
     examples: [
       '/seneed:review',
@@ -80,6 +86,10 @@ export const COMMANDS = {
       '/seneed:review pr 125',
       '/seneed:review pr 125 architecture',
       '/seneed:review branch develop security',
+      '/seneed:review branch feature/login against develop',
+      '/seneed:review compare v1.4.0 v1.5.0',
+      '/seneed:review commit a1b2c3d',
+      '/seneed:review last 3',
       '/seneed:review feature orders',
       '/seneed:review file lib/main.dart',
       '/seneed:review all',
@@ -112,10 +122,12 @@ export const COMMANDS = {
       breaking: { summary: 'Breaking and potentially breaking changes, with migrations: api breaking [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
       impact: { summary: 'Source files and features affected by API changes: api impact [from] [to]', status: 'available', optionalArgs: ['from', 'to'] },
       changelog: { summary: "What's New document for an API change: api changelog [from] [to]", status: 'available', savesFiles: true, optionalArgs: ['from', 'to'] },
+      backend: { summary: "Compare the app's calls with the code of its backend: api backend [folder]", status: 'available', optionalArgs: ['folder'] },
+      graphql: { summary: 'GraphQL operations, checked against the schema in the project.', status: 'available' },
       validate: { summary: 'Validate OpenAPI, Postman, contracts and the API index (or one file).', status: 'available', optionalArgs: ['path'] },
     },
     flags: ['--as', '--name', '--force', ...LOCATION_FLAGS],
-    examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api import backend/openapi.yaml --as new_version', '/seneed:api diff baseline latest', '/seneed:api breaking', '/seneed:api impact', '/seneed:api changelog'],
+    examples: ['/seneed:api scan', '/seneed:api swagger', '/seneed:api import backend/openapi.yaml --as new_version', '/seneed:api diff baseline latest', '/seneed:api breaking', '/seneed:api backend ../server', '/seneed:api graphql', '/seneed:api impact', '/seneed:api changelog'],
   },
   ui: {
     summary: "Extract the project's UI: colors, fonts, styles, spacing, icons, themes and every screen.",
@@ -123,10 +135,11 @@ export const COMMANDS = {
       scan: { summary: 'Colors, fonts, text styles, spacing, themes, icons and UI problems found in the source.', status: 'available' },
       screens: { summary: 'Every screen with its file, feature, route and the screens it opens.', status: 'available' },
       screen: { summary: 'Full details of one screen: ui screen OrderListPage', status: 'available', args: ['name'] },
+      compare: { summary: 'Compare the app with its Figma design or design tokens: ui compare design.json', status: 'available', args: ['file'] },
       report: { summary: 'Write the design guide, design-tokens.json and a visual page in docs/ui.', status: 'available', savesFiles: true },
     },
     flags: [...LOCATION_FLAGS],
-    examples: ['/seneed:ui scan', '/seneed:ui screens', '/seneed:ui screen OrderListPage', '/seneed:ui report', '/seneed:ui report --output design/mobile'],
+    examples: ['/seneed:ui scan', '/seneed:ui screens', '/seneed:ui screen OrderListPage', '/seneed:ui compare design/tokens.json', '/seneed:ui report', '/seneed:ui report --output design/mobile'],
   },
   plan: {
     summary: 'Prepare a new feature: collect the details, get your approval, write the final plan.',
@@ -142,6 +155,37 @@ export const COMMANDS = {
     },
     flags: ['--describe', '--file', '--input', '--by', ...LOCATION_FLAGS],
     examples: ['/seneed:plan new "cancel order"', '/seneed:plan resume cancel-order', '/seneed:plan approve cancel-order', '/seneed:plan list'],
+  },
+  test: {
+    summary: 'Find classes, screens and business rules without tests, and prepare the missing tests.',
+    operations: {
+      scan: { summary: 'What has no test yet, the most important first (default).', status: 'available' },
+      feature: { summary: 'The same for one feature: test feature orders', status: 'available', args: ['name'] },
+      report: { summary: 'Write the list as a document with check boxes in docs/tests.', status: 'available', savesFiles: true },
+    },
+    defaultOperation: 'scan',
+    flags: [...LOCATION_FLAGS],
+    examples: ['/seneed:test', '/seneed:test feature orders', '/seneed:test report'],
+  },
+  upgrade: {
+    summary: 'Plan an upgrade (target SDK, Gradle plugin, Kotlin, iOS SDK, Swift, Flutter). Changes nothing.',
+    operations: {
+      check: { summary: 'The versions of this project and what can be upgraded (default).', status: 'available' },
+      plan: { summary: 'Write a plan that is ready to implement: upgrade plan target-sdk 37', status: 'available', args: ['target'], optionalArgs: ['version'], savesFiles: true },
+    },
+    defaultOperation: 'check',
+    flags: ['--input', ...LOCATION_FLAGS],
+    examples: ['/seneed:upgrade', '/seneed:upgrade plan target-sdk', '/seneed:upgrade plan agp 9.0', '/seneed:upgrade plan swift 6', '/seneed:upgrade plan flutter 3.44'],
+  },
+  release: {
+    summary: 'Check the app before it is published: store rules, permissions, privacy, signing, leftovers.',
+    operations: {
+      check: { summary: 'Problems to fix, warnings, and what only you can confirm (default).', status: 'available' },
+      report: { summary: 'Write the result as a checklist in docs/release.', status: 'available', savesFiles: true },
+    },
+    defaultOperation: 'check',
+    flags: [...LOCATION_FLAGS],
+    examples: ['/seneed:release', '/seneed:release report'],
   },
 };
 
@@ -194,7 +238,22 @@ function splitFlags(tokens) {
   return { flags, rest };
 }
 
-function routeReview(tokens, flags) {
+const JOINERS = new Set(['against', 'vs', 'versus', 'with', 'into', 'to', 'onto', 'and']);
+const PR_LINK = /^https?:\/\/\S+?\/(?:pull|pulls|merge_requests|pull-requests)\/(\d+)(?:[/?#]\S*)?$/i;
+
+/** Natural forms become scopes: #125, a pull request link, develop..feature, mr 12 */
+function expandReview(tokens) {
+  return tokens.flatMap((t, i) => {
+    const before = tokens[i - 1]?.toLowerCase();
+    if (['pr', 'mr', 'commit', 'branch', 'compare', 'since', 'feature', 'file', 'dir'].includes(before)) return [t];
+    if (PR_LINK.test(t) || /^#\d+$/.test(t)) return ['pr', t];
+    if (/^[^.\s][^\s]*?\.{2,3}[^.\s/][^\s]*$/.test(t) && !/^\.|\/\.\./.test(t)) return ['compare', t];
+    return [t.toLowerCase() === 'mr' ? 'pr' : t];
+  });
+}
+
+function routeReview(given, flags) {
+  const tokens = expandReview(given);
   const spec = COMMANDS.review;
   // A mistyped severity must not turn a CI gate into one that always passes.
   for (const k of ['fail-on', 'min-severity']) {
@@ -216,6 +275,26 @@ function routeReview(tokens, flags) {
         params[a] = v;
         i++;
       }
+      if (t === 'pr') params.number = params.number.match(PR_LINK)?.[1] ?? params.number;
+      // branch feature/login against develop · compare develop feature/login · compare develop..feature/login
+      const range = t === 'compare' ? params.from.match(/^(.+?)\.{2,3}(.+)$/) : null;
+      if (range) [params.from, params.to] = [range[1], range[2]];
+      else if (['branch', 'compare', 'pr'].includes(t)) {
+        const joined = JOINERS.has(tokens[i + 1]?.toLowerCase());
+        const other = tokens[i + (joined ? 2 : 1)];
+        const isRef = other !== undefined && !spec.filters[other.toLowerCase()] && !spec.scopes[other.toLowerCase()];
+        if (joined && !isRef) return error('review', `Name the branch to compare with after "${tokens[i + 1]}".`);
+        if (isRef && (joined || t === 'compare')) {
+          if (t === 'branch') [params.head, params.base] = [params.base, other];
+          else if (t === 'pr') params.base = other;
+          else params.to = other;
+          i += joined ? 2 : 1;
+        }
+      }
+      const ref = [params.base, params.head, params.from, params.to, params.commit, params.ref].find((x) => typeof x === 'string' && x.startsWith('-'));
+      if (ref) return error('review', `"${ref}" is not a branch, tag or commit.`);
+      if (t === 'last' && !/^[1-9]\d{0,3}$/.test(params.count)) return error('review', `"review last" needs a number of commits, for example: /seneed:review last 3`);
+      if (t === 'last') params.count = Number(params.count);
       if (t === 'pr' && !/^#?\d+$/.test(params.number)) {
         return error('review', `"${params.number}" is not a pull request number. Example: /seneed:review pr 125`);
       }

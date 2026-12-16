@@ -150,3 +150,176 @@ rules:
       files: ["**/*.dart"]
     guidance: Look for `await` followed by Navigator/ScaffoldMessenger/Theme/context use without `if (!mounted) return;` or `context.mounted`. Check State classes for controllers/subscriptions created in initState without matching dispose().
     version: 1.0.0
+
+  - id: FLUTTER-PLATFORM-001
+    name: Removed and replaced Flutter APIs
+    description: 'Code does not use widgets and members that current Flutter versions deprecated or removed.'
+    category: maintainability
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**"]
+      patterns:
+        - regex: '(?<![\w.])WillPopScope\s*\('
+          title: 'WillPopScope is deprecated'
+          description: 'WillPopScope does not support the predictive back gesture of Android. Deprecated after Flutter 3.12.'
+          fix: 'Use PopScope.'
+        - regex: '\.withOpacity\s*\('
+          title: 'withOpacity is deprecated'
+          description: 'withOpacity loses precision in wide-gamut colors. Deprecated after Flutter 3.27.'
+          fix: 'Use withValues(alpha: ...) on Flutter 3.27 or later.'
+        - regex: '(?<![\w.])MaterialState(?:Property|PropertyAll|Color|TextStyle|BorderSide|OutlinedBorder|MouseCursor)?\s*[.<(]'
+          title: 'MaterialState was renamed'
+          description: 'The MaterialState types are now WidgetState types. Deprecated after Flutter 3.19.'
+          fix: 'Use WidgetState, WidgetStateProperty and their variants. "dart fix" can do it.'
+        - regex: '(?<![\w.])(?:RaisedButton|FlatButton|OutlineButton)\s*(?:\.icon\s*)?\('
+          title: 'Removed button widget'
+          description: 'These buttons were removed from Flutter.'
+          fix: 'Use ElevatedButton, TextButton or OutlinedButton.'
+        - regex: 'MediaQuery\b[^;{}]{0,80}?\.\s*textScaleFactor(?:Of)?\b|(?<![\w.])(?:Text|RichText|SelectableText|MediaQueryData)(?:\.rich)?\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?\btextScaleFactor\s*:'
+          title: 'textScaleFactor is deprecated'
+          description: 'Text scaling is not linear any more. Deprecated after Flutter 3.12.'
+          fix: 'Use textScaler and MediaQuery.textScalerOf.'
+    version: 1.0.0
+
+  - id: FLUTTER-ASYNC-001
+    name: Work started while building
+    description: 'build() starts no work: it can run many times each second.'
+    category: performance
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**"]
+      patterns:
+        - regex: '(?<![\w.])(?:FutureBuilder|StreamBuilder)\s*(?:<[^()]*>)?\s*\(\s*(?:key\s*:[^,]*,\s*)?(?:future|stream)\s*:\s*(?:[\w.]+\.)?(?:fetch|load|get|request|query|find|read)\w*\s*\('
+          kind: 'risk'
+          title: 'Request created inside the builder'
+          description: 'A new Future or Stream is created on every rebuild, so the request runs again and the screen flickers.'
+          fix: 'Create it once, in initState or in the state management class, and pass the stored value.'
+        - regex: '\bsetState\s*\(\s*\(\s*\)\s*async\b'
+          title: 'setState with an async function'
+          description: 'setState does not wait for the function, so the widget rebuilds before the work is done.'
+          fix: 'Await the work first, check mounted, then call setState with the result.'
+    version: 1.0.0
+
+  - id: FLUTTER-LOG-001
+    name: Logging with print
+    description: 'App code does not write to the log with print.'
+    category: maintainability
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**", "**/tool/**", "**/bin/**", "tool/**", "bin/**"]
+      patterns:
+        - regex: '(?<![\w.$])print\s*\('
+          unless_before: '\bkDebugMode\b[^;}]*$'
+          title: 'print in app code'
+          description: 'print also writes in release builds, where other apps or people with the device may read it.'
+          fix: 'Use debugPrint inside kDebugMode, or a logger that is off in release builds.'
+    version: 1.0.0
+
+  - id: FLUTTER-SEC-001
+    name: Unsafe transport and credential storage
+    description: 'The app checks certificates and keeps credentials in secure storage.'
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**"]
+      patterns:
+        - regex: '\bbadCertificateCallback\s*=\s*(?:\([^()]*\)\s*(?:=>\s*true|\{\s*return\s+true)|\([^()]*\(\s*[^()]*\)[^()]*\)\s*=>\s*true)'
+          unless_before: '\bkDebugMode\b[^;}]*$'
+          title: 'Every certificate is accepted'
+          description: 'Anyone on the network can read and change the traffic.'
+          fix: 'Remove the callback. For a private certificate, add it to a SecurityContext.'
+        - regex: '\b(?:prefs|preferences|sharedPreferences|_prefs|_preferences|_sharedPreferences|storage)\s*\.\s*setString\s*\(\s*[\''"][^\''"\n]*(?:[tT]oken|[pP]assword|[sS]ecret|[cC]redential)[^\''"\n]*[\''"]'
+          strings: true
+          only_if: 'SharedPreferences|shared_preferences'
+          kind: 'risk'
+          title: 'Credential saved in shared preferences'
+          description: 'Shared preferences are a plain file on the device.'
+          fix: 'Use flutter_secure_storage, which uses the Keychain and the Android Keystore.'
+    version: 1.0.0
+
+  - id: FLUTTER-A11Y-001
+    name: Labels for screen readers
+    description: 'Buttons and images that show no text have a description.'
+    category: accessibility
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**"]
+      patterns:
+        - regex: '(?<![\w.])IconButton(?:\.\w+)?\s*\('
+          unless_args: '\btooltip\s*:|\bsemanticLabel\s*:|\bsemanticsLabel\s*:'
+          title: 'Icon button without a description'
+          description: 'A screen reader announces only "button".'
+          fix: 'Add tooltip: it is also shown on a long press.'
+        - regex: '(?<![\w.])Image\.(?:asset|network|file|memory)\s*\('
+          unless_args: '\bsemanticLabel\s*:|\bexcludeFromSemantics\s*:'
+          kind: 'risk'
+          title: 'Image without a description'
+          description: 'A screen reader cannot say what the image shows.'
+          fix: 'Add semanticLabel, or excludeFromSemantics: true when the image is only decoration.'
+    version: 1.0.0
+
+  - id: FLUTTER-L10N-001
+    name: Texts ready for translation
+    description: 'In a translated app, texts come from the translation files.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.dart"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/test/**", "**/integration_test/**", "**/test_driver/**", "test/**", "integration_test/**", "test_driver/**"]
+      patterns:
+        - regex: '(?<![\w.])(?:Text|SelectableText)\s*\(\s*(?:const\s+)?(?:\''[^\''\n$]*[A-Za-z\u0600-\u06FF]{2,}[^\''\n$]*\''|"[^"\n$]*[A-Za-z\u0600-\u06FF]{2,}[^"\n$]*")\s*[,)]'
+          strings: true
+          project_has: ["**/*.arb", "**/assets/translations/**", "**/assets/lang/**", "**/assets/locales/**"]
+          unless: 'part of|\.tr\('
+          title: 'Fixed text in a translated app'
+          description: 'This text stays the same in every language.'
+          fix: 'Move it to the translation files and use the generated getter.'
+    version: 1.0.0
+
+  - id: FLUTTER-L10N-002
+    name: Complete translations
+    description: 'Every text of the main language exists in the other languages.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [flutter]
+      files: ["**/*.arb"]
+    check:
+      type: missing_translations
+    version: 1.0.0

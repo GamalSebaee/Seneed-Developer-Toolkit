@@ -1,0 +1,135 @@
+rules:
+  - id: NODE-NAMING-001
+    name: File naming
+    description: Source files follow the file naming style measured in this project.
+    category: naming
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/src/**/*.ts", "**/src/**/*.js", "src/**/*.ts", "src/**/*.js"]
+    check:
+      type: file_naming
+      standards_key: naming.files
+    version: 1.0.0
+
+  - id: NODE-NAMING-002
+    name: Required component suffix
+    description: Controllers, services, repositories and guards end with the approved suffix for that role.
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/*.ts", "**/*.js"]
+    check:
+      type: role_suffix
+      standards_key: naming.suffixes
+    version: 1.0.0
+
+  - id: NODE-ARCH-001
+    name: Forbidden layer dependency
+    description: Imports respect the approved architecture dependency restrictions.
+    category: architecture
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/*.ts", "**/*.js", "**/*.mjs"]
+    check:
+      type: layer_dependency
+      standards_key: architecture
+    version: 1.0.0
+
+  - id: NODE-SEC-001
+    name: Text joined into queries and commands
+    description: Database queries and commands are not built by joining text, and certificates are checked.
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*.spec.*", "**/*.test.*", "**/test/**", "**/migrations/**", "**/scripts/**"]
+      patterns:
+        - regex: '\.\s*(?:query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(\s*(?:`[^`]*\$\{|[''"](?:SELECT|INSERT|UPDATE|DELETE)\b[^''"]*[''"]\s*\+)'
+          strings: true
+          title: Database query built from text
+          description: A value that contains SQL can read or change any data.
+          fix: Use parameters, for example $1 or ?, or the query builder of your ORM.
+        - regex: '(?<![\w.])(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|[''"][^''"]*[''"]\s*\+)'
+          strings: true
+          only_if: child_process
+          title: Shell command built from text
+          description: A value can add its own commands.
+          fix: Use execFile or spawn with a list of arguments.
+        - regex: '(?<![\w.])eval\s*\(|\bnew\s+Function\s*\('
+          title: Text run as code
+          description: Whoever controls the text controls the server.
+          fix: Parse the data instead of running it.
+        - regex: '\brejectUnauthorized\s*:\s*false|\bNODE_TLS_REJECT_UNAUTHORIZED\b'
+          title: Certificates are not checked
+          description: Anyone on the network can read and change the traffic.
+          fix: Remove the setting. For a private certificate, pass its authority in ca.
+    version: 1.0.0
+
+  - id: NODE-SEC-002
+    name: Secrets with a fallback and open CORS
+    description: The service does not start with a known secret and does not accept every website with credentials.
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*.spec.*", "**/*.test.*", "**/test/**"]
+      patterns:
+        - regex: 'process\.env\.\w*(?:SECRET|PASSWORD|PRIVATE_KEY|JWT\w*KEY)\w*\s*(?:\|\||\?\?)\s*[''"`][^''"`\n]+[''"`]'
+          strings: true
+          title: Secret with a fallback value
+          description: When the variable is missing, the service runs with a secret that everybody who sees the code knows.
+          fix: Stop at start-up when the variable is missing.
+        - regex: '\borigin\s*:\s*(?:true|[''"]\*[''"])[^}]*\bcredentials\s*:\s*true|\bcredentials\s*:\s*true[^}]*\borigin\s*:\s*(?:true|[''"]\*[''"])'
+          strings: true
+          title: Every website may send requests with credentials
+          description: Any website can act as the signed-in user.
+          fix: List the allowed origins.
+    version: 1.0.0
+
+  - id: NODE-LOG-001
+    name: Logging with console
+    description: Services use the logger of the project.
+    category: maintainability
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [node]
+      files: ["**/src/**/*.ts", "**/src/**/*.js", "src/**/*.ts", "src/**/*.js"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*.spec.*", "**/*.test.*", "**/scripts/**", "**/main.ts", "**/server.*", "**/index.*"]
+      patterns:
+        - regex: '(?<![\w.])console\s*\.\s*(?:log|debug)\s*\('
+          title: console.log in a service
+          description: It has no level and no request id, and it may write personal data.
+          fix: Use the logger of the project.
+    version: 1.0.0
+
+  - id: NODE-VALIDATION-001
+    name: Validated input and checked ownership
+    description: Every route validates its input and checks that the caller may use the record.
+    category: security
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [node]
+      files: ["**/*.ts", "**/*.js"]
+    guidance: Compare each changed route with similar ones in the project. Check that its body, query and parameters are validated, that it has the same guard or middleware, that a record loaded by id belongs to the caller, and that an error does not reach the client with internal details.
+    version: 1.0.0

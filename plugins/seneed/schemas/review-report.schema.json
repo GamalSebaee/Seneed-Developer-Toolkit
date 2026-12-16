@@ -8,7 +8,7 @@
   "properties": {
     "schema_version": { "const": 1 },
     "review_id": { "type": "string" },
-    "scope": { "type": "string", "enum": ["local", "staged", "branch", "pull_request", "feature", "file", "directory", "project"] },
+    "scope": { "type": "string", "enum": ["local", "staged", "branch", "pull_request", "compare", "commit", "feature", "file", "directory", "project"] },
     "scope_details": { "type": "object" },
     "filters": { "type": "array", "items": { "type": "string" } },
     "domain": { "type": "string" },

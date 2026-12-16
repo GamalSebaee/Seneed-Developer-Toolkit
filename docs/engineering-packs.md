@@ -16,7 +16,7 @@ packs/<pack>/
 ```
 
 Built-in packs: **common** (secrets, sensitive files, configuration syntax, duplicates,
-directory naming, prompt-injection text) and **mobile** (Flutter, Android, iOS).
+directory naming, prompt-injection text), **mobile** (Flutter, Android, iOS) and **backend** (Node.js).
 
 ## Registration
 
@@ -45,9 +45,10 @@ supported, so the core never needs technology-specific conditions.
 
 | Technology | Detection | Conventions | Review rules | Static tools | Docs | API | UI |
 |---|---|---|---|---|---|---|---|
-| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http | ✅ themes, named values, go_router, GetX, auto_route, named routes |
-| Android | ✅ Gradle modules, version catalogs, Kotlin Multiplatform | ✅ naming, suffixes, placement, layers | ✅ 14 deterministic + AI guidance for your SDK levels | ktlint (Gradle tools never auto-run) | ✅ | 🟡 Retrofit, Ktor, OkHttp | 🟡 Compose, XML, Navigation 2 and 3, intents |
-| iOS | ✅ Xcode, workspaces, SwiftPM, XcodeGen, Tuist, CocoaPods libraries | ✅ naming, suffixes, placement, layers and modules | ✅ 11 deterministic + AI guidance for your Swift settings | SwiftLint (xcodebuild never auto-run) | ✅ | 🟡 URLSession, Alamofire, Moya, your own API client | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+| Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 16 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http | ✅ themes, named values, go_router, GetX, auto_route, named routes |
+| Android | ✅ Gradle modules, version catalogs, Kotlin Multiplatform | ✅ naming, suffixes, placement, layers | ✅ 17 deterministic + AI guidance for your SDK levels | ktlint (Gradle tools never auto-run) | ✅ | 🟡 Retrofit, Ktor, OkHttp | 🟡 Compose, XML, Navigation 2 and 3, intents |
+| iOS | ✅ Xcode, workspaces, SwiftPM, XcodeGen, Tuist, CocoaPods libraries | ✅ naming, suffixes, placement, layers and modules | ✅ 14 deterministic + AI guidance for your Swift settings | SwiftLint (xcodebuild never auto-run) | ✅ | 🟡 URLSession, Alamofire, Moya, your own API client | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+| Node.js backend | ✅ NestJS, Express, Fastify | 🟡 naming, suffixes, layers | 🟡 6 deterministic + AI guidance | none | 🟡 | 🟡 routes, DTOs, zod, guards | not applicable |
 
 ### Native Android and iOS in detail
 
@@ -65,7 +66,7 @@ platform changes that apply to them, for example predictive back from target SDK
 
 **Layer rules are measured.** Seneed proposes a layer rule only when your code already follows it.
 
-**Not read:** Apollo GraphQL calls, Objective-C, navigation inside a Composable Architecture reducer, and URLs
+**Not read:** Objective-C, navigation inside a Composable Architecture reducer, and URLs
 that several helper classes build together. Seneed says so in `notes` or `unresolved` where it can detect it.
 
 UI extraction does not read interfaces built at run time, navigation inside a Bloc, ViewModel or
@@ -73,6 +74,6 @@ coordinator, Objective-C, or design packages outside the project.
 
 ## Future packs
 
-`packs/backend`, `frontend`, `devops`, `qa`, `security`, `data`, `ai` do not exist yet.
-Teams add them following [create-a-pack.md](create-a-pack.md). An API-producing backend adapter
-will implement `extractApiEndpoints` with `direction: exposed` in the normalized API index.
+Packs for other backends, `frontend`, `devops`, `qa`, `security`, `data` and `ai` do not exist yet.
+Teams add them following [create-a-pack.md](create-a-pack.md). An adapter for a backend returns
+`direction: exposed` from `extractApiEndpoints`, as `packs/backend/node` does.

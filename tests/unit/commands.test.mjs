@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { route, tokenize, PUBLIC_COMMANDS } from '../../plugins/seneed/core/registry/commands.mjs';
 
 test('the public command groups', () => {
-  assert.deepEqual(PUBLIC_COMMANDS, ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan']);
+  assert.deepEqual(PUBLIC_COMMANDS, ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan', 'test', 'upgrade', 'release']);
 });
 
 test('review routing: default, scopes, filters and combinations', () => {

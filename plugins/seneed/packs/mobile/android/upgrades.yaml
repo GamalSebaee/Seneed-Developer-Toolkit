@@ -1,0 +1,348 @@
+# What changes when an Android project raises a version. Used by /seneed:upgrade, which only writes a plan.
+# Every change names the official page it comes from. `find` are regular expressions searched in comment-free code.
+# kind: breaking = fails or behaves differently, check = only a person can tell, cleanup = optional.
+targets:
+  - id: target-sdk
+    name: Target SDK
+    current: target_sdk
+    reference: https://developer.android.com/about/versions
+    declared:
+      - { files: ["**/*.gradle", "**/*.gradle.kts", "**/*.versions.toml", "**/build-logic/**/*.kt", "**/buildSrc/**/*.kt"], find: '\b(?:targetSdk|compileSdk)(?:Version)?\b' }
+    store_note: Google Play requires API 36 for new apps and updates since 31 August 2026 (https://developer.android.com/google/play/requirements/target-sdk).
+    prepare:
+      - Install the SDK platform of the new API level, and set compileSdk to it before targetSdk.
+      - Update the Android Gradle plugin and the AndroidX libraries to versions that support the new compileSdk.
+    versions:
+      "31":
+        source: https://developer.android.com/about/versions/12/behavior-changes-12
+        changes:
+          - id: exported
+            kind: breaking
+            title: Declare android:exported
+            files: ["**/AndroidManifest.xml"]
+            find: ['<(activity|activity-alias|service|receiver)\b(?![^>]*android:exported)[^>]*[^/]>(?:(?!</\1>)[\s\S])*?<intent-filter']
+            fix: 'Add android:exported to every activity, service and receiver with an intent filter: "true" only when other apps must start it.'
+            test: Install the app on Android 12 or later.
+          - id: pending-intent
+            kind: breaking
+            title: Choose the mutability of PendingIntents
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bPendingIntent\s*\.\s*get(?:Activity|Activities|Service|ForegroundService|Broadcast)\s*\((?!(?:(?!\)\s*(?:[;\n]|$))[\s\S]){0,400}FLAG_(?:IM)?MUTABLE)']
+            fix: Pass FLAG_IMMUTABLE, or FLAG_MUTABLE when the system must fill in the intent.
+            test: Open every notification and widget action.
+          - id: exact-alarm
+            kind: breaking
+            title: Exact alarms need a permission
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\.set(?:Exact|ExactAndAllowWhileIdle|AlarmClock)\s*\(']
+            fix: Check canScheduleExactAlarms() and ask for SCHEDULE_EXACT_ALARM, or use an inexact alarm.
+            test: An alarm fires on time with and without the permission.
+      "33":
+        source: https://developer.android.com/about/versions/13/behavior-changes-13
+        changes:
+          - id: notifications
+            kind: breaking
+            title: Ask for permission to show notifications
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bNotificationManager(?:Compat)?\b']
+            unless_project: POST_NOTIFICATIONS
+            fix: Declare POST_NOTIFICATIONS in the manifest and request it when the person understands why.
+            test: Allow and refuse the permission on Android 13 or later.
+          - id: media
+            kind: breaking
+            title: Use the media permissions
+            files: ["**/AndroidManifest.xml", "**/*.kt", "**/*.java"]
+            find: ['READ_EXTERNAL_STORAGE']
+            unless_project: READ_MEDIA_
+            fix: Request READ_MEDIA_IMAGES, READ_MEDIA_VIDEO or READ_MEDIA_AUDIO, or use the photo picker, which needs no permission.
+            test: Pick a photo on Android 13 or later.
+      "34":
+        source: https://developer.android.com/about/versions/14/behavior-changes-14
+        changes:
+          - id: service-type
+            kind: breaking
+            title: Foreground services need a type
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bstartForeground\s*\(']
+            fix: Declare android:foregroundServiceType on the service, request the matching FOREGROUND_SERVICE permission, and declare the use in Play Console.
+            test: Start every foreground service on Android 14 or later.
+          - id: receivers
+            kind: breaking
+            title: Say who may send to receivers registered in code
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bregisterReceiver\s*\((?!(?:(?!\)\s*(?:[;\n]|$))[\s\S]){0,300}RECEIVER_(?:NOT_)?EXPORTED)']
+            fix: Use ContextCompat.registerReceiver with RECEIVER_NOT_EXPORTED unless another app sends the broadcast.
+            test: Trigger each broadcast on Android 14 or later.
+      "35":
+        source: https://developer.android.com/about/versions/15/behavior-changes-15
+        changes:
+          - id: edge-to-edge
+            kind: breaking
+            title: The app is drawn behind the system bars
+            files: ["**/*.kt", "**/*.java", "**/res/values*/*.xml"]
+            find: ['\b(?:setStatusBarColor|setNavigationBarColor|setDecorFitsSystemWindows)\b|\.(?:statusBarColor|navigationBarColor)\s*=', 'android:(?:statusBarColor|navigationBarColor)"']
+            always: true
+            fix: 'Call enableEdgeToEdge(), remove the bar colors, and apply window insets: Scaffold padding in Compose, setOnApplyWindowInsetsListener in Views.'
+            test: Open every screen with gesture and with three-button navigation. No button or text is under a bar.
+          - id: service-time-limit
+            kind: breaking
+            title: dataSync and mediaProcessing services have a time limit
+            files: ["**/AndroidManifest.xml"]
+            find: ['foregroundServiceType\s*=\s*"[^"]*(?:dataSync|mediaProcessing)']
+            fix: Use WorkManager, or handle Service.onTimeout(int, int) and stop the service within seconds. The limit is six hours in 24.
+            test: Force the timeout with the FGS_INTRODUCE_TIME_LIMITS compatibility flag.
+          - id: boot-services
+            kind: breaking
+            title: Some services cannot start after boot
+            files: ["**/AndroidManifest.xml"]
+            find: ['android\.intent\.action\.BOOT_COMPLETED']
+            fix: A BOOT_COMPLETED receiver may not start dataSync, camera, mediaPlayback, phoneCall, mediaProjection or microphone services. Schedule work instead.
+            test: Restart the device.
+          - id: remove-first
+            kind: breaking
+            title: removeFirst and removeLast crash on older devices
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\.\s*(?:removeFirst|removeLast)\s*\(\s*\)']
+            fix: On a List use removeAt(0) and removeAt(list.lastIndex). A Kotlin ArrayDeque is not affected.
+            test: Run the code on Android 14 or older.
+          - id: do-not-disturb
+            kind: breaking
+            title: Do Not Disturb can no longer be changed globally
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\b(?:setInterruptionFilter|setNotificationPolicy)\s*\(']
+            fix: Use AutomaticZenRule.
+            test: Switch the mode on and off.
+      "36":
+        source: https://developer.android.com/about/versions/16/behavior-changes-16
+        changes:
+          - id: back
+            kind: breaking
+            title: onBackPressed and KEYCODE_BACK are not delivered
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\boverride\s+fun\s+onBackPressed\s*\(|\bvoid\s+onBackPressed\s*\(|\bKEYCODE_BACK\b']
+            fix: Use OnBackPressedDispatcher, or BackHandler in Compose. Setting android:enableOnBackInvokedCallback to false is only a temporary way out.
+            test: Go back with the gesture from every screen that asks a question or keeps unsaved input.
+          - id: insets-opt-out
+            kind: breaking
+            title: Edge to edge can no longer be switched off
+            files: ["**/res/values*/*.xml"]
+            find: ['windowOptOutEdgeToEdgeEnforcement']
+            fix: Remove the attribute and apply window insets.
+            test: Open every screen on Android 16.
+          - id: large-screens
+            kind: breaking
+            title: Orientation and size limits are ignored on large screens
+            files: ["**/AndroidManifest.xml", "**/*.kt", "**/*.java"]
+            find: ['android:(?:screenOrientation|resizeableActivity|minAspectRatio|maxAspectRatio)|\bsetRequestedOrientation\s*\(|\brequestedOrientation\s*=']
+            fix: Make the layouts work in any window size and keep state when the size changes. Games are exempt.
+            test: Open the app on a tablet, rotate it, and use it in split screen.
+          - id: elegant-text
+            kind: breaking
+            title: elegantTextHeight is ignored
+            files: ["**/res/**/*.xml", "**/*.kt", "**/*.java"]
+            find: ['\belegantTextHeight\b']
+            fix: Remove it and check the height of Arabic, Thai and Indic texts.
+            test: Show long texts in those languages.
+          - id: fixed-rate
+            kind: check
+            title: Missed periodic work runs once
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bscheduleAtFixedRate\s*\(']
+            fix: Do not rely on every missed run being repeated when the app returns.
+            test: Send the app to the background longer than one period.
+          - id: body-sensors
+            kind: breaking
+            title: Body sensors use health permissions
+            files: ["**/AndroidManifest.xml", "**/*.kt", "**/*.java"]
+            find: ['\bBODY_SENSORS(?:_BACKGROUND)?\b']
+            fix: Request READ_HEART_RATE, and READ_HEALTH_DATA_IN_BACKGROUND for the background. Declare an activity that shows the privacy policy.
+            test: Read the sensor on Android 16.
+      "37":
+        source: https://developer.android.com/about/versions/17/behavior-changes-17
+        changes:
+          - id: large-screens-final
+            kind: breaking
+            title: The large screen opt-out is gone
+            files: ["**/AndroidManifest.xml"]
+            find: ['PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY']
+            fix: Remove the property and make the layouts adaptive.
+            test: Use the app on a tablet in both orientations.
+          - id: local-network
+            kind: breaking
+            title: The local network needs a permission
+            files: ["**/*.kt", "**/*.java", "**/AndroidManifest.xml"]
+            find: ['\bNsdManager\b|\bMulticastSocket\b|\bCHANGE_WIFI_MULTICAST_STATE\b']
+            unless_project: ACCESS_LOCAL_NETWORK
+            fix: Request ACCESS_LOCAL_NETWORK, or use the system device picker.
+            test: Find and use a device on the same network.
+          - id: sms-codes
+            kind: breaking
+            title: One-time codes in SMS are delayed
+            files: ["**/*.kt", "**/*.java", "**/AndroidManifest.xml"]
+            find: ['SMS_RECEIVED|\bTelephony\.Sms\b|\bREAD_SMS\b']
+            strings: true
+            fix: Read codes with the SMS Retriever or SMS User Consent API. Other apps wait three hours.
+            test: Sign in with a code.
+          - id: native-load
+            kind: breaking
+            title: Loaded native files must be read-only
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bSystem\s*\.\s*load\s*\(']
+            fix: Make the file read-only before System.load.
+            test: Use the feature that loads the library.
+          - id: background-start
+            kind: breaking
+            title: Replace the background start mode
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bMODE_BACKGROUND_ACTIVITY_START_ALLOWED\b']
+            fix: Use MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE.
+            test: Start the activity from a notification.
+          - id: content-capture
+            kind: breaking
+            title: Content capture is switched off another way
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bsetContentCaptureEnabled\s*\(|\bisContentCaptureEnabled\s*=\s*false']
+            fix: Set FLAG_SECURE on the window that shows sensitive content.
+            test: Check that the screen cannot be captured.
+          - id: bluetooth-sockets
+            kind: breaking
+            title: A closed Bluetooth socket returns -1
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bcreate(?:Insecure)?RfcommSocketToServiceRecord\s*\(']
+            fix: Stop the read loop when read() returns -1.
+            test: Switch the device off while connected.
+          - id: widget-bitmaps
+            kind: breaking
+            title: Widget bitmaps have a memory limit
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\bsetImageViewBitmap\s*\(|\bIcon\.createWith(?:Adaptive)?Bitmap\s*\(']
+            fix: 'Scale bitmaps down: the limit is 6 x width x height bytes of the screen.'
+            test: Add the widget with its largest picture.
+          - id: background-audio
+            kind: check
+            title: Background audio needs a foreground service
+            files: ["**/*.kt", "**/*.java"]
+            find: ['\brequestAudioFocus\s*\(|\bMediaPlayer\s*\(|\bExoPlayer\.Builder\b']
+            fix: Play audio in the background only from a foreground service that started while the app was visible.
+            test: Start audio and lock the screen.
+          - id: certificates
+            kind: check
+            always: true
+            title: Certificate transparency is on by default
+            fix: Make sure the certificate of every server you use is publicly logged. Private certificates are the usual problem.
+            test: Call every environment from a build that targets API 37.
+
+  - id: agp
+    name: Android Gradle plugin
+    current: android_gradle_plugin
+    reference: https://developer.android.com/build/releases/gradle-plugin
+    declared:
+      - { files: ["**/*.gradle", "**/*.gradle.kts", "**/*.versions.toml"], find: 'com\.android\.(?:application|library)["''][^\n]*version|com\.android\.tools\.build:gradle:|^\s*(?:agp|androidGradlePlugin)\s*=', strings: true }
+    prepare:
+      - Use an Android Studio version that supports the new plugin.
+    versions:
+      "8.0":
+        source: https://developer.android.com/build/releases/past-releases/agp-8-0-0-release-notes
+        prepare: [Use JDK 17 or later., Use Gradle 8.0 or later.]
+        changes:
+          - id: namespace
+            kind: breaking
+            title: Move the package name to namespace
+            files: ["**/AndroidManifest.xml"]
+            find: ['<manifest\b[^>]*\spackage\s*=']
+            fix: Set namespace in the android block of each module and remove package from the manifest.
+            test: Run ./gradlew assembleDebug
+          - id: build-config
+            kind: breaking
+            title: BuildConfig is off by default
+            files: ["**/*.gradle", "**/*.gradle.kts"]
+            find: ['\bbuildConfigField\b']
+            unless: 'buildConfig\s*=?\s*true'
+            fix: 'Add buildFeatures { buildConfig = true } to the modules that use it.'
+            test: Run ./gradlew assembleDebug
+      "9.0":
+        source: https://developer.android.com/build/releases/agp-9-0-0-release-notes
+        prepare: [Use JDK 17 or later., Use Gradle 9.1.0 or later., Install SDK Build Tools 36.0.0., Use the Kotlin Gradle plugin 2.2.10 or later.]
+        changes:
+          - id: built-in-kotlin
+            kind: breaking
+            title: Remove the Kotlin Android plugin
+            files: ["**/*.gradle", "**/*.gradle.kts", "**/*.versions.toml", "**/build-logic/**/*.kt", "**/buildSrc/**/*.kt"]
+            find: ['org\.jetbrains\.kotlin\.android\b|\bkotlin-android\b(?!-)|kotlin\(\s*"android"\s*\)|libs\.plugins\.(?:jetbrains\.)?kotlin\.android\b']
+            strings: true
+            fix: Kotlin is built in. Remove the plugin from every module. android.builtInKotlin=false is a temporary way out that AGP 10 removes.
+            test: Run ./gradlew assembleDebug
+          - id: variant-api
+            kind: breaking
+            title: Replace the old variant API
+            files: ["**/*.gradle", "**/*.gradle.kts", "**/build-logic/**/*.kt", "**/buildSrc/**/*.kt"]
+            find: ['\b(?:applicationVariants|libraryVariants|testVariants|unitTestVariants|variantFilter)\b']
+            fix: Use androidComponents.onVariants and beforeVariants.
+            test: Build every variant.
+          - id: removed-options
+            kind: breaking
+            title: Remove options that no longer exist
+            files: ["**/*.gradle", "**/*.gradle.kts", "**/gradle.properties"]
+            find: ['\b(?:dexOptions|generatePureSplits)\b|android\.defaults\.buildfeatures\.(?:aidl|renderscript)|android\.r8\.integratedResourceShrinking|android\.enableNewResourceShrinker\.preciseShrinking']
+            fix: Delete these lines.
+            test: Run ./gradlew help
+          - id: proguard-default
+            kind: breaking
+            title: proguard-android.txt is not accepted
+            files: ["**/*.gradle", "**/*.gradle.kts"]
+            find: ['proguard-android\.txt']
+            strings: true
+            fix: Use proguard-android-optimize.txt and test the release build.
+            test: Run the release build and open every screen.
+          - id: changed-defaults
+            kind: check
+            always: true
+            title: Changed defaults in gradle.properties
+            fix: 'Read the table of changed defaults. R8 keeps less than before, and resValues are off: add buildFeatures { resValues = true } where they are used.'
+            test: Run the release build.
+
+  - id: kotlin
+    name: Kotlin
+    current: kotlin
+    reference: https://kotlinlang.org/docs/compatibility-guides.html
+    declared:
+      - { files: ["**/*.gradle", "**/*.gradle.kts", "**/*.versions.toml"], find: 'org\.jetbrains\.kotlin[\w.]*["''][^\n]*version\s*[(=]?\s*["'']|kotlin-gradle-plugin:|^\s*kotlin\s*=|kotlin_version\s*=', strings: true }
+    prepare:
+      - Update KSP, and the libraries that generate code, to versions made for the new Kotlin version.
+    versions:
+      "2.0":
+        source: https://developer.android.com/develop/ui/compose/compiler
+        changes:
+          - id: compose-plugin
+            kind: breaking
+            title: Use the Compose compiler plugin
+            files: ["**/*.gradle", "**/*.gradle.kts"]
+            find: ['\bkotlinCompilerExtensionVersion\b']
+            fix: Apply org.jetbrains.kotlin.plugin.compose with the Kotlin version and remove composeOptions.
+            test: Run ./gradlew assembleDebug
+      "2.3":
+        source: https://kotlinlang.org/docs/compatibility-guide-23.html
+        changes:
+          - id: kotlin-options
+            kind: breaking
+            title: kotlinOptions is an error
+            files: ["**/*.gradle", "**/*.gradle.kts", "**/build-logic/**/*.kt", "**/buildSrc/**/*.kt"]
+            find: ['\bkotlinOptions\b']
+            fix: 'Use kotlin { compilerOptions { } }.'
+            test: Run ./gradlew assembleDebug
+          - id: temporary-files
+            kind: breaking
+            title: createTempFile and createTempDirectory moved
+            files: ["**/*.kt"]
+            find: ['(?<![\w.])create(?:TempFile|TempDir|TempDirectory)\s*\(']
+            unless: 'import\s+kotlin\.io\.path'
+            fix: Use kotlin.io.path.createTempFile and createTempDirectory.
+            test: Run the code that creates temporary files.
+          - id: language-version
+            kind: breaking
+            title: Language versions below 2.0
+            files: ["**/*.gradle", "**/*.gradle.kts", "**/gradle.properties"]
+            find: ['languageVersion\s*=?[^\n]*["_]1[._][0-9]|language-version=1\.']
+            strings: true
+            fix: Remove the setting or use 2.0 or later.
+            test: Run ./gradlew assembleDebug

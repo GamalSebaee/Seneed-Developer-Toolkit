@@ -1,9 +1,9 @@
 # All Seneed skills
 
-A skill is one job that Seneed does with your AI agent. There are ten. This page explains what each one
+A skill is one job that Seneed does with your AI agent. There are thirteen. This page explains what each one
 does, what it needs first, and what to type.
 
-**On this page:** [Give your agent the repo link](#give-your-agent-the-repo-link) · [Use a local folder](#use-a-local-folder) · [Which skill do I need?](#which-skill-do-i-need) · [What each skill needs first](#what-each-skill-needs-first) · Skills: [init](#init) · [config](#config) · [scan](#scan) · [sync](#sync) · [review](#review) · [docs](#docs) · [api](#api) · [ui](#ui) · [plan](#plan) · [help](#help)
+**On this page:** [Give your agent the repo link](#give-your-agent-the-repo-link) · [Use a local folder](#use-a-local-folder) · [Which skill do I need?](#which-skill-do-i-need) · [What each skill needs first](#what-each-skill-needs-first) · Skills: [init](#init) · [config](#config) · [scan](#scan) · [sync](#sync) · [review](#review) · [docs](#docs) · [api](#api) · [ui](#ui) · [plan](#plan) · [test](#test) · [upgrade](#upgrade) · [release](#release) · [help](#help)
 
 ## Give your agent the repo link
 
@@ -66,10 +66,16 @@ In a new chat, paste the message again. To update Seneed, run `git pull` in its 
 |---|---|
 | Set up my project | *Use the init skill to set up my project* |
 | Review my changes | *Use the review skill to check my changes, security only* |
+| Review another branch | *Use the review skill to check the branch feature/login against develop* |
 | Write documentation | *Use the docs skill to write an onboarding guide, and save it in handbook* |
 | See my API in Swagger | *Use the api skill to create a Swagger page* |
 | Know what a new backend breaks | *Use the api skill to compare backend/v1.yaml, which we use today, with the new version backend/v2.yaml* |
 | Get my colors, fonts and screens | *Use the ui skill to write a full report, and save it in design* |
+| See if the app fits its backend | *Use the api skill to compare the app with the backend in ../server* |
+| Check the app against Figma | *Use the ui skill to compare the app with this Figma design: (link)* |
+| Find missing tests | *Use the test skill, and write the three most important tests* |
+| Prepare an upgrade | *Use the upgrade skill to plan target SDK 37* |
+| Publish the app | *Use the release skill to check if the app is ready* |
 | Plan a feature | *Use the plan skill for "cancel order", with docs/requirements.pdf* |
 
 If you will use Seneed often, [set it up once](setup.md). It is faster, and you can
@@ -84,38 +90,46 @@ type short commands such as `/seneed:review`.
 | Let Seneed read the project again | [`scan`](#scan), [`sync`](#sync) | No |
 | Find problems in my changes | [`review`](#review) | No |
 | Write or update documentation | [`docs`](#docs) | No. Writes documents |
-| Document my API, compare backend versions | [`api`](#api) | No. Writes API files |
-| Collect colors, fonts, styles and screens | [`ui`](#ui) | No. Writes a report if you ask |
+| Document my API, compare it with the backend | [`api`](#api) | No. Writes API files |
+| Collect colors, fonts and screens, compare with Figma | [`ui`](#ui) | No. Writes a report if you ask |
 | Prepare a new feature | [`plan`](#plan) | No. Writes a plan |
+| Find and write missing tests | [`test`](#test) | Only test files, and only the ones you choose |
+| Prepare an upgrade | [`upgrade`](#upgrade) | No. Writes a plan |
+| Check the app before publishing | [`release`](#release) | No |
 | See what Seneed can do | [`help`](#help) | No |
 
 **A good order for a new project:** `init` → approve the rules with `config` → write your business rules in
-`.seneed/context/business.md` → then `review`, `docs`, `api`, `ui` or `plan`, whenever you need them.
+`.seneed/context/business.md` → then the other skills, whenever you need them.
 
 ## What each skill needs first
 
 | Skill | Must have | Better results with |
 |---|---|---|
-| `init` | A Flutter, Android or iOS project | git |
+| `init` | A supported project | git |
 | `config` | `init` | |
-| `scan`, `sync` | A Flutter, Android or iOS project | `init` |
+| `scan`, `sync` | A supported project | `init` |
 | `review` | git, and changes to review | Approved rules, and your business rules |
-| `docs` | A Flutter, Android or iOS project | `init`, and your business rules |
-| `api` | A Flutter, Android or iOS project | For comparing: the backend's OpenAPI, Swagger or Postman file |
-| `ui` | A Flutter, Android or iOS project | |
+| `docs` | A supported project | `init`, and your business rules |
+| `api` | A supported project | For comparing: the backend's code, or its OpenAPI, Swagger or Postman file |
+| `ui` | A mobile app | For comparing: a Figma link or export |
+| `test` | A supported project | Your business rules |
+| `upgrade` | A mobile app | |
+| `release` | A mobile app | |
 | `plan` | Your feature in a few words | Approved rules, your business rules, and requirement or design files |
 | `help` | Nothing | |
+
+**Supported** means Flutter, Android, iOS, and Node.js backends with NestJS, Express or Fastify. `plan` works
+in any project.
 
 You don't need to run `scan` before the others: each skill reads the project again by itself when it
 changed. Run every skill from the main folder of your project.
 
 ### Backend and web projects
 
-Seneed's own analysis covers Flutter, Android and iOS. In a backend or web project:
-
-- **`plan` works.** Your AI agent reads that code itself, and Seneed checks the steps, the approval and the
-  files in the tasks.
-- **The other skills don't work there yet**, unless you [add your technology](create-a-pack.md).
+- **Node.js backends** (NestJS, Express, Fastify): `init`, `review`, `docs`, `api` and `test` work. Support is partial: Seneed
+  reads routes, data types and structure, not everything a handler does.
+- **Other backends and websites:** `plan` works, because your AI agent reads that code itself. For the other skills,
+  [add your technology](create-a-pack.md).
 - **Mobile and backend together:** open the folder that contains both, so one plan covers both. If they are
   in separate places, give the agent the backend's folder, or attach its API file.
 
@@ -175,19 +189,26 @@ style, and proposes rules for you to check.
 **Finds problems in your code**: naming, architecture, security, performance, API use, business rules and
 missing tests. It never changes your code.
 
-- **Needs first:** git. Approve your rules for the best result. For pull requests, also the
-  [GitHub CLI](https://cli.github.com).
+- **Needs first:** git. Approve your rules for the best result. With the [GitHub CLI](https://cli.github.com), pull requests
+  also show their title and their own base branch. Without it, name the base.
 - **Type:** `/seneed:review`, or *"Review my changes with Seneed"*.
 - **You get:** each problem with its file, line, severity and how to fix it.
 
 | Example | What it reviews |
 |---|---|
 | `/seneed:review` | Your changes that are not committed |
-| `/seneed:review pr 125` | A pull request |
 | `/seneed:review branch develop` | Your branch compared with `develop` |
+| `/seneed:review branch feature/login against develop` | Another branch, without switching to it |
+| `/seneed:review compare v1.4 v1.5` | Any two branches, tags or commits |
+| `/seneed:review pr 125` | A pull request. A link, or a GitLab merge request, works too |
+| `/seneed:review commit a1b2c3d` | One commit |
+| `/seneed:review last 3` | Your last three commits |
+| `/seneed:review since v1.4` | Everything since a tag |
 | `/seneed:review feature orders` | One feature |
 | `/seneed:review all` | The whole project |
-| `/seneed:review pr 125 security` | Only security. Also: `style`, `architecture`, `business`, `performance`, `api`, `tests` |
+| `/seneed:review pr 125 security` | Only security. Also: `style`, `architecture`, `business`, `performance`, `api`, `tests`, `accessibility`, `translations` |
+
+Reviews read other branches from git. They never switch branches or change your files.
 
 ## docs
 
@@ -228,6 +249,16 @@ sends requests to your API.
 | `/seneed:api impact` | Shows which of your files to change |
 | `/seneed:api changelog` | Writes a "What's new" page |
 
+**Compare the app with the backend itself.** No API file needed:
+
+| Example | What it does |
+|---|---|
+| `/seneed:api backend` | Finds calls, fields and values that do not fit the backend in the same project |
+| `/seneed:api backend ../server` | The same, with the backend in another folder |
+| `/seneed:api graphql` | Lists GraphQL operations, and checks them against the schema in your project |
+
+This reads Node.js backends (NestJS, Express, Fastify). For others, export their OpenAPI file and import it.
+
 More in the [API guide](api-guide.md).
 
 ## ui
@@ -245,7 +276,11 @@ screen.** It reads the code. It does not run the app or take screenshots.
 | `/seneed:ui scan` | Colors, fonts, styles, and problems such as two colors that are almost the same |
 | `/seneed:ui screens` | Every screen, its route and the screens it opens |
 | `/seneed:ui screen OrderListPage` | Everything about one screen |
+| `/seneed:ui compare tokens.json` | Compares the app with design tokens or a Figma export |
 | `/seneed:ui report save it in design` | Writes the files in `design/` |
+
+**Compare with Figma:** give your agent the link, if it can use Figma, or an export of the variables. Seneed compares colors, text
+styles, spacing and corners. Your agent compares the screens.
 
 ## plan
 
@@ -280,6 +315,63 @@ What happens:
 
 **To build the feature:** when the plan is ready, ask your agent *"Execute docs/plans/cancel-order/plan.md, one
 task at a time"*. Then check the result with `/seneed:review`.
+
+## test
+
+**Finds what your project does not test yet, and writes the tests you choose.** It looks for classes with logic,
+screens, and the business rules you documented.
+
+- **Needs first:** a supported project. Write your business rules in `.seneed/context/business.md` to check them too.
+- **Type:** `/seneed:test`, or *"Which tests are missing?"*.
+- **You get:** a list with the most important first, and the file where each test belongs.
+
+| Example | What it does |
+|---|---|
+| `/seneed:test` | Lists what has no test |
+| `/seneed:test feature orders` | Only one feature |
+| `/seneed:test report` | Writes the list with check boxes in `docs/tests/` |
+
+**Good to know:** a class counts as tested when a test names it. To see which lines run, use the coverage tool of your
+platform. Your agent asks before it runs tests, and never guesses what a business rule expects.
+
+## upgrade
+
+**Writes a plan for an upgrade. It never upgrades anything.** Seneed finds the places in your code that the new version
+breaks, and puts the work in order, ready to implement.
+
+- **Needs first:** a mobile app.
+- **Type:** `/seneed:upgrade`, or *"Plan the upgrade to target SDK 37"*.
+- **You get:** a plan in `docs/plans/` with each task, its files and lines, how to test it, when it is done, and the official
+  page it comes from.
+
+| Example | What it does |
+|---|---|
+| `/seneed:upgrade` | Shows your versions and what can be upgraded |
+| `/seneed:upgrade plan target-sdk 37` | Android target SDK |
+| `/seneed:upgrade plan agp 9.0` | Android Gradle plugin. Also `kotlin` |
+| `/seneed:upgrade plan ios-sdk 27` | iOS SDK and Xcode. Also `swift 6` |
+| `/seneed:upgrade plan flutter 3.50` | Flutter |
+
+**Good to know:** Seneed has notes for the most common changes, not all of them. For newer versions and for your libraries,
+your agent reads the official notes and adds tasks with their source. When you are ready, say *"Execute this plan, one
+task at a time"*.
+
+## release
+
+**Checks your app before you publish it:** store rules, permissions, privacy manifest, signing, test servers, debug
+settings, secrets and missing translations.
+
+- **Needs first:** a mobile app.
+- **Type:** `/seneed:release`, or *"Is the app ready to publish?"*.
+- **You get:** problems to fix, warnings, and what only you can confirm, such as the data safety form.
+
+| Example | What it does |
+|---|---|
+| `/seneed:release` | Shows the result |
+| `/seneed:release report` | Writes a checklist in `docs/release/` |
+
+**Good to know:** it reads your code. It does not build, sign or upload the app, and it can't promise that a store accepts
+it.
 
 ## help
 

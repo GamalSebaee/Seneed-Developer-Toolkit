@@ -50,7 +50,9 @@ output:                       # where files are saved; folders inside the projec
   docs: docs                  # /seneed:docs
   api: docs/api               # /seneed:api
   ui: docs/ui                 # /seneed:ui
-  plans: docs/plans           # /seneed:plan
+  plans: docs/plans           # /seneed:plan and /seneed:upgrade
+  tests: docs/tests           # /seneed:test
+  release: docs/release       # /seneed:release
 documentation: { format: markdown }
 api: { openapi_version: "3.0.3", default_environment: development, allow_production_testing: false }
 packs:

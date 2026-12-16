@@ -22,9 +22,9 @@ import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
 import { finalizeReport, writeReport, reportFiles } from './report.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
 
-const DIFF_SCOPES = new Set(['local', 'staged', 'branch', 'pr', 'revisions']);
+const DIFF_SCOPES = new Set(['local', 'staged', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since']);
 const WORKING_TREE_SCOPES = new Set(['local', 'file', 'dir', 'feature', 'all']);
-const ALL_CATEGORIES = ['naming', 'formatting', 'structure', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'configuration', 'maintainability', 'static_analysis'];
+const ALL_CATEGORIES = ['naming', 'formatting', 'structure', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'localization', 'configuration', 'maintainability', 'static_analysis'];
 
 /** Category selection from command filters + config toggles. */
 export function selectCategories(filters, config) {
@@ -39,7 +39,7 @@ export function selectCategories(filters, config) {
   return { categories: cats, disabled };
 }
 
-function makeEnv({ changeSet, registry, components, standards, projectRoot }) {
+function makeEnv({ changeSet, registry, components, standards, projectRoot, files = [] }) {
   const contentCache = new Map();
   const baseCache = new Map();
   const clsCache = new Map();
@@ -53,6 +53,8 @@ function makeEnv({ changeSet, registry, components, standards, projectRoot }) {
   const toProject = (p) => (prefix ? (p.startsWith(prefix + '/') ? p.slice(prefix.length + 1) : null) : p);
 
   const env = {
+    /** Every file of the project, for checks that compare a change with the rest of it. */
+    projectFiles: files,
     content(p) {
       if (!contentCache.has(p)) contentCache.set(p, changeSet.read(p));
       return contentCache.get(p);
@@ -229,6 +231,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   const scopeType = scopeOverride?.type ?? (route.operation === 'default' ? config.review.default_scope : route.operation);
   const scope = scopeOverride ?? { type: scopeType, ...route.params };
   if (scope.type === 'branch' && !scope.base) scope.base = config.git.base_branch;
+  if (['branch', 'pr'].includes(scope.type)) scope.default_base = config.git.base_branch;
   const ctx = makeProjectContext(projectRoot);
   const changeSet = await op.step('Resolve review scope and revisions', async (detail) => {
     const cs = resolveChangeSet(projectRoot, scope, {
@@ -297,7 +300,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   if (overLimit) limitations.push(`${overLimit} file(s) were not reviewed because the scope exceeds review.max_files (${maxFiles}). Narrow the scope or raise the limit.`);
   const affected = [...new Set(changes.map((c) => c.feature).filter(Boolean))];
 
-  const env = makeEnv({ changeSet, registry, components, standards, projectRoot });
+  const env = makeEnv({ changeSet, registry, components, standards, projectRoot, files: ctx.files });
   const { categories, disabled } = selectCategories(filters, config);
   disabled.forEach((c) => skipped.push({ id: `category.${c}`, name: `${c} checks`, status: 'skipped', reason: 'Disabled in .seneed/config.yaml (review.checks).' }));
 

@@ -76,6 +76,8 @@
             "performance": { "type": "boolean" },
             "api": { "type": "boolean" },
             "tests": { "type": "boolean" },
+            "accessibility": { "type": "boolean" },
+            "localization": { "type": "boolean" },
             "static_analysis": { "type": "boolean" }
           }
         },
@@ -99,7 +101,9 @@
         "docs": { "$ref": "#/definitions/folder", "description": "/seneed:docs" },
         "api": { "$ref": "#/definitions/folder", "description": "/seneed:api" },
         "ui": { "$ref": "#/definitions/folder", "description": "/seneed:ui" },
-        "plans": { "$ref": "#/definitions/folder", "description": "/seneed:plan" }
+        "plans": { "$ref": "#/definitions/folder", "description": "/seneed:plan and /seneed:upgrade" },
+        "tests": { "$ref": "#/definitions/folder", "description": "/seneed:test" },
+        "release": { "$ref": "#/definitions/folder", "description": "/seneed:release" }
       }
     },
     "documentation": {

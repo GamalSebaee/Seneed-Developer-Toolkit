@@ -298,6 +298,9 @@ Arguments: at most one scope, then any number of filters.
 | none, `local` | `git status --porcelain=v1 --untracked-files=all` and `git diff HEAD -M` | Read |
 | `staged` | `git diff --cached -M` | `git show ":<path>"` |
 | `branch <base>` | `git merge-base "<base>" HEAD`, then `git diff -M <merge base> HEAD`. If `<base>` is missing, use `origin/<base>` | `git show "HEAD:<path>"` |
+| `branch <name> against <base>`, `compare <a> <b>` | `git merge-base <base or a> <name or b>`, then `git diff -M <merge base> <name or b>` | `git show "<name or b>:<path>"` |
+| `commit <id>` | `git diff -M "<id>^" <id>` | `git show "<id>:<path>"` |
+| `last <n>`, `since <tag>` | `git diff -M HEAD~<n> HEAD`, or `git diff -M <tag> HEAD` | `git show "HEAD:<path>"` |
 | `pr <number>` | `gh pr view <number> --json title,baseRefOid,headRefOid`, `git fetch origin "pull/<number>/head"`, then as for `branch` with those two commits | `git show "<head>:<path>"` |
 | `feature <name>` | all files of that feature's folder | Read |
 | `file <path>`, `dir <path>`, `all` | those files | Read |
@@ -320,7 +323,7 @@ Arguments: at most one scope, then any number of filters.
 - Business knowledge: `.seneed/context/`.
 
 Filters limit the rules by `category`: `style` = naming, formatting, structure; `architecture` =
-architecture, structure; the others = the category of the same name. No filter = everything.
+architecture, structure; `translations` = localization; the others = the category of the same name. No filter = everything.
 
 ### 3. Fixed checks, file by file
 
@@ -362,6 +365,12 @@ Write a table with one row per changed file and one column per check below, and 
 11. **JSON and YAML** (`COMMON-CONFIG-001`): the file is well formed.
 12. **New folders** (`COMMON-DIR-001`): they follow `naming.directories`.
 13. **Copies** (`COMMON-DUP-001`): a new file is identical to another one.
+14. **Platform rules** (`FLUTTER-PLATFORM-001`, `FLUTTER-ASYNC-001`, `FLUTTER-LOG-001`, `FLUTTER-SEC-001`): search for
+    what each rule names in the rule files. Ignore tests, comments and text inside strings.
+15. **Labels** (`FLUTTER-A11Y-001`): an `IconButton` has a `tooltip`; an image has a `semanticLabel` or is left out of
+    semantics.
+16. **Translations** (`FLUTTER-L10N-001`, `FLUTTER-L10N-002`), only when the project has translation files: no fixed
+    texts in widgets, and every text of the main language exists in the others.
 
 For Android and iOS, also apply the other rules in the appendix.
 
@@ -500,6 +509,27 @@ features that have no document yet. Do not paste the documents.
 | COMMON-STANDARDS-001 | info | configuration | no | **Modification of approved standards.** Changes to .seneed/config.yaml or .seneed/standards.yaml are reported separately and never applied to the review that contains them. |
 | MOBILE-SEC-001 | critical | security | yes | **Signing or provisioning material in change.** Mobile signing keys, keystore passwords and provisioning profiles must stay out of the repository. |
 
+### Node.js backend
+
+Defaults when no standards are approved:
+
+```yaml
+naming:
+  classes: PascalCase
+  methods: camelCase
+  variables: camelCase
+```
+
+| Rule | Severity | Category | Mandatory | What it requires |
+|---|---|---|---|---|
+| NODE-NAMING-001 | low | naming | no | **File naming.** Source files follow the file naming style measured in this project. |
+| NODE-NAMING-002 | medium | naming | no | **Required component suffix.** Controllers, services, repositories and guards end with the approved suffix for that role. |
+| NODE-ARCH-001 | high | architecture | no | **Forbidden layer dependency.** Imports respect the approved architecture dependency restrictions. |
+| NODE-SEC-001 | high | security | no | **Text joined into queries and commands.** Database queries and commands are not built by joining text, and certificates are checked. |
+| NODE-SEC-002 | high | security | no | **Secrets with a fallback and open CORS.** The service does not start with a known secret and does not accept every website with credentials. |
+| NODE-LOG-001 | low | maintainability | no | **Logging with console.** Services use the logger of the project. |
+| NODE-VALIDATION-001 | high | security | no | **Validated input and checked ownership.** Every route validates its input and checks that the caller may use the record. Compare each changed route with similar ones in the project. Check that its body, query and parameters are validated, that it has the same guard or middleware, that a record loaded by id belongs to the caller, and that an error does not reach the client with internal details. |
+
 ### Flutter
 
 Defaults when no standards are approved:
@@ -525,6 +555,13 @@ naming:
 | FLUTTER-FORMAT-001 | low | formatting | no | **dart format.** Dart files are formatted with dart format (checked without modifying files). |
 | FLUTTER-ANALYZE-001 | medium | static_analysis | no | **dart analyze.** Analyzer diagnostics reported by dart analyze for files in scope. |
 | FLUTTER-LIFECYCLE-001 | high | performance | no | **BuildContext across async gaps and disposal.** Widgets must not use BuildContext after an await without a mounted check, and must dispose controllers, stream subscriptions and focus nodes they create. Look for `await` followed by Navigator/ScaffoldMessenger/Theme/context use without `if (!mounted) return;` or `context.mounted`. Check State classes for controllers/subscriptions created in initState without matching dispose(). |
+| FLUTTER-PLATFORM-001 | low | maintainability | no | **Removed and replaced Flutter APIs.** Code does not use widgets and members that current Flutter versions deprecated or removed. |
+| FLUTTER-ASYNC-001 | medium | performance | no | **Work started while building.** build() starts no work: it can run many times each second. |
+| FLUTTER-LOG-001 | low | maintainability | no | **Logging with print.** App code does not write to the log with print. |
+| FLUTTER-SEC-001 | high | security | no | **Unsafe transport and credential storage.** The app checks certificates and keeps credentials in secure storage. |
+| FLUTTER-A11Y-001 | low | accessibility | no | **Labels for screen readers.** Buttons and images that show no text have a description. |
+| FLUTTER-L10N-001 | medium | localization | no | **Texts ready for translation.** In a translated app, texts come from the translation files. |
+| FLUTTER-L10N-002 | medium | localization | no | **Complete translations.** Every text of the main language exists in the other languages. |
 
 ### Android
 
@@ -558,6 +595,9 @@ naming:
 | ANDROID-COMPOSE-002 | medium | performance | no | **Compose state, effects and recomposition.** Composables are side-effect free, hoist their state and stay cheap to recompose. Check for state created without remember, rememberSaveable missing for input that must survive recreation, side effects outside LaunchedEffect or DisposableEffect, effect keys that miss a value the effect uses, state read too high in the tree (prefer lambda modifiers for animations and scroll), lazy lists without stable keys, and a ViewModel passed down to child composables. |
 | ANDROID-PLATFORM-002 | high | maintainability | no | **Behavior of the targeted Android version.** The change works with the behavior that the target SDK of this project turns on. Read platform_context in the context bundle and check only the points listed there for this target SDK, such as window insets and edge to edge, predictive back, foreground service types, notification and media permissions, and layouts on large screens. Do not report a version requirement that platform_context does not list. |
 | ANDROID-NAV-001 | medium | maintainability | no | **Navigation keys and back stack.** Navigation is type safe, survives process death and has one owner. Check that routes and Navigation 3 keys are @Serializable and carry ids rather than whole objects, that every key has an entry, that the back stack is saved (rememberNavBackStack), that removing the last entry is handled, that view models are scoped to their entry, and that a feature module does not depend on the implementation module of another feature. |
+| ANDROID-A11Y-001 | low | accessibility | no | **Labels for screen readers.** Buttons and images that show no text have a description. |
+| ANDROID-L10N-001 | medium | localization | no | **Texts ready for translation.** In a translated app, texts come from string resources. |
+| ANDROID-L10N-002 | medium | localization | no | **Complete translations.** Every text of the main language exists in the other languages. |
 
 ### iOS
 
@@ -587,6 +627,9 @@ naming:
 | IOS-SEC-001 | high | security | no | **Unsafe transport and credential storage.** The app does not switch off App Transport Security or keep credentials outside the Keychain. |
 | IOS-SWIFTUI-001 | medium | performance | no | **SwiftUI state ownership.** Views own, pass and observe state with the property wrapper that fits the model. With ObservableObject: the owner uses @StateObject and others @ObservedObject. With @Observable: the owner uses @State, others a plain property, @Bindable or @Environment(Type.self). Check for models created again in body or init, work in body that belongs in task, task(id:) without the value it depends on, unstable ForEach ids, and NavigationStack paths that hold whole models instead of ids. |
 | IOS-PLATFORM-003 | high | maintainability | no | **Behavior of the SDK and Swift settings.** The change works with the deployment target, Swift version and concurrency settings of this project. Read platform_context in the context bundle and check only the points listed there, such as missing availability checks for the deployment target, values that cross actors without being Sendable, default MainActor isolation, and the scene life cycle. Do not report a version requirement that platform_context does not list. |
+| IOS-A11Y-001 | low | accessibility | no | **Labels for screen readers.** Buttons that show only a symbol have a label. |
+| IOS-L10N-001 | medium | localization | no | **Texts ready for translation.** In a translated app, UIKit texts come from the translation files. SwiftUI translates fixed texts by itself. |
+| IOS-L10N-002 | medium | localization | no | **Complete translations.** Every text of the main language exists in the other languages. |
 
 ## Appendix: review checklists
 
@@ -725,3 +768,18 @@ naming:
 - **Security:** tokens in `UserDefaults` instead of Keychain, missing Keychain accessibility class.
 - **Error handling:** `try!`/`as!` on external data, errors swallowed by `try?` where the user
   needs feedback.
+
+### Node.js backend
+
+**Look for (only what your focus covers):**
+- **Input:** request bodies, queries and parameters used without validation; DTO fields without rules; whole
+  bodies passed to the database (mass assignment).
+- **Authorization:** a route without the guard or middleware that similar routes have; a record loaded by id
+  without checking that it belongs to the caller.
+- **Async errors:** promises that nobody awaits, Express 4 async handlers that do not forward errors, errors
+  swallowed or sent to the client with internal details.
+- **Data access:** queries in a loop, missing transactions around several writes, missing pagination, updates
+  that overwrite parallel changes.
+- **Contract:** a renamed, removed or newly required field that an app in use still depends on; wrong status codes.
+- **Resources:** connections, streams and timers that are never closed; blocking work in a request; missing
+  timeouts on outgoing calls.

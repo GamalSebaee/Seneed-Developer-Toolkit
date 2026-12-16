@@ -116,8 +116,8 @@ To check the connection in any agent, ask it to *"run seneed_help"*.
 | Your agent | How to type it |
 |---|---|
 | Claude Code | `/seneed:review` |
-| Gemini CLI | `/seneed:review`. It has `init`, `review`, `docs`, `api`, `ui` and `plan`; ask in plain words for the rest |
-| Cursor, Copilot, Windsurf | `/seneed-review`. Also `init`, `docs`, `api`, `ui` and `plan`; ask for the rest |
+| Gemini CLI | `/seneed:review`. It has `init`, `review`, `docs`, `api`, `ui`, `plan`, `test`, `upgrade` and `release`; ask in plain words for the rest |
+| Cursor, Copilot, Windsurf | `/seneed-review`. Also `init`, `docs`, `api`, `ui`, `plan`, `test`, `upgrade` and `release`; ask for the rest |
 | Codex and others | *"Review my changes with Seneed"* |
 | Terminal | `seneed review` |
 

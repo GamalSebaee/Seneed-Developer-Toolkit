@@ -63,7 +63,7 @@ export function buildProposals({ projectRoot, registry, detection }) {
   const primaryTechs = [...new Set(primaries.map((c) => c.technology))];
   const domains = primaryTechs.map((t) => registry.technology(t)?.domain).filter(Boolean);
   const domain = domains[0] ?? 'unknown';
-  const main = detection.results.find((r) => r.component.role !== 'embedded_host') ?? detection.results[0];
+  const main = detection.results.find((r) => r.component === primaries[0]) ?? detection.results[0];
   const name = main?.component?.name ?? path.basename(path.resolve(projectRoot));
 
   const generated = [...new Set(techs.flatMap((t) => registry.technology(t)?.descriptor.generated_files ?? []))];

@@ -27,7 +27,8 @@ export async function projectContext({ projectRoot, registry, config, plan, op }
       return null;
     }
   };
-  const analysed = index('project.json')?.technologies ?? [];
+  // Seneed reads the routes of a Node.js backend, but not its logic: the agent still has to read that part itself.
+  const analysed = (index('project.json')?.technologies ?? []).filter((t) => registry.technology(t.technology)?.domain !== 'backend');
   const notes = [];
   const attempt = async (what, fn) => {
     if (!analysed.length) return null;

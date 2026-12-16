@@ -6,12 +6,14 @@
 import { makeProjectContext, detectComponents } from '../../core/project/project.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { resolveOutput } from '../../core/project/output.mjs';
-import { writeInside } from '../../core/utilities/fs.mjs';
+import path from 'node:path';
+import { exists, readText, writeInside } from '../../core/utilities/fs.mjs';
 import { addTo, describeStyle, nearlySame, sameRoute } from '../../core/utilities/ui.mjs';
 import { closest } from '../../core/utilities/naming.mjs';
 import { redact } from '../../core/utilities/redact.mjs';
 import { KNOWLEDGE_DIR, nowIso, toolkitVersion } from '../../core/utilities/toolkit.mjs';
 import { loadFeatures, syncProject } from '../project-intelligence/scan.mjs';
+import { readDesign, compareDesign, compareText } from './compare.mjs';
 import { guideMarkdown, screensMarkdown, tokensJson, visualPage } from './report.mjs';
 
 const INDEX = `${KNOWLEDGE_DIR}/index/ui.json`;
@@ -199,6 +201,8 @@ export async function buildUi({ projectRoot, registry, op }) {
   const notes = [];
   await op.step('Read UI from source code', async (detail) => {
     for (const c of components.filter((x) => x.role !== 'embedded_host')) {
+      // A backend next to the app has no screens: nothing to report about it.
+      if (c.domain === 'backend' && components.some((x) => x.domain !== 'backend')) continue;
       const r = await registry.invoke(c.technology, 'extractUi', ctx, c);
       if (r.status !== 'ok') {
         notes.push(`${c.technology} at ${c.root}: ${r.reason}`);
@@ -226,12 +230,18 @@ export async function uiCommand({ projectRoot, registry, op, operation, params, 
   const out = operation === 'report' ? resolveOutput({ projectRoot, config, kind: 'ui', flags }) : null;
   out?.assertWritable(Object.values(FILES));
 
+  const design = operation === 'compare' ? loadDesign(projectRoot, params.file) : null;
   const ui = await buildUi({ projectRoot, registry, op });
   if (!ui.apps.length) return { status: 'skipped', message: ui.metadata.notes[0] ?? 'No supported app was found in this project.' };
   writeInside(projectRoot, INDEX, JSON.stringify(ui, null, 2) + '\n');
   op.output(INDEX);
   const notes = ui.metadata.notes;
 
+  if (operation === 'compare') {
+    // With several apps, the one that shares the most names with the design is the one it was made for.
+    const best = ui.apps.map((a) => ({ app: a.name, ...compareDesign(design, a) })).sort((a, b) => b.summary.same + b.summary.different - a.summary.same - a.summary.different)[0];
+    return { status: 'completed', ...best, results: best.results.filter((r) => r.status !== 'same'), notes: [...notes, 'Values were compared, not the look of the screens.', ...(ui.apps.length > 1 ? [`The project has ${ui.apps.length} apps; ${best.app} fits this design best.`] : [])], file: INDEX };
+  }
   if (operation === 'screens') return { status: 'completed', screens: ui.apps.flatMap((a) => a.screens.map(screenLine)), notes, file: INDEX };
   if (operation === 'screen') {
     const all = ui.apps.flatMap((a) => a.screens);
@@ -272,9 +282,24 @@ export async function uiCommand({ projectRoot, registry, op, operation, params, 
   };
 }
 
+function loadDesign(projectRoot, file) {
+  const argument = (message) => Object.assign(new Error(message), { code: 'E_ARGS' });
+  const abs = path.resolve(projectRoot, file);
+  if (!exists(abs)) throw argument(`File not found: ${file}`);
+  let design;
+  try {
+    design = readDesign(JSON.parse(readText(abs)));
+  } catch (e) {
+    throw argument(`${file} could not be read as a design file: ${e.message}`);
+  }
+  if (!design.length) throw argument(`${file} has no colors, text styles, spacing or corners that Seneed recognises. Use design tokens, a Figma variables export, or a JSON object of names and values.`);
+  return design;
+}
+
 /** Terminal output. */
 export function uiText(operation, res) {
   if (res.status === 'skipped') return `ui: ${res.message}`;
+  if (operation === 'compare') return compareText(res);
   if (res.status === 'not_found') return [res.message, res.suggestion ? `Did you mean: ${res.suggestion}` : '', `Screens: ${res.screens.join(', ') || 'none found'}`].filter(Boolean).join('\n');
   const L = [];
   if (operation === 'report') L.push(`UI report: ${res.screens} screen(s), ${res.problems} problem(s)`, ...res.files.map((f) => `  ${f}`), `Open ${res.open} in a browser to see colors and styles.`);

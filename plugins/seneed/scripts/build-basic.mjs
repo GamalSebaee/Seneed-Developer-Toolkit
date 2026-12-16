@@ -86,7 +86,7 @@ function checklist(file) {
   if (start < 0) throw new Error(`agents/${file}.md: no Process or Look for section`);
   return body.slice(start).split(/^\*\*Limitations/m)[0].trim();
 }
-const CHECKLISTS = { 'architecture-reviewer': 'Architecture', 'security-reviewer': 'Security', 'business-reviewer': 'Business rules', 'performance-reviewer': 'Performance', 'api-analyzer': 'API use', 'flutter-reviewer': 'Flutter', 'android-reviewer': 'Android', 'ios-reviewer': 'iOS' };
+const CHECKLISTS = { 'architecture-reviewer': 'Architecture', 'security-reviewer': 'Security', 'business-reviewer': 'Business rules', 'performance-reviewer': 'Performance', 'api-analyzer': 'API use', 'flutter-reviewer': 'Flutter', 'android-reviewer': 'Android', 'ios-reviewer': 'iOS', 'node-reviewer': 'Node.js backend' };
 const checklists = ['## Appendix: review checklists', ...Object.entries(CHECKLISTS).map(([f, title]) => `### ${title}\n\n${checklist(f)}`)].join('\n\n');
 
 const part = (name, text) => `## Part: ${name}\n\n${nest(text.replace(/^# .*\n+/, ''), 1)}`;

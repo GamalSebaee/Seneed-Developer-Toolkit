@@ -14,6 +14,10 @@ function startServer(env = {}) {
   let buf = '';
   let id = 0;
   const waits = new Map();
+  let errors = '';
+  p.stderr.on('data', (d) => (errors += d));
+  // A server that stops must fail the test, not leave it waiting.
+  p.on('exit', (code) => waits.forEach((w) => w({ error: { message: `server stopped (${code}): ${errors}` } })));
   p.stdout.on('data', (d) => {
     buf += d;
     let i;
@@ -21,6 +25,7 @@ function startServer(env = {}) {
       const m = JSON.parse(buf.slice(0, i));
       buf = buf.slice(i + 1);
       waits.get(m.id)?.(m);
+      waits.delete(m.id);
     }
   });
   const rpc = (method, params) =>
@@ -48,9 +53,9 @@ test('mcp: handshake, tools, prompts and protocol errors', async () => {
     assert.ok(init.result.capabilities.tools && init.result.capabilities.prompts);
     s.notify('notifications/initialized');
     const tools = (await s.rpc('tools/list')).result.tools.map((t) => t.name);
-    for (const t of ['seneed_init', 'seneed_review', 'seneed_review_submit', 'seneed_docs', 'seneed_docs_apply', 'seneed_api', 'seneed_instructions', 'seneed_config', 'seneed_ui', 'seneed_plan']) assert.ok(tools.includes(t), t);
+    for (const t of ['seneed_init', 'seneed_review', 'seneed_review_submit', 'seneed_docs', 'seneed_docs_apply', 'seneed_api', 'seneed_instructions', 'seneed_config', 'seneed_ui', 'seneed_plan', 'seneed_test', 'seneed_upgrade', 'seneed_release']) assert.ok(tools.includes(t), t);
     const prompts = (await s.rpc('prompts/list')).result.prompts.map((p) => p.name);
-    assert.deepEqual(prompts.sort(), ['seneed-api', 'seneed-docs', 'seneed-init', 'seneed-plan', 'seneed-review', 'seneed-ui']);
+    assert.deepEqual(prompts.sort(), ['seneed-api', 'seneed-docs', 'seneed-init', 'seneed-plan', 'seneed-release', 'seneed-review', 'seneed-test', 'seneed-ui', 'seneed-upgrade']);
     const p = (await s.rpc('prompts/get', { name: 'seneed-review', arguments: { args: 'pr 12 security' } })).result;
     assert.match(p.messages[0].content.text, /pr 12 security/);
     assert.equal((await s.rpc('unknown/method')).error.code, -32601);
@@ -62,6 +67,30 @@ test('mcp: handshake, tools, prompts and protocol errors', async () => {
     assert.ok((await call(s, 'seneed_instructions', { name: 'nope' })).isError);
   } finally {
     await s.close();
+  }
+});
+
+test('mcp: missing tests, upgrade plans, release checks and review targets', async () => {
+  const dir = tempProject(FLUTTER_EXAMPLE);
+  const s = startServer();
+  try {
+    const run = (name, args) => call(s, name, { project_root: dir, ...args });
+    assert.ok((await run('seneed_test', { operation: 'feature', feature: 'orders' })).json.summary.checked > 0);
+    const plan = await run('seneed_upgrade', { operation: 'plan', target: 'flutter', version: '3.50', tasks: { tasks: [{ id: 'dio', title: 'Update dio', description: 'Source: https://pub.dev/packages/dio', files: [{ path: 'pubspec.yaml', action: 'modify' }], done_when: ['It builds'] }] } });
+    assert.ok(plan.json.tasks.some((t) => t.id === 'dio'), plan.text);
+    assert.equal((await run('seneed_release', { operation: 'check' })).json.status, 'completed');
+    for (const name of ['test-workflow', 'upgrade-workflow', 'design-workflow', 'node-reviewer']) assert.ok(!(await run('seneed_instructions', { name })).isError, name);
+    write(dir, 'lib/x.dart', 'class X {}\n');
+    commitAll(dir);
+    const last = await run('seneed_review', { scope: 'last', target: '1', deterministic_only: true });
+    assert.equal(last.json.scope, 'compare', last.text);
+    const pair = await run('seneed_review', { scope: 'compare', target: 'HEAD~1', against: 'HEAD', filters: ['style'], deterministic_only: true });
+    assert.deepEqual(pair.json.scope_details, { from: 'HEAD~1', to: 'HEAD' });
+    const branch = await run('seneed_review', { scope: 'branch', target: 'HEAD', against: 'HEAD~1', deterministic_only: true });
+    assert.deepEqual(branch.json.scope_details, { base_branch: 'HEAD~1', branch: 'HEAD' });
+  } finally {
+    await s.close();
+    cleanup(dir);
   }
 });
 

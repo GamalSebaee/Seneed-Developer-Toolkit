@@ -127,7 +127,25 @@ const adapter = {
   },
 
   ownsFile(rel, comp) {
-    return under(comp.root, rel) && (SRC.test(rel) || rel.endsWith('.plist') || rel.endsWith('.storyboard') || rel.endsWith('.xib') || /\.(xcprivacy|entitlements|xcconfig|xcstrings)$/.test(rel));
+    return under(comp.root, rel) && (SRC.test(rel) || rel.endsWith('.plist') || rel.endsWith('.storyboard') || rel.endsWith('.xib') || /\.(xcprivacy|entitlements|xcconfig|xcstrings|strings)$/.test(rel));
+  },
+
+  platformVersions: (ctx, comp) => readPlatform(ctx, comp.root),
+
+  isTestFile: isTest,
+
+  codeViews(text, relPath) {
+    if (!SRC.test(relPath)) return null;
+    const options = { charLiterals: false };
+    return { code: stripCLike(text, options), strings: stripCLike(text, { ...options, keepStrings: true }) };
+  },
+
+  /** Packages/Orders/Sources/Orders/A.swift -> Packages/Orders/Tests/OrdersTests/ATests.swift, else the app's test folder. */
+  testPathFor(rel, declaration, { tests = [], component } = {}) {
+    const pkg = rel.match(/^((?:.*\/)?)Sources\/(\w+)\//);
+    if (pkg) return `${pkg[1]}Tests/${pkg[2]}Tests/${declaration.name}Tests.swift`;
+    const folder = tests.map((t) => t.match(/^((?:.*\/)?\w*Tests)\//)?.[1]).find((f) => f && !/UITests$/.test(f) && !/(^|\/)Tests$/.test(f) && !f.includes('/Tests/'));
+    return `${folder ?? `${component?.root && component.root !== '.' ? `${component.root}/` : ''}${component?.name ?? 'App'}Tests`}/${declaration.name}Tests.swift`;
   },
 
   generatedFiles() {

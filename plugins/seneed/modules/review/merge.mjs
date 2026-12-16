@@ -60,7 +60,7 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
   let duplicates = 0;
   const { read, readBase } = readers(projectRoot, report);
   const inScope = new Map(report.changes.filter((c) => c.reviewed).map((c) => [c.path, c]));
-  const diffScope = ['local', 'staged', 'branch', 'pull_request'].includes(report.scope);
+  const diffScope = ['local', 'staged', 'branch', 'pull_request', 'compare', 'commit'].includes(report.scope);
 
   for (const raw of payload.findings) {
     const notes = [];

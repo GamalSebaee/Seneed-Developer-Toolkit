@@ -259,3 +259,61 @@ rules:
       files: ["**/*.swift", "**/*.plist"]
     guidance: Read platform_context in the context bundle and check only the points listed there, such as missing availability checks for the deployment target, values that cross actors without being Sendable, default MainActor isolation, and the scene life cycle. Do not report a version requirement that platform_context does not list.
     version: 1.0.0
+
+  - id: IOS-A11Y-001
+    name: Labels for screen readers
+    description: 'Buttons that show only a symbol have a label.'
+    category: accessibility
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/Tests/**"]
+      patterns:
+        - regex: '(?<![\w.])Image\s*\(\s*systemName\s*:[^()\n]*\)(?:\s*\.\w+\s*(?:\((?:[^()]|\([^()]*\))*\))?)*\s*\}(?!\s*(?:\.\w+\s*(?:\((?:[^()]|\([^()]*\))*\))?\s*)*\.accessibilityLabel)'
+          only_if: '\bButton\b'
+          requires_before: '(?:\bButton\s*(?:\((?:[^()]|\([^()]*\))*\)\s*)?\{\s*|\blabel\s*:\s*\{\s*)$'
+          title: 'Button with only a symbol and no label'
+          description: 'VoiceOver reads the name of the symbol, which rarely says what the button does.'
+          fix: 'Use Button("Add", systemImage: "plus") with .labelStyle(.iconOnly), or add .accessibilityLabel.'
+    version: 1.0.0
+
+  - id: IOS-L10N-001
+    name: Texts ready for translation
+    description: 'In a translated app, UIKit texts come from the translation files. SwiftUI translates fixed texts by itself.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/Tests/**"]
+      patterns:
+        - regex: '\.(?:text|placeholder|title)\s*=\s*"[^"\n\\]*[A-Za-z\u0600-\u06FF]{2,}[^"\n\\]*"|\.setTitle\s*\(\s*"[^"\n\\]*[A-Za-z\u0600-\u06FF]{2,}[^"\n\\]*"'
+          strings: true
+          only_if: 'import\s+UIKit'
+          project_has: ["**/*.xcstrings", "**/*.lproj/*.strings"]
+          title: 'Fixed text in a translated app'
+          description: 'UIKit shows this text as it is in every language.'
+          fix: 'Use String(localized: "...").'
+    version: 1.0.0
+
+  - id: IOS-L10N-002
+    name: Complete translations
+    description: 'Every text of the main language exists in the other languages.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.xcstrings", "**/*.strings"]
+    check:
+      type: missing_translations
+    version: 1.0.0

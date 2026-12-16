@@ -45,7 +45,7 @@ export async function detectComponents(registry, ctx) {
   const warnings = [];
   for (const [id] of registry.technologies) {
     const r = await registry.invoke(id, 'detectProject', ctx);
-    if (r.status === 'ok') raw.push(...(r.result ?? []).map((c) => ({ ...c, technology: id })));
+    if (r.status === 'ok') raw.push(...(r.result ?? []).map((c) => ({ ...c, technology: id, domain: registry.technology(id).domain })));
     else if (r.status === 'error') warnings.push(r.reason);
   }
   const claims = raw.flatMap((c) => (c.claims ?? []).map((p) => ({ path: p, by: c })));
@@ -68,8 +68,9 @@ export function componentFor(registry, components, relPath) {
   return null;
 }
 
+/** Apps and services, the mobile app first: in a project with both, it gives the project its name and pattern. */
 export function primaryComponents(components) {
-  return components.filter((c) => c.role !== 'embedded_host');
+  return components.filter((c) => c.role !== 'embedded_host').sort((a, b) => Number(b.domain === 'mobile') - Number(a.domain === 'mobile'));
 }
 
 /** Git facts about the project (never fails: missing git is reported as null values). */

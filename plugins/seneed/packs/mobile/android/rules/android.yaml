@@ -343,3 +343,78 @@ rules:
       files: ["**/*.kt"]
     guidance: Check that routes and Navigation 3 keys are @Serializable and carry ids rather than whole objects, that every key has an entry, that the back stack is saved (rememberNavBackStack), that removing the last entry is handled, that view models are scoped to their entry, and that a feature module does not depend on the implementation module of another feature.
     version: 1.0.0
+
+  - id: ANDROID-A11Y-001
+    name: Labels for screen readers
+    description: 'Buttons and images that show no text have a description.'
+    category: accessibility
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/res/layout*/*.xml"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**"]
+      patterns:
+        - files: ["**/*.kt"]
+          regex: '(?<![\w.])(?:Filled|FilledTonal|Outlined)?Icon(?:Toggle)?Button\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\{\s*Icon\s*\((?:[^()]|\([^()]*\))*contentDescription\s*=\s*null(?:[^()]|\([^()]*\))*\)\s*\}'
+          title: 'Icon button without a description'
+          description: 'TalkBack announces only "button".'
+          fix: 'Give the Icon a contentDescription from strings.xml.'
+        - files: ["**/*.xml"]
+          regex: '<(?:[\w.]*\.)?ImageButton\b(?![^>]*(?:contentDescription|importantForAccessibility\s*=\s*"no"))[^>]*>'
+          title: 'Image button without a description'
+          description: 'TalkBack announces only "button".'
+          fix: 'Add android:contentDescription from strings.xml.'
+        - files: ["**/*.xml"]
+          regex: '<(?:[\w.]*\.)?(?:ImageView|ShapeableImageView)\b(?![^>]*(?:contentDescription|importantForAccessibility\s*=\s*"no"))[^>]*>'
+          kind: 'risk'
+          title: 'Image without a description'
+          description: 'TalkBack cannot say what the image shows.'
+          fix: 'Add android:contentDescription, or android:importantForAccessibility="no" when the image is only decoration.'
+    version: 1.0.0
+
+  - id: ANDROID-L10N-001
+    name: Texts ready for translation
+    description: 'In a translated app, texts come from string resources.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/res/layout*/*.xml", "**/AndroidManifest.xml"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**"]
+      patterns:
+        - files: ["**/*.kt"]
+          regex: '(?<![\w.])Text\s*\(\s*(?:text\s*=\s*)?"[^"\n$]*[A-Za-z\u0600-\u06FF]{2,}[^"\n$]*"\s*[,)]'
+          strings: true
+          only_if: 'androidx\.compose|@Composable'
+          project_has: ["**/res/values-??/strings.xml", "**/res/values-??-r??/strings.xml", "**/composeResources/values-??/strings.xml"]
+          title: 'Fixed text in a translated app'
+          description: 'This text stays the same in every language.'
+          fix: 'Move it to strings.xml and use stringResource.'
+        - files: ["**/*.xml"]
+          regex: '\bandroid:(?:text|hint|title|contentDescription|label)\s*=\s*"[^"@?{]*[A-Za-z\u0600-\u06FF]{2,}[^"]*"'
+          project_has: ["**/res/values-??/strings.xml", "**/res/values-??-r??/strings.xml"]
+          title: 'Fixed text in a translated app'
+          description: 'This text stays the same in every language.'
+          fix: 'Move it to strings.xml and use @string/...'
+    version: 1.0.0
+
+  - id: ANDROID-L10N-002
+    name: Complete translations
+    description: 'Every text of the main language exists in the other languages.'
+    category: localization
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/res/values*/*.xml", "**/composeResources/values*/*.xml"]
+    check:
+      type: missing_translations
+    version: 1.0.0

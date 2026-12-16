@@ -45,6 +45,11 @@ where the files were saved. If the command stops because the place is **outside 
 4. Always show `unresolved` items and `notes`: they name what Seneed could not read. Never fill those
    gaps with a guess. You may Read the source it points to and then say what you found yourself.
 
+## Compare with a design
+
+For `compare`, or when the developer asks if the app matches its Figma design, Read
+`${CLAUDE_PLUGIN_ROOT}/modules/ui/workflows/compare-design.md` and follow it.
+
 ## Rules
 
 - The result comes from source code. Seneed does not run the app or take screenshots: say so if the

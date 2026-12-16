@@ -162,6 +162,19 @@ const adapter = {
     return under(comp.root, rel) && (SRC_EXT.test(rel) || /\/(?:res|composeResources)\//.test(rel) || rel.endsWith('AndroidManifest.xml') || /\.gradle(\.kts)?$/.test(rel));
   },
 
+  platformVersions: (ctx, comp) => readPlatform(ctx, comp.root),
+
+  isTestFile: isTest,
+
+  codeViews: (text, relPath) => (/\.(kts?|java|gradle)$/.test(relPath) ? { code: stripCLike(text), strings: stripCLike(text, { keepStrings: true }) } : null),
+
+  /** src/main/kotlin/com/a/B.kt -> src/test/kotlin/com/a/BTest.kt, or androidTest for screens. */
+  testPathFor(rel, declaration) {
+    const ui = ['screen', 'activity', 'fragment'].includes(declaration.role);
+    const dir = rel.slice(0, rel.lastIndexOf('/')).replace(/\/src\/(\w*)Main\//, '/src/$1Test/').replace(/\/src\/main\//, ui ? '/src/androidTest/' : '/src/test/');
+    return isTest(`${dir}/x`) ? `${dir}/${declaration.name}Test.${rel.endsWith('.java') ? 'java' : 'kt'}` : null;
+  },
+
   /** Only package folders follow the directory convention: not modules (feature-orders) or source sets (commonMain). */
   namesDirectory(dir) {
     return /(^|\/)src\/\w+\/(?:java|kotlin)\//.test(dir);

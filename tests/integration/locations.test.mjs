@@ -91,7 +91,7 @@ test('config: list, set and reset keep comments and explain mistakes', () => {
     const severity = list.find((s) => s.key === 'review.minimum_severity');
     assert.deepEqual([severity.value, severity.default, severity.allowed.length], ['low', 'low', 5]);
     assert.ok(!list.some((s) => ['documentation.output', 'api.output'].includes(s.key)), 'old names are not offered');
-    assert.equal(list.filter((s) => s.key.startsWith('output.') && s.description).length, 4);
+    assert.equal(list.filter((s) => s.key.startsWith('output.') && s.description).length, 6);
 
     assert.equal(cli(dir, ['config', 'set', 'output.plans', './planning/features/']).json.value, 'planning/features');
     assert.deepEqual(cli(dir, ['config', 'set', 'review.ignore', '**/gen/**, tmp/**']).json.value, ['**/gen/**', 'tmp/**']);

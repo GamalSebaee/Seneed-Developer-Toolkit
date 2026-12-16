@@ -6,6 +6,18 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- `/seneed:test`: classes with logic, screens and documented business rules that no test names, where each test belongs,
+  and a workflow to write the ones you choose.
+- `/seneed:upgrade`: plans an upgrade of the Android target SDK, Android Gradle plugin, Kotlin, iOS SDK, Swift or Flutter. It
+  lists the places that change, in order, with official sources, and changes nothing.
+- `/seneed:release`: store requirements, permissions, privacy manifest, signing, leftovers, secrets and translations.
+- `/seneed:review` compares anything: `branch <name> against <base>`, `compare <a> <b>`, `commit <id>`, `last <n>`, `since <tag>`,
+  pull request links and GitLab merge requests. Pull requests also work without the GitHub CLI.
+- Review filters `accessibility` and `translations`, with rules for Flutter, Android and iOS, and platform, async, logging and
+  security rules for Flutter.
+- Node.js backends (NestJS, Express, Fastify), partly: `init`, `review`, `docs`, `api` and `test`.
+- `/seneed:api backend [folder]`: the app's calls against the code of its backend. `/seneed:api graphql`: operations against the schema.
+- `/seneed:ui compare <file>`: the app against design tokens or Figma variables.
 - `/seneed:ui`: reads the project's UI from source. `scan` (colors, fonts, text styles, spacing, themes,
   icons, images and problems), `screens`, `screen <name>` and `report` (design guide, screen map,
   `design-tokens.json` and a visual page). Flutter is supported; Android and iOS are partial.
@@ -41,6 +53,8 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - Documents for native features show how files use each other.
 
 ### Changed
+- `/seneed:review branch <name>` on the project's base branch now reviews that branch, and says so.
+- In a project with an app and a Node.js backend, the backend is now a component too. The app still gives the project its name.
 - Run `/seneed:scan` once after updating: the Android and iOS index has more information.
 - `documentation.output` and `api.output` are now `output.docs` and `output.api`. The old names still work.
 - `config set` refuses unknown settings and suggests the closest name.

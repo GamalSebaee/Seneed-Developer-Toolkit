@@ -203,6 +203,30 @@ const adapter = {
     };
   },
 
+  /** The Flutter version the team uses: FVM or asdf first, then the lower limit in pubspec.yaml or pubspec.lock. */
+  platformVersions(ctx, comp) {
+    const read = (f) => ctx.read(join(comp.root, f)) ?? '';
+    const number = (s) => s?.match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? null;
+    const pubspec = parsePubspec(read('pubspec.yaml')) ?? {};
+    const flutter = number(read('.fvmrc').match(/"flutter"\s*:\s*"([^"]+)"/)?.[1]) ?? number(read('.fvm/fvm_config.json').match(/"flutterSdkVersion"\s*:\s*"([^"]+)"/)?.[1]) ?? number(read('.tool-versions').match(/^flutter\s+(\S+)/m)?.[1]) ?? number(String(pubspec.environment?.flutter ?? '')) ?? number(read('pubspec.lock').match(/^sdks:[\s\S]*?^\s+flutter:\s*"([^"]+)"/m)?.[1]);
+    return { ...(flutter ? { flutter } : {}), ...(number(String(pubspec.environment?.sdk ?? '')) ? { dart: number(String(pubspec.environment.sdk)) } : {}) };
+  },
+
+  isTestFile: (rel) => /(^|\/)(?:test|integration_test|test_driver)\//.test(rel),
+
+  /** lib/features/a/b.dart -> test/features/a/b_test.dart */
+  testPathFor(rel, declaration, { component }) {
+    const r = strip(component?.root, rel);
+    return join(component?.root, r.replace(/^lib\/(?:src\/)?/, 'test/').replace(/\.dart$/, '_test.dart'));
+  },
+
+  /** Dart strings may use single quotes, so the shared reader cannot blank them. */
+  codeViews(text, relPath) {
+    if (!relPath.endsWith('.dart')) return null;
+    const { code, noComments } = scanDart(text);
+    return { code, strings: noComments };
+  },
+
   classifyFile(content, relPath) {
     return classifyDart(content, relPath);
   },

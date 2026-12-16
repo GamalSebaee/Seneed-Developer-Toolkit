@@ -1,6 +1,6 @@
 // Where generated files are saved. Precedence:
 //   1. the location given for this run   (--output <folder>)
-//   2. the project's configuration       (output.docs | api | ui | plans in .seneed/config.yaml)
+//   2. the project's configuration       (output.docs | api | ui | plans | tests | release in .seneed/config.yaml)
 //   3. the built-in default              (DEFAULT_OUTPUT)
 //
 // A location outside the project, and an existing file Seneed did not write, both need the
@@ -30,7 +30,7 @@ function readWritten(projectRoot) {
 
 /**
  * Resolves the folder for one kind of output.
- * kind: docs | api | ui | plans. `allowFile` accepts a file name as the location (one-file outputs).
+ * kind: docs | api | ui | plans | tests | release. `allowFile` accepts a file name as the location (one-file outputs).
  */
 export function resolveOutput({ projectRoot, config, kind, flags = {}, allowFile = false }) {
   const given = flags.output;

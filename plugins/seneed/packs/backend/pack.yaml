@@ -1,0 +1,17 @@
+schema_version: 1
+id: backend
+name: Backend Engineering
+version: 0.1.0
+description: Engineering capabilities for backend services (Node.js with NestJS, Express or Fastify).
+domain: backend
+technologies:
+  - node
+capabilities:
+  - project_detection
+  - project_analysis
+  - code_review
+  - convention_detection
+  - feature_detection
+  - api_extraction
+  - model_extraction
+  - documentation

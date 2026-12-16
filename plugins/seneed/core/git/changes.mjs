@@ -16,6 +16,9 @@ import {
   lsTree,
   EMPTY_TREE,
   GitError,
+  currentBranch,
+  remoteUrl,
+  runGit,
 } from './git.mjs';
 import { fetchPullRequest, ensureCommits } from './github.mjs';
 import { toPosix } from '../utilities/paths.mjs';
@@ -140,6 +143,43 @@ function localChanges(projectRoot, g, { stagedOnly = false } = {}) {
 }
 
 /** Diff between two commits, reading both sides from git objects only. */
+/**
+ * The commit of a branch, tag or id. A branch that exists only on the server is fetched: that adds objects,
+ * and changes neither your branches nor your files.
+ */
+function resolveRef(g, name, remote, what = 'Branch') {
+  const local = revParse(g.gitRoot, name) ?? revParse(g.gitRoot, `${remote}/${name}`);
+  if (local) return local;
+  // Only plain names reach `git fetch`: no options and no refspecs that could write local branches.
+  if (/^\w[\w./-]*$/.test(name) && runGit(g.gitRoot, ['fetch', '--no-tags', '--quiet', remote, name], { allowFail: true }) !== null) {
+    const fetched = revParse(g.gitRoot, 'FETCH_HEAD');
+    if (fetched) return fetched;
+  }
+  throw new ScopeError(`${what} "${name}" was not found locally or as ${remote}/${name}. Check the name, or fetch it first (git fetch ${remote} ${name}).`);
+}
+
+/** Warns when the local copy of a branch is older than the one last fetched from the server. */
+function staleNote(g, name, remote) {
+  if (!revParse(g.gitRoot, `refs/heads/${name}`) || !revParse(g.gitRoot, `${remote}/${name}`)) return [];
+  const behind = Number(runGit(g.gitRoot, ['rev-list', '--count', `refs/heads/${name}..${remote}/${name}`], { allowFail: true }) ?? 0);
+  return behind ? [`Your local ${name} is ${behind} commit(s) behind ${remote}/${name}. Use ${remote}/${name} to compare with the server's version.`] : [];
+}
+
+/** Pull request commits without the GitHub CLI: GitHub and GitLab publish them as refs. */
+function pullRequestByRef(projectRoot, g, scope, remote, reason) {
+  const gitlab = /gitlab/i.test(remoteUrl(g.gitRoot, remote) ?? '');
+  const refs = [`pull/${scope.number}/head`, `merge-requests/${scope.number}/head`];
+  for (const ref of gitlab ? refs.reverse() : refs) {
+    if (runGit(g.gitRoot, ['fetch', '--no-tags', '--quiet', remote, ref], { allowFail: true }) === null) continue;
+    const headSha = revParse(g.gitRoot, 'FETCH_HEAD');
+    const base = scope.base ?? scope.default_base;
+    const cs = revisionChanges(projectRoot, g, resolveRef(g, base, remote, 'Base branch'), headSha);
+    cs.limitations.push(`The pull request's details could not be read (${reason.split(/[.\n]/)[0]}), so it was compared with ${base}.${scope.base ? '' : ' If it targets another branch, name it: review pr ' + scope.number + ' against <branch>.'}`);
+    return { ...cs, scope: 'pull_request', details: { pr: { number: scope.number, title: null, url: null, base_ref: base, head_ref: ref }, fetched: [ref] } };
+  }
+  return null;
+}
+
 export function revisionChanges(projectRoot, g, baseSha, headSha, { useMergeBase = true } = {}) {
   const mb = useMergeBase ? mergeBase(g.gitRoot, baseSha, headSha) : baseSha;
   if (!mb) throw new ScopeError(`No merge base between ${baseSha} and ${headSha}.`);
@@ -173,7 +213,7 @@ function walkScope(projectRoot, files, details) {
  */
 export function resolveChangeSet(projectRoot, scope, { listFiles, features = [], prRunner, remote = 'origin' } = {}) {
   const g = makeGitContext(projectRoot);
-  const needsGit = ['local', 'staged', 'branch', 'pr', 'revisions'].includes(scope.type);
+  const needsGit = ['local', 'staged', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since'].includes(scope.type);
   if (needsGit && !g) throw new ScopeError(`"${scope.type}" reviews need a git repository; ${projectRoot} is not inside one.`);
 
   switch (scope.type) {
@@ -183,17 +223,59 @@ export function resolveChangeSet(projectRoot, scope, { listFiles, features = [],
       return { ...cs, scope: scope.type, details: {} };
     }
     case 'branch': {
-      const base = scope.base;
-      const baseSha = revParse(g.gitRoot, base) ?? revParse(g.gitRoot, `${remote}/${base}`);
-      if (!baseSha) throw new ScopeError(`Base branch "${base}" was not found locally or as ${remote}/${base}. Fetch it first (git fetch ${remote} ${base}).`);
-      const headSha = revParse(g.gitRoot, 'HEAD');
+      let { base, head = null } = scope;
+      const current = currentBranch(g.gitRoot);
+      const notes = [];
+      // "branch feature/login" while you are on the base branch, or on that branch, means: review that branch.
+      if (!head && scope.default_base && base !== scope.default_base && (current === scope.default_base || current === base)) {
+        [head, base] = [base === current ? null : base, scope.default_base];
+        notes.push(`Reviewed ${head ?? current} against ${base}, the base branch of this project. To compare the other way, name both: review compare <from> <to>.`);
+      }
+      const baseSha = resolveRef(g, base, remote, 'Base branch');
+      const headSha = head ? resolveRef(g, head, remote) : revParse(g.gitRoot, 'HEAD');
       if (!headSha) throw new ScopeError('The repository has no commits to compare.');
       const cs = revisionChanges(projectRoot, g, baseSha, headSha);
-      if (isWorkingTreeDirty(g.gitRoot)) cs.limitations.push('Uncommitted changes are not part of a branch review. Run /seneed:review to review them.');
-      return { ...cs, scope: 'branch', details: { base_branch: base } };
+      cs.limitations.push(...notes, ...staleNote(g, base, remote), ...(head ? staleNote(g, head, remote) : []));
+      if (!head && isWorkingTreeDirty(g.gitRoot)) cs.limitations.push('Uncommitted changes are not part of a branch review. Run /seneed:review to review them.');
+      return { ...cs, scope: 'branch', details: { base_branch: base, branch: head ?? current } };
+    }
+    case 'compare':
+    case 'since': {
+      const [from, to] = scope.type === 'since' ? [scope.ref, 'HEAD'] : [scope.from, scope.to ?? 'HEAD'];
+      const cs = revisionChanges(projectRoot, g, resolveRef(g, from, remote, 'Revision'), resolveRef(g, to, remote, 'Revision'));
+      cs.limitations.push(...staleNote(g, from, remote), ...staleNote(g, to, remote));
+      if (!cs.files.length) cs.limitations.push(`${to} has no changes that are not in ${from}. To see what ${from} has that ${to} does not, swap them.`);
+      return { ...cs, scope: 'compare', details: { from, to } };
+    }
+    case 'commit': {
+      const sha = resolveRef(g, scope.commit, remote, 'Commit');
+      const parent = revParse(g.gitRoot, `${sha}^`) ?? EMPTY_TREE;
+      const cs = revisionChanges(projectRoot, g, parent, sha, { useMergeBase: false });
+      if (revParse(g.gitRoot, `${sha}^2`)) cs.limitations.push('This is a merge commit: it was compared with its first parent, so it shows everything the merge brought in.');
+      return { ...cs, scope: 'commit', details: { commit: sha, subject: runGit(g.gitRoot, ['log', '-1', '--format=%s', sha], { allowFail: true })?.trim() ?? null } };
+    }
+    case 'last': {
+      const headSha = revParse(g.gitRoot, 'HEAD');
+      if (!headSha) throw new ScopeError('The repository has no commits to review.');
+      const total = Number(runGit(g.gitRoot, ['rev-list', '--first-parent', '--count', 'HEAD']));
+      const base = scope.count < total ? revParse(g.gitRoot, `HEAD~${scope.count}`) : EMPTY_TREE;
+      const cs = revisionChanges(projectRoot, g, base, headSha, { useMergeBase: false });
+      if (scope.count > total) cs.limitations.push(`The branch has only ${total} commit(s).`);
+      return { ...cs, scope: 'compare', details: { from: `HEAD~${Math.min(scope.count, total)}`, to: 'HEAD', commits: Math.min(scope.count, total) } };
     }
     case 'pr': {
-      const pr = fetchPullRequest(g.gitRoot, scope.number, { runner: prRunner });
+      let pr;
+      try {
+        pr = fetchPullRequest(g.gitRoot, scope.number, { runner: prRunner });
+      } catch (e) {
+        const other = e.code === 'E_GITHUB' ? pullRequestByRef(projectRoot, g, scope, remote, e.message) : null;
+        if (!other) throw e;
+        return other;
+      }
+      if (scope.base) {
+        // The developer named another base: "review pr 125 against release/2.0"
+        Object.assign(pr, { base_ref: scope.base, base_sha: resolveRef(g, scope.base, remote, 'Base branch') });
+      }
       const { fetched, missing } = ensureCommits(g.gitRoot, pr, remote);
       if (missing.length) throw new ScopeError(`Pull request commits are not available locally (${missing.join(', ')}). Check access to the remote.`);
       const cs = revisionChanges(projectRoot, g, pr.base_sha, pr.head_sha);

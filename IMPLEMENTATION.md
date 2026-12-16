@@ -4,7 +4,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 
 ## Current phase
 
-**Phases 3 (Documentation), 4 (API intelligence) and 5 (Android and iOS) complete.** All ten commands are implemented.
+**Phases 3 (Documentation), 4 (API intelligence) and 5 (Android and iOS) complete.** All thirteen commands are implemented.
 
 ## Phase status
 
@@ -39,7 +39,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
   fingerprint, toolkit and adapter versions), incremental updates, staleness, full-scan fallback
 - Review scopes: local, staged, branch (merge base), PR (gh metadata, fetch to FETCH_HEAD, base
   standards), feature, file, dir, all; rename detection including moves without `git mv`
-- 16 deterministic checkers, 50 rules (common 7, mobile shared 1, Flutter 10, Android 18, iOS 14;
+- 17 deterministic checkers, 70 rules (common 7, mobile shared 1, Flutter 17, Android 21, iOS 17, Node.js 7;
   some AI-assisted)
 - Static tools: dart format (check), dart analyze, ktlint, SwiftLint; missing tools reported as skipped
 - Reports: JSON (schema-validated) and Markdown; introduced vs pre-existing; standards changes;
@@ -60,17 +60,21 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Planning module: feature plan states, completeness rules, versioned approval, task validation
 - Save locations (`core/project/output.mjs`) and schema-driven settings (`core/configuration/settings.mjs`)
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
-- Tests: 132 automated tests (unit 36, integration 86, regression 10), a deterministic review
+- Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
+- Node.js backend pack, app against backend, GraphQL checks, design comparison
+- Tests: 155 automated tests (unit 36, integration 109, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
 
-- API extraction beyond the covered clients: Apollo GraphQL, URLs assembled across types,
+- API extraction beyond the covered clients: URLs assembled across types,
   Objective-C; response models for endpoint-enum cases
 - Try `ui` on large real projects; navigation inside Blocs, ViewModels and coordinators
 - Evaluate the planning discussion with an AI agent
 - Review AI-written documentation on real projects
 - Try native support on large production Android and iOS apps; navigation in Composable Architecture
+- Try `test`, `upgrade`, `release`, `api backend` and the Node.js pack on real projects; keep `upgrades.yaml` and the store
+  rules in `modules/release` up to date
 - Navigation index (`index/navigation.json`)
 - Validate marketplace installation and updates from the published repository
 - Evaluate AI review on real pull requests (protocol in `tests/evaluation/README.md`)
@@ -131,8 +135,8 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  132 tests, 132 pass, 0 fail
-node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 50 rules, 16 checkers
+npm test                                  155 tests, 155 pass, 0 fail
+node plugins/seneed/scripts/seneed.mjs selftest     ok: 3 packs, 4 technologies, 70 rules, 17 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed
 claude plugin validate .                  passed (marketplace)

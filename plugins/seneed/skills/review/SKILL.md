@@ -1,7 +1,7 @@
 ---
 name: review
-description: Review code with Seneed DevKit against the project's approved standards (read-only). Local changes by default; also pull requests (pr 125), branches (branch develop), features, files, directories or the whole project, with optional filters style, architecture, business, security, performance, api, tests. Use when the user asks to review changes, a PR or a branch with Seneed.
-argument-hint: "[pr <n> | branch <base> | staged | feature <name> | file <path> | dir <path> | all] [style|architecture|business|security|performance|api|tests]"
+description: Review code with Seneed DevKit against the project's approved standards (read-only). Local changes by default; also any branch (branch feature/login against develop), two branches, tags or commits (compare v1.0 v1.1), pull and merge requests by number or link, one commit, the last commits, features, files, folders or the whole project, with optional filters style, architecture, business, security, performance, api, tests, accessibility, translations. Use when the user asks to review changes, a PR or a branch with Seneed.
+argument-hint: "[branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters]"
 allowed-tools: Read, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
 ---
 
@@ -16,7 +16,18 @@ is not a reason to use basic mode.
 You orchestrate a read-only code review. Never modify source files, stage, commit, push, switch
 branches, or post anything to GitHub.
 
-1. **Route the arguments** (deterministic; do not interpret them yourself):
+1. **Turn the request into arguments.** The developer may use their own words:
+
+   | They say | Arguments |
+   |---|---|
+   | "review my branch", "compare with develop" | `branch develop` |
+   | "review the branch feature/login" | `branch feature/login against <base branch>` |
+   | "what changed between 1.4 and 1.5" | `compare v1.4 v1.5` |
+   | "review this PR" with a number or link | `pr <number or link>` |
+   | "review the last commit", "commit a1b2c3" | `last 1`, `commit a1b2c3` |
+   | "everything since the last release" | `since <tag>` (find it with `git log --tags`) |
+
+   Ask only when two meanings would review different code. Then check them:
 
    ```
    node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" route review $ARGUMENTS

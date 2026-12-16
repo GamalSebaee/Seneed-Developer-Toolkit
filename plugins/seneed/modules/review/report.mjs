@@ -96,7 +96,7 @@ function findingMd(f) {
 
 export function renderMarkdown(r) {
   const out = [];
-  const scope = r.scope_details?.pr ? `pull request #${r.scope_details.pr.number} (${r.scope_details.pr.head_ref} → ${r.scope_details.pr.base_ref})` : r.scope_details?.base_branch ? `branch vs ${r.scope_details.base_branch}` : r.scope_details?.feature ? `feature ${r.scope_details.feature}` : r.scope_details?.path ? `${r.scope} ${r.scope_details.path}` : r.scope;
+  const scope = r.scope_details?.pr ? `pull request #${r.scope_details.pr.number} (${r.scope_details.pr.head_ref} → ${r.scope_details.pr.base_ref})` : r.scope === 'commit' ? `commit ${r.scope_details.commit.slice(0, 12)}${r.scope_details.subject ? ` (${r.scope_details.subject})` : ''}` : r.scope === 'compare' ? `${r.scope_details.from} → ${r.scope_details.to}` : r.scope_details?.branch ? `${r.scope_details.branch} against ${r.scope_details.base_branch}` : r.scope_details?.base_branch ? `branch vs ${r.scope_details.base_branch}` : r.scope_details?.feature ? `feature ${r.scope_details.feature}` : r.scope_details?.path ? `${r.scope} ${r.scope_details.path}` : r.scope;
   out.push(`# Seneed Review ${r.review_id}`, '');
   out.push(`**${REC[r.recommendation]}** · status: \`${r.status}\` · scope: ${scope}${r.filters.length ? ` · filters: ${r.filters.join(', ')}` : ''}`, '');
   out.push(`Technologies: ${r.technologies.join(', ') || 'none detected'} · Domain: ${r.domain}`);

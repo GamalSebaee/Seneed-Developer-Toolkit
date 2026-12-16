@@ -50,8 +50,8 @@ const COMMANDS = {
   },
   review: {
     description: 'Review code with Seneed against the approved standards (read-only).',
-    args: 'Scope and filters, e.g. "pr 125 security", "branch develop", "feature orders" (empty: local changes)',
-    body: (a) => `Run a read-only Seneed code review. Request: ${a}\n\nMap the request to the seneed_review tool: scope (local, staged, branch, pr, feature, file, dir, all), target (base branch, PR number, feature name or path) and filters (style, architecture, business, security, performance, api, tests). Empty request = local changes. If the result says ai_review.status is "pending", call seneed_instructions with name "review-workflow", follow it exactly, and submit with seneed_review_submit. Then present the recommendation, the introduced defects (id, severity, file:line, title, fix), counts of risks and clarifications, skipped checks, and the report path. Never modify code.`,
+    args: 'Scope and filters, e.g. "pr 125 security", "branch feature/login against develop", "compare v1.0 v1.1" (empty: local changes)',
+    body: (a) => `Run a read-only Seneed code review. Request: ${a}\n\nMap the request to the seneed_review tool: scope (local, staged, branch, compare, pr, commit, last, since, feature, file, dir, all), target (branch, older side, PR number or link, commit, number of commits, tag, feature name or path), against (the base branch, or the newer side for compare) and filters (style, architecture, business, security, performance, api, tests, accessibility, translations). Empty request = local changes. If the result says ai_review.status is "pending", call seneed_instructions with name "review-workflow", follow it exactly, and submit with seneed_review_submit. Then present the recommendation, the introduced defects (id, severity, file:line, title, fix), counts of risks and clarifications, skipped checks, and the report path. Never modify code.`,
   },
   docs: {
     description: 'Generate or update project documentation with Seneed.',
@@ -60,13 +60,28 @@ const COMMANDS = {
   },
   api: {
     description: 'Seneed API intelligence: scan, OpenAPI, Swagger explorer, Postman, import, diff, breaking, impact, changelog, validate.',
-    args: 'e.g. scan | swagger | postman | import backend/openapi.yaml as new_version | breaking | impact | changelog',
+    args: 'e.g. scan | swagger | postman | import backend/openapi.yaml as new_version | breaking | impact | changelog | backend ../server | graphql',
     body: (a) => `Run Seneed API intelligence. Request: ${a}\n\nCall seneed_api with the matching operation and arguments. For import, the classification (baseline, new_version, proposed, reference) is required: if I did not give one, ask me. Never use force unless I ask. Summarize breaking changes with their required actions, impacted files, and report paths. Never send requests to the API.`,
   },
   ui: {
     description: "Extract the project's UI with Seneed: colors, fonts, styles, spacing and every screen.",
-    args: 'scan | screens | screen <name> | report (you can add: save it in <folder>)',
-    body: (a) => `Read the project's UI with Seneed. Request: ${a}\n\nCall seneed_ui with the matching operation (scan, screens, screen with its name, report). If I name a place to save the files, pass it as save_to. Report colors, fonts, styles, screens and problems with their file:line, and show unresolved items and notes instead of guessing. Never change the UI code.`,
+    args: 'scan | screens | screen <name> | compare <design file or Figma link> | report (you can add: save it in <folder>)',
+    body: (a) => `Read the project's UI with Seneed. Request: ${a}\n\nCall seneed_ui with the matching operation (scan, screens, screen with its name, compare, report). To compare with a Figma design, follow seneed_instructions with name "design-workflow". If I name a place to save the files, pass it as save_to. Report colors, fonts, styles, screens and problems with their file:line, and show unresolved items and notes instead of guessing. Never change the UI code.`,
+  },
+  test: {
+    description: 'Find what the project does not test yet with Seneed, and write the tests you choose.',
+    args: 'scan | feature <name> | report',
+    body: (a) => `Find missing tests with Seneed. Request: ${a}\n\nCall seneed_test with the matching operation (empty request: scan). Show business rules without a test first, then classes with high priority and the suggested test file. Offer to write tests. Only for the ones I choose, call seneed_instructions with name "test-workflow" and follow it. Change test files only, and ask before you run tests.`,
+  },
+  upgrade: {
+    description: 'Plan an upgrade with Seneed (target SDK, Gradle plugin, Kotlin, iOS SDK, Swift, Flutter). Changes nothing.',
+    args: 'check | plan <target> [version]',
+    body: (a) => `Plan an upgrade with Seneed. Request: ${a}\n\nCall seneed_upgrade (empty request: check), then call seneed_instructions with name "upgrade-workflow" and follow it. The result is a plan that is ready to implement: do not change versions, code or dependencies.`,
+  },
+  release: {
+    description: 'Check the app with Seneed before it is published.',
+    args: 'check | report',
+    body: (a) => `Check this app before its release with Seneed. Request: ${a}\n\nCall seneed_release (empty request: check). Show problems first with place and fix, then warnings, then what only I can confirm. Never build, sign or upload the app, never print a secret, and never promise that a store will accept it.`,
   },
   plan: {
     description: 'Prepare and plan a new feature with Seneed before coding.',
@@ -79,7 +94,7 @@ function agentsSection(l) {
   return `${BEGIN}
 ## Seneed DevKit
 
-This project uses [Seneed DevKit](https://github.com/GamalSebaee/Seneed-Developer-Toolkit) for project-aware code review, documentation, API intelligence, UI extraction and feature planning. Its settings and approved standards are in \`.seneed/\`.
+This project uses [Seneed DevKit](https://github.com/GamalSebaee/Seneed-Developer-Toolkit) for project-aware code review, documentation, API intelligence, UI extraction, feature planning, missing tests, upgrade plans and release checks. Its settings and approved standards are in \`.seneed/\`.
 
 **Use the \`seneed_*\` MCP tools** (server name \`seneed\`):
 
@@ -90,13 +105,16 @@ This project uses [Seneed DevKit](https://github.com/GamalSebaee/Seneed-Develope
 | API: scan, OpenAPI, Swagger explorer, Postman, contract import, diff, breaking changes, impact, changelog | \`seneed_api\` |
 | Colors, fonts, styles and screens of the project | \`seneed_ui\` |
 | Prepare and plan a new feature before coding | \`seneed_plan\` |
+| Find missing tests | \`seneed_test\` |
+| Plan an upgrade, without changing anything | \`seneed_upgrade\` |
+| Check the app before it is published | \`seneed_release\` |
 | Set up, re-analyse, configuration | \`seneed_init\`, \`seneed_scan\`, \`seneed_sync\`, \`seneed_config\` |
 | Instructions for an AI step or review role | \`seneed_instructions\` |
 
 When a tool result contains a line starting with \`NEXT:\`, follow it.
 
 Without MCP, run the same operations from a terminal and read the JSON:
-\`${l.cli} <command> [args] --json\` (commands: \`init\`, \`scan\`, \`sync\`, \`config\`, \`review\`, \`docs\`, \`api\`, \`ui\`, \`plan\`, \`help\`).
+\`${l.cli} <command> [args] --json\` (commands: \`init\`, \`scan\`, \`sync\`, \`config\`, \`review\`, \`docs\`, \`api\`, \`ui\`, \`plan\`, \`test\`, \`upgrade\`, \`release\`, \`help\`).
 
 If neither works because Node.js is not installed: follow \`.seneed/SENEED-BASIC.md\` if that file exists. Otherwise tell the user that Seneed needs Node.js 18.17 or later (https://nodejs.org).
 

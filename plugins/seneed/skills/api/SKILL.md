@@ -61,6 +61,15 @@ This applies to `openapi`, `swagger`, `postman` and `changelog`.
    imported version, else baseline vs source, else the last snapshot vs source): `source`,
    `baseline`, `latest`, a contract name, a file path, `rev:<git-ref>`, `snapshot:<name>`.
 
+## The app and its backend
+
+- `backend [folder]`: compares the app's calls with the code of the backend (Node.js with NestJS, Express or Fastify), in this
+  project or in the folder the developer names. Show problems first: the call, what does not fit, and both places. If
+  `assumed_prefix` is set, ask the developer to confirm that the base URL ends with it. Open both places before you call
+  something a bug: either side may be the one to change.
+- `graphql`: lists the operations and checks them against the schema in the project.
+- In a backend project, `scan`, `openapi`, `swagger` and `postman` describe the API that the project offers.
+
 ## Rules
 
 - Never send requests to an API, and never ask for, print or store tokens or credentials. The

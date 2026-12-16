@@ -39,7 +39,7 @@ This writes, merging with anything already there:
 | Agent | Files written | Manual step |
 |---|---|---|
 | All | `AGENTS.md` (a marked Seneed section; the rest of the file is kept) | |
-| Cursor | `.cursor/mcp.json`, `.cursor/commands/seneed-{init,review,docs,api,ui,plan}.md` | |
+| Cursor | `.cursor/mcp.json`, `.cursor/commands/seneed-{init,review,docs,api,ui,plan,test,upgrade,release}.md` | |
 | GitHub Copilot (VS Code agent mode) | `.vscode/mcp.json`, `.github/prompts/seneed-*.prompt.md` | |
 | Gemini CLI | `.gemini/settings.json`, `.gemini/commands/seneed/*.toml` (`/seneed:review` …), `GEMINI.md` importing `AGENTS.md` | |
 | Windsurf | `.windsurf/workflows/seneed-*.md` | Add the printed MCP entry to your Windsurf MCP config |
@@ -130,7 +130,7 @@ cd /path/to/your/app
 seneed setup cursor
 ```
 
-`setup` writes `.cursor/mcp.json` and `.cursor/commands/seneed-{init,review,docs,api,ui,plan}.md`. Reload Cursor and make sure the `seneed` server is enabled in Cursor's MCP settings. Then, in the agent chat: `/seneed-init`, `/seneed-review`, `/seneed-review pr 125 security`, `/seneed-docs all`, `/seneed-api swagger`.
+`setup` writes `.cursor/mcp.json` and `.cursor/commands/seneed-{init,review,docs,api,ui,plan,test,upgrade,release}.md`. Reload Cursor and make sure the `seneed` server is enabled in Cursor's MCP settings. Then, in the agent chat: `/seneed-init`, `/seneed-review`, `/seneed-review pr 125 security`, `/seneed-docs all`, `/seneed-api swagger`.
 
 ### GitHub Copilot in VS Code
 
@@ -176,13 +176,16 @@ In any agent, either use the generated command (Cursor `/seneed-review`, Copilot
 | `seneed_docs`, `seneed_docs_apply` | Documentation; AI section submission |
 | `seneed_api` | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate |
 | `seneed_ui` | scan, screens, screen, report |
+| `seneed_test` | scan, feature, report |
+| `seneed_upgrade` | check, plan (writes a plan, upgrades nothing) |
+| `seneed_release` | check, report |
 | `seneed_plan` | new, list, resume, update, review, changes, approve, finalize (approval only when the user says so) |
 | `seneed_instructions` | Instructions for the AI workflows and every review role |
 
-Prompts (`seneed-review`, `seneed-docs`, `seneed-api`, `seneed-ui`, `seneed-plan`, `seneed-init`) are also exposed for
+Prompts (`seneed-review`, `seneed-docs`, `seneed-api`, `seneed-ui`, `seneed-plan`, `seneed-test`, `seneed-upgrade`, `seneed-release`, `seneed-init`) are also exposed for
 agents that show MCP prompts as commands.
 
-`seneed_docs`, `seneed_api`, `seneed_ui` and `seneed_plan` accept `save_to` when you name a place to save
+`seneed_docs`, `seneed_api`, `seneed_ui`, `seneed_plan`, `seneed_test`, `seneed_upgrade` and `seneed_release` accept `save_to` when you name a place to save
 the files. Every tool accepts `project_root`. Otherwise the server uses `SENEED_PROJECT_ROOT` (set to
 `${workspaceFolder}` in the Cursor and VS Code configs) or its working directory.
 

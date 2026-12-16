@@ -1,0 +1,20 @@
+schema_version: 1
+id: node
+name: Node.js backend
+adapter: adapter/index.mjs
+languages: [typescript, javascript]
+source_extensions: [".ts", ".js", ".mjs", ".cjs", ".mts", ".cts"]
+capabilities:
+  project_detection: supported
+  project_analysis: partial
+  convention_detection: partial
+  feature_detection: partial
+  code_review: partial
+  documentation: partial
+  api_extraction: partial
+  model_extraction: partial
+rules: rules
+defaults: defaults/standards.yaml
+agents:
+  - agents/node-reviewer.md
+generated_files: ["**/dist/**", "**/coverage/**", "**/*.d.ts", "**/generated/**"]

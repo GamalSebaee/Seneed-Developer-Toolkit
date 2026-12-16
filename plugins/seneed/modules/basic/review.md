@@ -12,6 +12,9 @@ Arguments: at most one scope, then any number of filters.
 | none, `local` | `git status --porcelain=v1 --untracked-files=all` and `git diff HEAD -M` | Read |
 | `staged` | `git diff --cached -M` | `git show ":<path>"` |
 | `branch <base>` | `git merge-base "<base>" HEAD`, then `git diff -M <merge base> HEAD`. If `<base>` is missing, use `origin/<base>` | `git show "HEAD:<path>"` |
+| `branch <name> against <base>`, `compare <a> <b>` | `git merge-base <base or a> <name or b>`, then `git diff -M <merge base> <name or b>` | `git show "<name or b>:<path>"` |
+| `commit <id>` | `git diff -M "<id>^" <id>` | `git show "<id>:<path>"` |
+| `last <n>`, `since <tag>` | `git diff -M HEAD~<n> HEAD`, or `git diff -M <tag> HEAD` | `git show "HEAD:<path>"` |
 | `pr <number>` | `gh pr view <number> --json title,baseRefOid,headRefOid`, `git fetch origin "pull/<number>/head"`, then as for `branch` with those two commits | `git show "<head>:<path>"` |
 | `feature <name>` | all files of that feature's folder | Read |
 | `file <path>`, `dir <path>`, `all` | those files | Read |
@@ -36,7 +39,7 @@ Arguments: at most one scope, then any number of filters.
 - Business knowledge: `.seneed/context/`.
 
 Filters limit the rules by `category`: `style` = naming, formatting, structure; `architecture` =
-architecture, structure; the others = the category of the same name. No filter = everything.
+architecture, structure; `translations` = localization; the others = the category of the same name. No filter = everything.
 
 ## 3. Fixed checks, file by file
 
@@ -78,6 +81,12 @@ Write a table with one row per changed file and one column per check below, and 
 11. **JSON and YAML** (`COMMON-CONFIG-001`): the file is well formed.
 12. **New folders** (`COMMON-DIR-001`): they follow `naming.directories`.
 13. **Copies** (`COMMON-DUP-001`): a new file is identical to another one.
+14. **Platform rules** (`FLUTTER-PLATFORM-001`, `FLUTTER-ASYNC-001`, `FLUTTER-LOG-001`, `FLUTTER-SEC-001`): search for
+    what each rule names in the rule files. Ignore tests, comments and text inside strings.
+15. **Labels** (`FLUTTER-A11Y-001`): an `IconButton` has a `tooltip`; an image has a `semanticLabel` or is left out of
+    semantics.
+16. **Translations** (`FLUTTER-L10N-001`, `FLUTTER-L10N-002`), only when the project has translation files: no fixed
+    texts in widgets, and every text of the main language exists in the others.
 
 For Android and iOS, also apply the other rules in their rule files.
 

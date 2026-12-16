@@ -1,0 +1,160 @@
+# What changes when a Flutter project moves to a newer Flutter. Used by /seneed:upgrade, which only writes a plan.
+# after: true = the new API exists only in the new version, so the task comes after the version change.
+targets:
+  - id: flutter
+    name: Flutter
+    current: flutter
+    reference: https://docs.flutter.dev/release/breaking-changes
+    declared:
+      - { files: ["**/.fvmrc", "**/.fvm/fvm_config.json", "**/.tool-versions"], find: 'flutter', raw: true }
+      - { files: ["**/pubspec.yaml"], find: '^\s+(?:flutter|sdk):\s*["''\^>=]', raw: true }
+    prepare:
+      - Run flutter pub outdated, and update packages that do not support the new version first.
+      - 'Run dart fix --dry-run after the version change: it can do many of these replacements by itself.'
+    versions:
+      "3.12":
+        source: https://docs.flutter.dev/release/breaking-changes/android-predictive-back
+        changes:
+          - id: pop-scope
+            kind: breaking
+            title: Replace WillPopScope
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])WillPopScope\s*\(']
+            fix: Use PopScope with canPop and onPopInvokedWithResult.
+            test: Go back with the gesture on every screen that asks before it closes.
+          - id: text-scaler
+            kind: cleanup
+            title: Replace textScaleFactor
+            files: ["**/*.dart"]
+            find: ['MediaQuery\b[^;{}]{0,80}?\.\s*textScaleFactor(?:Of)?\b|(?<![\w.])(?:Text|RichText|SelectableText|MediaQueryData)(?:\.rich)?\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?\btextScaleFactor\s*:']
+            fix: Use textScaler and MediaQuery.textScalerOf.
+            test: Use the app with the largest system text.
+            source: https://docs.flutter.dev/release/breaking-changes/deprecate-textscalefactor
+      "3.19":
+        source: https://docs.flutter.dev/release/breaking-changes/material-state
+        changes:
+          - id: widget-state
+            kind: cleanup
+            after: true
+            title: Rename MaterialState to WidgetState
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])MaterialState(?:Property|PropertyAll|Color|TextStyle|BorderSide|OutlinedBorder|MouseCursor)?\b']
+            fix: Use the WidgetState types. dart fix can do it.
+            test: Run flutter analyze
+      "3.27":
+        source: https://docs.flutter.dev/release/breaking-changes/wide-gamut-framework
+        changes:
+          - id: with-opacity
+            kind: cleanup
+            after: true
+            title: Replace withOpacity
+            files: ["**/*.dart"]
+            find: ['\.withOpacity\s*\(']
+            fix: 'Use withValues(alpha: ...).'
+            test: Compare the screens before and after.
+      "3.35":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: dropdown-value
+            kind: cleanup
+            after: true
+            title: DropdownButtonFormField uses initialValue
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])DropdownButtonFormField(?:<[^()]*>)?\s*\(']
+            fix: Where the value parameter is used, rename it to initialValue.
+            test: Open the forms that have a list.
+          - id: radio
+            kind: check
+            title: Radio was redesigned
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])Radio(?:ListTile)?(?:<[^()]*>)?\s*\(']
+            fix: Where groupValue is used, move the selected value to a RadioGroup.
+            test: Choose each option.
+      "3.38":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: snackbar
+            kind: check
+            title: A SnackBar with an action stays open
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])SnackBarAction\s*\(']
+            fix: Close it in code, or decide that it should stay until the person acts.
+            test: Show each message that has a button.
+          - id: scene-delegate
+            kind: breaking
+            title: iOS apps use a scene delegate
+            files: ["**/ios/Runner/AppDelegate.swift", "ios/Runner/AppDelegate.swift"]
+            find: ['\bFlutterAppDelegate\b']
+            unless_project: UIApplicationSceneManifest
+            fix: Follow the UISceneDelegate guide of Flutter.
+            test: Start the app on iOS, and open it from a link and from a notification.
+      "3.41":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: find-item
+            kind: cleanup
+            after: true
+            title: Rename findChildIndexCallback
+            files: ["**/*.dart"]
+            find: ['\bfindChildIndexCallback\s*:']
+            fix: Use findItemIndexCallback in ListView and SliverList.
+            test: Scroll a list whose items move.
+          - id: semantics-matcher
+            kind: cleanup
+            after: true
+            title: Rename containsSemantics in tests
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])containsSemantics\s*\(']
+            fix: Use isSemantics.
+            test: Run flutter test
+      "3.44":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: reorder
+            kind: cleanup
+            after: true
+            title: onReorder is deprecated
+            files: ["**/*.dart"]
+            find: ['\bonReorder\s*:']
+            fix: Follow the migration guide for reorderable lists.
+            test: Move an item up and down.
+          - id: cache-extent
+            kind: cleanup
+            after: true
+            title: cacheExtent is deprecated
+            files: ["**/*.dart"]
+            find: ['\bcacheExtent(?:Style)?\s*:']
+            fix: Follow the migration guide for scroll caches.
+            test: Scroll the long lists.
+          - id: icon-data
+            kind: breaking
+            title: IconData cannot be extended
+            files: ["**/*.dart"]
+            find: ['\b(?:extends|implements)\s+IconData\b']
+            fix: Create IconData values instead of a subclass.
+            test: Run flutter analyze
+          - id: list-tile
+            kind: check
+            always: true
+            title: A ListTile inside a colored widget reports an error
+            fix: Wrap the tile in a Material and give the color to it.
+            test: Open the lists in a debug build and read the console.
+      "3.47":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: describe-enum
+            kind: breaking
+            title: describeEnum was removed
+            files: ["**/*.dart"]
+            find: ['(?<![\w.])describeEnum\s*\(']
+            fix: Use the name property of the enum value.
+            test: Run flutter analyze
+      "3.50":
+        source: https://docs.flutter.dev/release/breaking-changes
+        changes:
+          - id: android-tools
+            kind: check
+            always: true
+            title: Newer Android build tools are required
+            fix: Read the minimum Gradle and Android Gradle plugin versions in the release notes and update them first.
+            test: Run flutter build apk

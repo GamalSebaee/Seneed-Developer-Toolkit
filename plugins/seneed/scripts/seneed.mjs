@@ -127,7 +127,7 @@ function changeSetting(projectRoot, op, key, value) {
 
 /** "Always save here": the location given for this run becomes the project's default. */
 function saveDefaultLocation(projectRoot, r) {
-  const kind = { docs: 'docs', api: 'api', ui: 'ui', plan: 'plans' }[r.group];
+  const kind = { docs: 'docs', api: 'api', ui: 'ui', plan: 'plans', upgrade: 'plans', test: 'tests', release: 'release' }[r.group];
   const { config } = loadConfig(fsReader(projectRoot));
   const out = resolveOutput({ projectRoot, config, kind, flags: { output: r.flags.output } });
   const res = changeSetting(projectRoot, 'set', `output.${kind}`, out.label);
@@ -253,9 +253,9 @@ async function selftest() {
   for (const rule of reg.rules.values()) {
     if (rule.enforcement === 'deterministic' && !reg.checkers.has(rule.check.type)) problems.push(`${rule.id}: unknown checker ${rule.check.type}`);
   }
-  const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan'];
+  const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan', 'test', 'upgrade', 'release'];
   for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
-  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/planning/workflows/plan-feature.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
+  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/planning/workflows/plan-feature.md', 'modules/testing/workflows/write-tests.md', 'modules/ui/workflows/compare-design.md', 'modules/upgrade/workflows/plan-upgrade.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
   const d = reg.describe();
   print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
   return problems.length ? 2 : 0;
@@ -564,6 +564,12 @@ async function main() {
         case 'changelog':
           res = { status: 'completed', ...(await api.changelogCommand(args)) };
           break;
+        case 'backend':
+          res = await api.backendCommand({ ...args, folder: r.params.folder });
+          break;
+        case 'graphql':
+          res = await api.graphqlCommand(args);
+          break;
         case 'validate':
           res = api.validateCommand({ projectRoot, file: r.params.path });
           break;
@@ -581,6 +587,29 @@ async function main() {
       const execution = op.finish(res.status === 'skipped' ? 'skipped' : res.status === 'not_found' ? 'failed' : 'completed');
       writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
       print({ ...res, execution }, ui.uiText(r.operation, res));
+      return res.status === 'not_found' ? 1 : 0;
+    }
+    if (['test', 'upgrade', 'release'].includes(r.group)) {
+      const args = { projectRoot, registry: reg, op, operation: r.operation, params: r.params, flags: r.flags };
+      let res;
+      let text;
+      if (r.group === 'test') {
+        const m = await import('../modules/testing/index.mjs');
+        res = await m.testCommand(args);
+        text = m.testText(r.operation, res);
+      } else if (r.group === 'upgrade') {
+        const m = await import('../modules/upgrade/index.mjs');
+        res = await m.upgradeCommand(args);
+        text = m.upgradeText(r.operation, res);
+      } else {
+        const m = await import('../modules/release/index.mjs');
+        res = await m.releaseCommand(args);
+        text = m.releaseText(res);
+      }
+      if (savedDefault) res.saved_default = savedDefault;
+      const execution = op.finish(res.status === 'skipped' ? 'skipped' : res.status === 'not_found' ? 'failed' : 'completed');
+      writeExecution(projectRoot, execution, exists(path.join(projectRoot, KNOWLEDGE_DIR)));
+      print({ ...res, execution }, text);
       return res.status === 'not_found' ? 1 : 0;
     }
     if (r.group === 'plan') {
@@ -661,6 +690,24 @@ function apiText(op, res) {
       L.push(`Report: ${res.reports?.markdown ?? res.files?.join(', ')}`);
       break;
     }
+    case 'backend': {
+      if (res.status === 'skipped') return res.message;
+      const s = res.summary;
+      L.push(`App against backend (${res.backend}): ${s.matched} of ${s.app_calls} call(s) match an endpoint; ${s.problems} problem(s), ${s.warnings} warning(s)`);
+      for (const p of res.problems) L.push(`  ${p.severity === 'problem' ? 'FIX ' : 'LOOK'} ${p.endpoint}: ${p.message}  ${p.app ?? p.backend ?? ''}`);
+      if (res.not_used.length) L.push(`not used by the app: ${res.not_used.length} endpoint(s)`);
+      if (res.assumed_prefix) L.push(`note: the paths match when the app's base URL ends with ${res.assumed_prefix}`);
+      for (const n of res.notes) L.push(`note: ${n}`);
+      L.push(`Report: ${res.reports.markdown}`);
+      break;
+    }
+    case 'graphql':
+      if (res.status === 'skipped') return res.message;
+      L.push(`${res.operations.length} GraphQL operation(s)${res.schema ? `, schema in ${res.schema.files.join(', ')}` : ''}`);
+      for (const o of res.operations) L.push(`  ${o.type.padEnd(12)} ${(o.name ?? '(no name)').padEnd(28)} ${o.fields.join(', ')}  ${o.source}`);
+      for (const p of res.problems) L.push(`  ${p.severity === 'problem' ? 'FIX ' : 'LOOK'} ${p.operation}: ${p.message}  ${p.source}`);
+      for (const n of res.notes) L.push(`note: ${n}`);
+      break;
     case 'validate':
       if (res.status === 'skipped') L.push(res.message);
       for (const r of res.results) L.push(`${r.valid ? 'valid  ' : 'INVALID'} ${r.file}${r.kind ? ` (${r.kind})` : ''}${r.errors.length ? '\n    - ' + r.errors.join('\n    - ') : ''}`);

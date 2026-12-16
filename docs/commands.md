@@ -50,14 +50,18 @@ Scopes (one at most):
 |---|---|---|
 | *(none)* / `local` | staged + unstaged + untracked files (respecting .gitignore) | `HEAD` |
 | `staged` | the index only | `HEAD` |
-| `branch <base>` | commits on the current branch since the merge base with `<base>` (local or `origin/<base>`) | merge base |
-| `pr <n>` | GitHub PR `<n>` via `gh`; fetches commits if missing (FETCH_HEAD only) | merge base; standards from PR base |
+| `branch <base>` | commits on the current branch since the merge base with `<base>` (local or `origin/<base>`). On the project's base branch, `branch <name>` reviews that branch instead, and says so | merge base |
+| `branch <name> against <base>` | commits of `<name>`; also `vs`, `into`, `to`. Nothing is checked out | merge base |
+| `compare <a> <b>`, `<a>..<b>` | what `<b>` has that `<a>` does not: branches, tags or commits. Without `<b>`: `HEAD` | merge base |
+| `commit <id>` | one commit | its first parent |
+| `last <n>`, `since <ref>` | the last `<n>` commits; everything since a tag, branch or commit | `HEAD~<n>`; merge base |
+| `pr <n or link> [against <base>]` | GitHub PR via `gh`. Without `gh`, or for a GitLab merge request, its commits are fetched and compared with `<base>` or the project's base branch. Fetches write FETCH_HEAD only | merge base; standards from PR base |
 | `feature <name>` | all files of a feature from the index | none |
 | `file <path>` / `dir <path>` | one file / directory | none |
 | `all` | the whole project | none |
 
-Filters (combinable): `style`, `architecture`, `business`, `security`, `performance`, `api`, `tests`.
-`style` is fully deterministic (no AI agents).
+Filters (combinable): `style`, `architecture`, `business`, `security`, `performance`, `api`, `tests`, `accessibility`,
+`translations`. `style` is fully deterministic (no AI agents).
 
 Flags: `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
 (CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
@@ -109,9 +113,11 @@ Explained with examples in [api-guide.md](api-guide.md).
 | `import` | `<file> --as baseline\|new_version\|proposed\|reference [--name <n>] [--force]` | `.seneed/api/contracts/<name>.json`, `registry.json`, `.seneed/api/imports/<time>-<file>` |
 | `diff`, `breaking`, `impact` | `[from] [to]` | `.seneed/reports/api/API-*.md` and `.json` |
 | `changelog` | `[from] [to]` | `<output.api>/changelog/<date>-<id>.md` and `.json` |
+| `backend` | `[folder]` | `.seneed/reports/api/API-BACKEND-*.md` and `.json` |
+| `graphql` | | `.seneed/index/graphql.json` |
 | `validate` | `[file]` | nothing (exit code 2 when a file is invalid) |
 
-Sources for `from` / `to`: `source`, `baseline`, `latest`, an imported contract name, a file
+Sources for `from` / `to`: `source`, `backend`, `baseline`, `latest`, an imported contract name, a file
 path, `rev:<git-ref>`, `snapshot:<name>`. Defaults: baseline vs latest import, else baseline vs
 source, else last snapshot vs source. `import` without `--as` is refused; replacing the baseline
 needs `--force` and archives the previous one.
@@ -125,6 +131,7 @@ Reads the UI from source code. It does not run the app. The full result is in `.
 | `scan` | | Named colors and values written directly, fonts, text styles, spacing, radius, themes, icons, images, problems |
 | `screens` | | Every screen: feature, file, routes, screens it opens or contains |
 | `screen` | `<name>` | One screen, with its components and what they use. `order list` finds `OrderListPage` |
+| `compare` | `<file>` | Values of a design against the code: `different`, `missing`, `other_name`, `only_in_code`. Reads design tokens, a Figma variables export, or a JSON object of names and values |
 | `report` | | `<output.ui>/`: `design-guide.md`, `screens.md`, `design-tokens.json` ([Design Tokens format](https://www.designtokens.org/)), `index.html` |
 
 - **What counts as a screen:** a name ending in `Screen` or `Page`, an activity, fragment or view controller, the target of a route or of a push, and the first screen of the app. A widget that only builds a `Scaffold`, or a view that only has a navigation title, is listed with `confidence: medium`.
@@ -153,9 +160,25 @@ Every detail records where it comes from: the developer, an attached file, exist
 unconfirmed assumption. The state is in `.seneed/plans/<name>/plan.json` (commit it). The documents are
 in `<output.plans>/<name>/`. Input formats are in `modules/planning/workflows/plan-feature.md`.
 
+## /seneed:test `[scan | feature <name> | report]`
+
+Classes with logic, screens and documented rules (`- **ORD-001**: ...` in `.seneed/context/`, and the rules of approved
+plans) that no test file names. `report` writes `<output.tests>/test-gaps.md`. A name in a comment does not count.
+
+## /seneed:upgrade `[check | plan <target> [version]]`
+
+Targets: `target-sdk`, `agp`, `kotlin`, `ios-sdk`, `swift`, `flutter`. `plan` writes
+`<output.plans>/upgrade-<target>-<version>/plan.md` and changes nothing else. `--input <tasks.json>` adds tasks found in official
+notes: each needs a link in its description, and files that exist. The notes are in `packs/mobile/<technology>/upgrades.yaml`.
+
+## /seneed:release `[check | report]`
+
+Each check is a `problem`, a `warning`, `manual` (only a person can confirm) or `ok`. `report` writes
+`<output.release>/release-check.md`. Values of secrets are never shown.
+
 ## Save locations
 
-`docs`, `api openapi|swagger|postman|changelog`, `ui report` and `plan new` accept:
+`docs`, `api openapi|swagger|postman|changelog`, `ui report`, `plan new`, `test report`, `upgrade plan` and `release report` accept:
 
 | Option | Meaning |
 |---|---|

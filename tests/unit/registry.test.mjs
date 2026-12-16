@@ -8,9 +8,10 @@ import { REPO_ROOT } from '../helpers.mjs';
 
 const CUSTOM_PACK = path.join(REPO_ROOT, 'examples', 'custom-pack', 'docs-site');
 
-test('built-in packs register flutter, android and ios', async () => {
+test('built-in packs register flutter, android, ios and node', async () => {
   const reg = await loadRegistry();
-  assert.deepEqual([...reg.technologies.keys()].sort(), ['android', 'flutter', 'ios']);
+  assert.deepEqual([...reg.technologies.keys()].sort(), ['android', 'flutter', 'ios', 'node']);
+  assert.equal(reg.technology('node').domain, 'backend');
   assert.equal(reg.technology('flutter').domain, 'mobile');
   assert.equal(reg.capabilityStatus('flutter', 'code_review'), 'supported');
   assert.equal(reg.capabilityStatus('flutter', 'api_extraction'), 'supported');
@@ -54,7 +55,7 @@ test('invalid packs are rejected with actionable errors', async () => {
   const reg = await loadRegistry({ externalPacks: [dir, path.join(dir, 'missing')] });
   assert.ok(reg.errors.some((e) => e.includes('pack.yaml is invalid')), reg.errors.join('\n'));
   assert.ok(reg.errors.some((e) => e.includes('External pack not found')));
-  assert.equal(reg.technologies.size, 3, 'built-in packs still load');
+  assert.equal(reg.technologies.size, 4, 'built-in packs still load');
 });
 
 test('a pack cannot shadow an existing technology or core checker', async () => {

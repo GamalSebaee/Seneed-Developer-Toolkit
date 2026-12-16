@@ -27,7 +27,8 @@ plugins/seneed/                     the installable plugin (everything needed at
 │   └── api/                         orchestration, OpenAPI/Postman generation, importers, diff, impact, validation
 ├── packs/
 │   ├── common/                      technology-independent rules
-│   └── mobile/{shared,flutter,android,ios}
+│   ├── mobile/{shared,flutter,android,ios}
+│   └── backend/node
 └── schemas/                         config, standards, pack, technology, rule, finding, report, execution, index, api-index, feature plans
 ```
 
@@ -43,8 +44,8 @@ locally) and a small static server. API extraction lives in each technology's ad
 Claude Code ──/seneed:*──► skills (thin) ─────┐
 Cursor · Copilot · Windsurf                    ├──► scripts/seneed.mjs (deterministic CLI)
 Codex · Gemini · Cline ──MCP──► mcp/server.mjs ┘        ├─ core/     config · registry · git · project · validation
-                                                        ├─ modules/  review · project-intelligence · documentation · api · ui · planning
-                                                        └─ packs/    common · mobile/{flutter, android, ios} · your packs
+                                                        ├─ modules/  review · project-intelligence · documentation · api · ui · planning · testing · upgrade · release
+                                                        └─ packs/    common · mobile/{flutter, android, ios} · backend/node · your packs
 AI phase (any agent): role instructions ──► JSON results ──► Seneed validates against the source ──► report / documents
 ```
 
