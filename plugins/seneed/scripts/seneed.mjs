@@ -280,18 +280,20 @@ function reviewSummary(report, contextBundle) {
     limitations: report.limitations,
     ai_review: report.ai_review,
     context_bundle: contextBundle,
-    reports: { json: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.json`, markdown: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.md` },
+    reports: { json: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.json`, markdown: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}.md`, human: `${KNOWLEDGE_DIR}/reports/reviews/${report.review_id}-report.md` },
   };
 }
 
 function reviewText(s) {
   const lines = [`Review ${s.review_id}: ${s.recommendation.replace(/_/g, ' ')} (${s.status})`];
+  const d = s.scope_details ?? {};
+  if (d.detected) lines.push(`Reviewed ${d.pr ? `pull request #${d.pr.number}, ${d.pr.head_ref} -> ${d.pr.base_ref}` : d.branch ? `${d.branch} -> ${d.base_branch}` : 'uncommitted changes'}. ${d.detected.reason}`);
   lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}${s.summary.baselined ? `, known ${s.summary.baselined}` : ''}`);
   for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
   if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
   for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
   for (const l of s.limitations) lines.push(`  note: ${l}`);
-  lines.push(`Report: ${s.reports.markdown}`);
+  lines.push(`Report to read: ${s.reports.human}`, `Full details: ${s.reports.markdown}`);
   return lines.join('\n');
 }
 
@@ -624,7 +626,15 @@ async function main() {
     }
     if (r.group === 'review') {
       const { runReview } = await import('../modules/review/engine.mjs');
-      const { report, contextBundle } = await runReview({ projectRoot, registry: reg, route: r, op });
+      const { report, contextBundle, choice } = await runReview({ projectRoot, registry: reg, route: r, op });
+      if (choice) {
+        const extra = [...r.filters, ...Object.entries(r.flags).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`))].join(' ');
+        const options = choice.options.map((o) => ({ ...o, arguments: [o.arguments, extra].filter(Boolean).join(' ') }));
+        const list = options.map((o, i) => `  ${i + 1}. ${o.label}${o.detail ? `\n     ${o.detail}` : ''}\n     seneed review ${o.arguments}`);
+        print({ status: 'choice_needed', ...choice, options }, [choice.message, ...list, ...(choice.more ? [`  ... ${choice.more} more. Name one: review pr <number>, or review branch <name>`] : []), ...choice.notes.map((n) => `  note: ${n}`)].join('\n'));
+        // Nothing was reviewed: a CI gate must not pass.
+        return r.flags['fail-on'] ? 2 : 0;
+      }
       const s = reviewSummary(report, contextBundle);
       print(s, reviewText(s));
       const failOn = r.flags['fail-on'];

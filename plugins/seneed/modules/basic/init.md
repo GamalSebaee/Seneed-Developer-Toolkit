@@ -91,7 +91,7 @@ architecture:
 technology_config:
   flutter: { state_management: bloc, networking: dio }
 review:
-  default_scope: local
+  default_scope: auto
   minimum_severity: low
   ignore: ["**/*.g.dart", "**/*.freezed.dart", "build/**"]
 # Where Seneed saves the files it writes. Use folders inside this project.

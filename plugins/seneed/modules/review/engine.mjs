@@ -9,7 +9,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { resolveChangeSet } from '../../core/git/changes.mjs';
-import { lsTree, repoRoot, hasHead, repoPrefix } from '../../core/git/git.mjs';
+import { detectReviewTarget, closestBase } from '../../core/git/detect.mjs';
+import { currentBranch, runGit, lsTree, repoRoot, hasHead, repoPrefix } from '../../core/git/git.mjs';
 import { makeProjectContext, detectComponents, componentFor } from '../../core/project/project.mjs';
 import { loadConfig, loadStandards, fsReader, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
@@ -22,8 +23,8 @@ import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
 import { finalizeReport, writeReport, reportFiles } from './report.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
 
-const DIFF_SCOPES = new Set(['local', 'staged', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since']);
-const WORKING_TREE_SCOPES = new Set(['local', 'file', 'dir', 'feature', 'all']);
+const DIFF_SCOPES = new Set(['local', 'staged', 'work', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since']);
+const WORKING_TREE_SCOPES = new Set(['local', 'work', 'file', 'dir', 'feature', 'all']);
 const ALL_CATEGORIES = ['naming', 'formatting', 'structure', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'localization', 'configuration', 'maintainability', 'static_analysis'];
 
 /** Category selection from command filters + config toggles. */
@@ -206,6 +207,16 @@ export function numberFindings(findings) {
   return findings;
 }
 
+/** Projects set up earlier have review.default_scope: local. Say so when that leaves commits of the branch out. */
+function leftOutByLocal(projectRoot, config) {
+  const g = repoRoot(projectRoot);
+  const branch = g && hasHead(g) ? currentBranch(g) : null;
+  const base = branch && closestBase(g, 'HEAD', { remote: config.git.remote, configured: config.git.base_branch, exclude: branch });
+  return base?.commits && branch !== config.git.base_branch
+    ? `Only uncommitted changes were reviewed, because review.default_scope is "local". ${branch} also has ${base.commits} commit(s) that ${base.name} does not have: use "review auto", or make it the default with /seneed:config set review.default_scope auto.`
+    : null;
+}
+
 /**
  * Runs the deterministic review phase and writes the report.
  * route: output of core/registry/commands.route('review', ...)
@@ -229,7 +240,21 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
 
   // 2. Scope
   const scopeType = scopeOverride?.type ?? (route.operation === 'default' ? config.review.default_scope : route.operation);
-  const scope = scopeOverride ?? { type: scopeType, ...route.params };
+  let scope = scopeOverride ?? { type: scopeType, ...route.params };
+  let detected = null;
+  if (scope.type === 'auto') {
+    const found = await op.step('Detect the branches to review', async (detail) => {
+      const d = detectReviewTarget(projectRoot, { config, prRunner });
+      detail(d.choice ? 'several are possible' : d.detected.reason);
+      return d;
+    });
+    if (found.choice) return { choice: found.choice };
+    ({ scope, detected } = found);
+    limitations.push(...found.notes);
+  } else if (!scopeOverride && route.operation === 'default' && scope.type === 'local') {
+    const note = leftOutByLocal(projectRoot, config);
+    if (note) limitations.push(note);
+  }
   if (scope.type === 'branch' && !scope.base) scope.base = config.git.base_branch;
   if (['branch', 'pr'].includes(scope.type)) scope.default_base = config.git.base_branch;
   const ctx = makeProjectContext(projectRoot);
@@ -244,6 +269,11 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     return cs;
   });
   limitations.push(...changeSet.limitations);
+  if (detected || changeSet.scope === 'pull_request') {
+    const r = changeSet.revisions;
+    const commits = r.merge_base ? Number(runGit(projectRoot, ['rev-list', '--count', `${r.merge_base}..${r.head ?? 'HEAD'}`], { allowFail: true }) ?? 0) : null;
+    changeSet.details = { ...changeSet.details, ...(detected ? { detected } : {}), ...(commits != null ? { commits } : {}) };
+  }
 
   // 3. Trusted configuration: PR/branch reviews read standards from the base revision.
   const trusted = changeSet.revisions.standards_revision && changeSet.revisions.standards_revision !== 'working_tree';
@@ -457,7 +487,7 @@ function diffCommandFor(changeSet, c) {
   if (c.status === 'untracked' || c.status === 'unchanged') return null;
   if (r.head) return `git diff ${r.merge_base} ${r.head} -M -- ${c.old_path ? `${c.old_path} ` : ''}${c.path}`;
   if (changeSet.scope === 'staged') return `git diff --cached -M -- ${c.path}`;
-  return `git diff HEAD -M -- ${c.old_path ? `${c.old_path} ` : ''}${c.path}`;
+  return `git diff ${r.merge_base ?? 'HEAD'} -M -- ${c.old_path ? `${c.old_path} ` : ''}${c.path}`;
 }
 
 function writeContextBundle({ projectRoot, report, changeSet, registry, techs, components, plan }) {

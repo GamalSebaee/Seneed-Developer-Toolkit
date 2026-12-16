@@ -21,6 +21,7 @@ import {
   runGit,
 } from './git.mjs';
 import { fetchPullRequest, ensureCommits } from './github.mjs';
+import { closestBase, isBaseBranch } from './detect.mjs';
 import { toPosix } from '../utilities/paths.mjs';
 
 export class ScopeError extends Error {
@@ -77,6 +78,9 @@ function revRead(g, rev) {
   return (rel) => showFile(g.gitRoot, rev, g.toRepo(rel));
 }
 
+/** Files Seneed writes itself: never part of the developer's change, also when .gitignore does not list them. */
+const SENEED_OUTPUT = /^\.seneed\/(reports|cache|index)\//;
+
 /** Local scope: staged + unstaged + untracked, reviewed against HEAD. */
 function localChanges(projectRoot, g, { stagedOnly = false } = {}) {
   const head = hasHead(g.gitRoot);
@@ -88,7 +92,7 @@ function localChanges(projectRoot, g, { stagedOnly = false } = {}) {
     const unstaged = mapChanges(g, diffNameStatus(g.gitRoot, []), 'unstaged');
     const untracked = untrackedFiles(g.gitRoot)
       .map((p) => g.toProject(p))
-      .filter((p) => p != null)
+      .filter((p) => p != null && !SENEED_OUTPUT.test(p))
       .map((p) => ({ status: 'untracked', path: p, old_path: null, similarity: null, origin: 'untracked' }));
     const byPath = new Map(staged.map((c) => [c.path, c]));
     for (const c of unstaged) {
@@ -104,8 +108,24 @@ function localChanges(projectRoot, g, { stagedOnly = false } = {}) {
   const read = stagedOnly ? revRead(g, '') : fsRead(projectRoot);
   const readBase = head ? revRead(g, 'HEAD') : () => null;
 
-  // Pair deleted + new files with similar content as renames (a move done
-  // without `git mv` shows up as one deletion and one untracked file).
+  files = pairRenames(files, read, readBase);
+  if (!head) limitations.push('The repository has no commits yet; every file is treated as newly added.');
+
+  return {
+    files,
+    read,
+    readBase: (rel) => readBase(rel),
+    trustedRead: fsRead(projectRoot),
+    revisions: { base: head ? revParse(g.gitRoot, 'HEAD') : null, head: null, merge_base: null, working_tree: !stagedOnly, standards_revision: 'working_tree' },
+    limitations,
+  };
+}
+
+/**
+ * Pairs deleted + new files with similar content as renames (a move done
+ * without `git mv` shows up as one deletion and one untracked file).
+ */
+function pairRenames(files, read, readBase) {
   const deleted = files.filter((c) => c.status === 'deleted');
   const added = files.filter((c) => c.status === 'untracked' || c.status === 'added');
   const paired = new Set();
@@ -129,16 +149,32 @@ function localChanges(projectRoot, g, { stagedOnly = false } = {}) {
       a.origin = `${a.origin}+rename-heuristic`;
     }
   }
-  files = files.filter((c) => !(c.status === 'deleted' && paired.has(c.path)));
-  if (!head) limitations.push('The repository has no commits yet; every file is treated as newly added.');
+  return files.filter((c) => !(c.status === 'deleted' && paired.has(c.path)));
+}
 
+/** Everything on the checked-out branch that the base does not have: its commits and the uncommitted changes. */
+function workChanges(projectRoot, g, baseSha) {
+  const mb = mergeBase(g.gitRoot, baseSha, 'HEAD');
+  if (!mb) throw new ScopeError('The branch and its base have no commit in common.');
+  const uncommitted = new Set(diffNameStatus(g.gitRoot, ['HEAD']).map((c) => g.toProject(c.path)));
+  const tracked = mapChanges(g, diffNameStatus(g.gitRoot, [mb]), 'committed').map((c) => (uncommitted.has(c.path) ? { ...c, origin: 'uncommitted' } : c));
+  const known = new Set(tracked.filter((c) => c.status !== 'deleted').map((c) => c.path));
+  const untracked = untrackedFiles(g.gitRoot)
+    .map((p) => g.toProject(p))
+    .filter((p) => p != null && !known.has(p) && !SENEED_OUTPUT.test(p))
+    .map((p) => ({ status: 'untracked', path: p, old_path: null, similarity: null, origin: 'uncommitted' }));
+  const read = fsRead(projectRoot);
+  const readBase = revRead(g, mb);
+  const baseRead = revRead(g, baseSha);
+  // Rules come from the base, so a branch cannot relax its own. A base without Seneed files has none to protect.
+  const trusted = ['.seneed/config.yaml', '.seneed/standards.yaml'].some((p) => baseRead(p) != null);
   return {
-    files,
+    files: pairRenames([...tracked, ...untracked], read, readBase),
     read,
-    readBase: (rel) => readBase(rel),
-    trustedRead: fsRead(projectRoot),
-    revisions: { base: head ? revParse(g.gitRoot, 'HEAD') : null, head: null, merge_base: null, working_tree: !stagedOnly, standards_revision: 'working_tree' },
-    limitations,
+    readBase,
+    trustedRead: trusted ? baseRead : read,
+    revisions: { base: baseSha, head: null, merge_base: mb, working_tree: true, standards_revision: trusted ? baseSha : 'working_tree' },
+    limitations: [],
   };
 }
 
@@ -172,9 +208,10 @@ function pullRequestByRef(projectRoot, g, scope, remote, reason) {
   for (const ref of gitlab ? refs.reverse() : refs) {
     if (runGit(g.gitRoot, ['fetch', '--no-tags', '--quiet', remote, ref], { allowFail: true }) === null) continue;
     const headSha = revParse(g.gitRoot, 'FETCH_HEAD');
-    const base = scope.base ?? scope.default_base;
-    const cs = revisionChanges(projectRoot, g, resolveRef(g, base, remote, 'Base branch'), headSha);
-    cs.limitations.push(`The pull request's details could not be read (${reason.split(/[.\n]/)[0]}), so it was compared with ${base}.${scope.base ? '' : ' If it targets another branch, name it: review pr ' + scope.number + ' against <branch>.'}`);
+    const near = scope.base ? null : closestBase(g.gitRoot, headSha, { remote, configured: scope.default_base });
+    const base = scope.base ?? near?.name ?? scope.default_base;
+    const cs = revisionChanges(projectRoot, g, near ? revParse(g.gitRoot, near.ref) : resolveRef(g, base, remote, 'Base branch'), headSha);
+    cs.limitations.push(`The pull request's details could not be read (${reason.split(/[.\n]/)[0]}), so it was compared with ${base}${near ? ', the closest base branch' : ''}.${scope.base ? '' : ' If it targets another branch, name it: review pr ' + scope.number + ' against <branch>.'}`);
     return { ...cs, scope: 'pull_request', details: { pr: { number: scope.number, title: null, url: null, base_ref: base, head_ref: ref }, fetched: [ref] } };
   }
   return null;
@@ -208,12 +245,12 @@ function walkScope(projectRoot, files, details) {
 }
 
 /**
- * scope: { type: local|staged|branch|pr|revisions|file|dir|feature|all, ... }
+ * scope: { type: local|staged|work|branch|pr|revisions|file|dir|feature|all, ... }
  * listFiles(): project files (for non-diff scopes); features: feature index for "feature" scope.
  */
 export function resolveChangeSet(projectRoot, scope, { listFiles, features = [], prRunner, remote = 'origin' } = {}) {
   const g = makeGitContext(projectRoot);
-  const needsGit = ['local', 'staged', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since'].includes(scope.type);
+  const needsGit = ['local', 'staged', 'work', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since'].includes(scope.type);
   if (needsGit && !g) throw new ScopeError(`"${scope.type}" reviews need a git repository; ${projectRoot} is not inside one.`);
 
   switch (scope.type) {
@@ -226,19 +263,26 @@ export function resolveChangeSet(projectRoot, scope, { listFiles, features = [],
       let { base, head = null } = scope;
       const current = currentBranch(g.gitRoot);
       const notes = [];
+      let baseRef = scope.base_ref ?? null;
       // "branch feature/login" while you are on the base branch, or on that branch, means: review that branch.
-      if (!head && scope.default_base && base !== scope.default_base && (current === scope.default_base || current === base)) {
-        [head, base] = [base === current ? null : base, scope.default_base];
-        notes.push(`Reviewed ${head ?? current} against ${base}, the base branch of this project. To compare the other way, name both: review compare <from> <to>.`);
+      if (!head && scope.default_base && base !== scope.default_base && (current === scope.default_base || current === base || (isBaseBranch(current) && !isBaseBranch(base)))) {
+        head = base === current ? null : base;
+        const headSha = head ? resolveRef(g, head, remote) : 'HEAD';
+        // The branch that is checked out says nothing about the target: take the base it is closest to.
+        const near = closestBase(g.gitRoot, headSha, { remote, configured: scope.default_base, exclude: head ?? current });
+        [base, baseRef] = [near?.name ?? scope.default_base, near?.ref ?? null];
+        notes.push(`Reviewed ${head ?? current} against ${base}, ${near ? 'its closest base branch' : 'the base branch of this project'}. To name another target: review branch ${head ?? current} against <branch>. To compare the other way, name both: review compare <from> <to>.`);
       }
-      const baseSha = resolveRef(g, base, remote, 'Base branch');
-      const headSha = head ? resolveRef(g, head, remote) : revParse(g.gitRoot, 'HEAD');
+      const baseSha = baseRef ? revParse(g.gitRoot, baseRef) : resolveRef(g, base, remote, 'Base branch');
+      const headSha = scope.head_ref ? revParse(g.gitRoot, scope.head_ref) : head ? resolveRef(g, head, remote) : revParse(g.gitRoot, 'HEAD');
       if (!headSha) throw new ScopeError('The repository has no commits to compare.');
       const cs = revisionChanges(projectRoot, g, baseSha, headSha);
-      cs.limitations.push(...notes, ...staleNote(g, base, remote), ...(head ? staleNote(g, head, remote) : []));
+      cs.limitations.push(...notes, ...(baseRef ? [] : staleNote(g, base, remote)), ...(head ? staleNote(g, head, remote) : []));
       if (!head && isWorkingTreeDirty(g.gitRoot)) cs.limitations.push('Uncommitted changes are not part of a branch review. Run /seneed:review to review them.');
       return { ...cs, scope: 'branch', details: { base_branch: base, branch: head ?? current } };
     }
+    case 'work':
+      return { ...workChanges(projectRoot, g, revParse(g.gitRoot, scope.base_ref)), scope: 'branch', details: { base_branch: scope.base, branch: scope.branch } };
     case 'compare':
     case 'since': {
       const [from, to] = scope.type === 'since' ? [scope.ref, 'HEAD'] : [scope.from, scope.to ?? 'HEAD'];

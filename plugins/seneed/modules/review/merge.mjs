@@ -178,6 +178,8 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       rule_id: f.rule_id ?? null,
       references: f.references ?? [],
       suggested_fix: f.suggested_fix ?? null,
+      fix_example: f.fix_example ? redact(f.fix_example).slice(0, 2000) : null,
+      ...(f.options?.length ? { options: f.options.map((o) => redact(o)) } : {}),
       introduced_by_change: diffScope ? f.introduced_by_change ?? null : null,
       technology: f.file ? inScope.get(f.file)?.technology ?? null : null,
       feature: f.feature ?? (f.file ? inScope.get(f.file)?.feature ?? null : null),
@@ -207,6 +209,7 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
       continue;
     }
     if (payload.status === 'failed') failedAgents++;
+    if (payload.change_summary?.trim()) report.change_summary ??= redact(payload.change_summary).slice(0, 1000);
     const r = validateAgentFindings({ projectRoot, report, payload, registry });
     const kept = r.accepted.filter((f) => severityAtLeast(f.severity, minSeverity));
     summary.below_threshold += r.accepted.length - kept.length;

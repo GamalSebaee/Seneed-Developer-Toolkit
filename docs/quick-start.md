@@ -43,16 +43,20 @@ Rename `customer_list_page.dart` to `CustomerListScreen.dart`, then:
 The deterministic phase reports the file naming violation, the missing `_page.dart` suffix and
 the inconsistent rename, with evidence and a suggested fix. The AI phase (architecture, security,
 performance, Flutter specialists) runs next. Its findings are validated against the code, then
-merged into the same report at `.seneed/reports/reviews/<id>.md` and `.json`.
+merged into the same reports in `.seneed/reports/reviews/`. Read `<id>-report.md`: it has the decision, every issue with
+its solution, and the next steps. `<id>.md` and `.json` have all the details.
 
 ## 4. Pull requests and branches
 
 ```
+/seneed:review
 /seneed:review pr 125
 /seneed:review branch develop
 ```
 
-Both read the reviewed code straight from git objects: your branch and working tree are never
+Without a name, Seneed finds the pull request or branch and its target by itself, whatever branch you are on.
+
+They read the reviewed code straight from git objects: your branch and working tree are never
 touched. Standards come from the base revision, so a PR cannot relax the rules it is checked
 against. Changes to `.seneed/standards.yaml` inside a PR are listed separately for human approval.
 

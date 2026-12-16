@@ -53,7 +53,7 @@ The agent counts how your files are named and organized, then writes the rules i
 
 | Claude Code | Other agents | Reviews |
 |---|---|---|
-| `/seneed:review` | *"Review my changes with Seneed"* | Everything you have not committed |
+| `/seneed:review` | *"Review my changes with Seneed"* | Your pull request or branch against its target, or what you have not committed |
 | `/seneed:review branch develop` | *"Review my branch against develop with Seneed"* | Your branch |
 | `/seneed:review pr 125` | *"Review pull request 125 with Seneed"* | A pull request |
 | `/seneed:review feature orders` | *"Review the orders feature with Seneed"* | One feature |

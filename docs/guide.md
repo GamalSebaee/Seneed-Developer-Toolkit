@@ -23,7 +23,8 @@ Files reviewed 2/2 | critical 0 high 2 medium 2 low 0 info 0 | introduced 4, pre
   FIND-002 HIGH     .../bloc/order_bloc.dart:1           Forbidden dependency: presentation → data_sources
   FIND-003 MEDIUM   .../pages/CustomerListScreen.dart    File naming convention violation
   FIND-004 MEDIUM   .../pages/CustomerListScreen.dart:3  Missing required "_page.dart" suffix for a screen
-Report: .seneed/reports/reviews/REV-20261215-140554-eaq7.md
+Report to read: .seneed/reports/reviews/REV-20261215-140554-eaq7-report.md
+Full details: .seneed/reports/reviews/REV-20261215-140554-eaq7.md
 ```
 
 | You see | It means |
@@ -43,7 +44,8 @@ Report: .seneed/reports/reviews/REV-20261215-140554-eaq7.md
 
 | Command | Reviews |
 |---|---|
-| `/seneed:review` | Everything you changed and have not committed |
+| `/seneed:review` | Your pull request or branch against its target, found by itself |
+| `/seneed:review local` | Everything you changed and have not committed |
 | `/seneed:review staged` | Only what you added with `git add` |
 | `/seneed:review branch develop` | Your branch compared with `develop` |
 | `/seneed:review pr 125` | Pull request 125, without touching your files |

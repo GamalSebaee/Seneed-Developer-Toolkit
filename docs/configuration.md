@@ -40,7 +40,7 @@ architecture:
 technology_config:            # technology-specific settings live in their own section
   flutter: { state_management: bloc, dependency_injection: get_it, networking: dio, navigation: go_router }
 review:
-  default_scope: local        # local | staged | branch
+  default_scope: auto         # auto | local | staged | branch
   minimum_severity: low       # findings below are counted, not listed
   checks: { naming: true, formatting: true, structure: true, architecture: true, business: true, security: true, performance: true, api: true, tests: true, static_analysis: true }
   ignore: ["**/*.g.dart", "**/*.freezed.dart", "build/**"]

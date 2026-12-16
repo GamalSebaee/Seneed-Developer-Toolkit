@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG = {
   schema_version: 1,
   git: { base_branch: 'main', remote: 'origin' },
   review: {
-    default_scope: 'local',
+    default_scope: 'auto',
     minimum_severity: 'low',
     checks: {
       naming: true,

@@ -29,7 +29,7 @@ test('config schema accepts the documented example and rejects mistakes', () => 
 test('loadConfig merges defaults and reports invalid YAML', () => {
   const r = loadConfig(reader({ '.seneed/config.yaml': 'schema_version: 1\nproject: { name: a, domain: mobile, technologies: [flutter] }\n' }));
   assert.equal(r.found, true);
-  assert.equal(r.config.review.default_scope, 'local');
+  assert.equal(r.config.review.default_scope, 'auto');
   assert.equal(r.config.api.allow_production_testing, false);
   const broken = loadConfig(reader({ '.seneed/config.yaml': 'project: [unclosed' }));
   assert.equal(broken.errors.length, 1);

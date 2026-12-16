@@ -61,7 +61,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "default_scope": { "type": "string", "description": "What /seneed:review checks when you name nothing.", "enum": ["local", "staged", "branch"] },
+        "default_scope": { "type": "string", "description": "What /seneed:review checks when you name nothing. auto finds the pull request or the branch and its target; local is only what is not committed.", "enum": ["auto", "local", "staged", "branch"] },
         "minimum_severity": { "$ref": "#/definitions/severity", "description": "Hide findings below this level." },
         "checks": {
           "type": "object",

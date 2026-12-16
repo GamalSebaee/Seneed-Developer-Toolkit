@@ -9,7 +9,8 @@ Arguments: at most one scope, then any number of filters.
 
 | Scope | Files | Read the new version with |
 |---|---|---|
-| none, `local` | `git status --porcelain=v1 --untracked-files=all` and `git diff HEAD -M` | Read |
+| none, `auto` | See "Find the branches" below, then as for `pr` or `branch` | |
+| `local` | `git status --porcelain=v1 --untracked-files=all` and `git diff HEAD -M` | Read |
 | `staged` | `git diff --cached -M` | `git show ":<path>"` |
 | `branch <base>` | `git merge-base "<base>" HEAD`, then `git diff -M <merge base> HEAD`. If `<base>` is missing, use `origin/<base>` | `git show "HEAD:<path>"` |
 | `branch <name> against <base>`, `compare <a> <b>` | `git merge-base <base or a> <name or b>`, then `git diff -M <merge base> <name or b>` | `git show "<name or b>:<path>"` |
@@ -18,6 +19,16 @@ Arguments: at most one scope, then any number of filters.
 | `pr <number>` | `gh pr view <number> --json title,baseRefOid,headRefOid`, `git fetch origin "pull/<number>/head"`, then as for `branch` with those two commits | `git show "<head>:<path>"` |
 | `feature <name>` | all files of that feature's folder | Read |
 | `file <path>`, `dir <path>`, `all` | those files | Read |
+
+**Find the branches.** The branch that is checked out never decides the target. Never switch, merge or push.
+
+1. `gh pr list --state open --json number,title,baseRefName,headRefName`. On a feature branch, take its own pull
+   request. On `main`, `dev` or a similar branch, take the only open one; with several, show a numbered list and ask.
+2. No pull request for your feature branch, or no `gh`: compare it with the closest base branch, the one with the
+   lowest `git rev-list --count <base>..<branch>` among `main`, `master`, `dev`, `develop` and `release/*`, local and
+   `origin/`. Say that this target was detected, not confirmed. Review uncommitted changes too.
+3. On `main` or `dev` without `gh`: list the branches from `git branch -a --no-merged` with their closest base, and
+   your own uncommitted work, and ask. With no such branch, review as `local`.
 
 - A deleted file and a new file with mostly the same content are a **rename**.
 - Leave out deleted files, files matching `review.ignore` in `.seneed/config.yaml`, and `.seneed/`.
@@ -152,8 +163,15 @@ Use `none` as the rule when no rule id applies. The result line is one of: **Cha
 introduced critical or high defect), **Review suggested** (an introduced medium one, or an open question),
 or **No blocking issues found**. With `--min-severity`, leave out lower findings and say how many.
 
+Then write a second file for the human reviewer, with the same name ending in `-report.md`, in plain words and this
+order: the decision and that people make the final one; a short summary with the two branches; a count of 🔴 must
+fix (introduced critical or high defects), 🟡 should fix (medium, or possible problems), 🔵 optional and 💬 to
+discuss; one table with every issue, its place and solution; each issue with problem, why it matters, suggested
+solution and short code; open questions with their options; older problems apart; numbered next steps; what was
+not checked. Start it with the basic-mode label too.
+
 ## 7. Answer
 
 Start with the basic-mode label. Then give the result, the introduced findings (id, severity, `file:line`,
-title, fix), the number of pre-existing and known ones, what you did not check, and the report path.
+title, fix), the number of pre-existing and known ones, what you did not check, and the path of the `-report.md` file.
 Do not fix anything unless the developer asks afterwards.

@@ -37,7 +37,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
   overwrites (proposals + backups), `.seneed` structure, gitignore advice
 - `scan` / `sync`: indexes with metadata (commit, working-tree fingerprint, config
   fingerprint, toolkit and adapter versions), incremental updates, staleness, full-scan fallback
-- Review scopes: local, staged, branch (merge base), PR (gh metadata, fetch to FETCH_HEAD, base
+- Review scopes: auto (open pull request or branch, with its target), local, staged, branch (merge base), PR (gh metadata, fetch to FETCH_HEAD, base
   standards), feature, file, dir, all; rename detection including moves without `git mv`
 - 17 deterministic checkers, 70 rules (common 7, mobile shared 1, Flutter 17, Android 21, iOS 17, Node.js 7;
   some AI-assisted)
@@ -62,7 +62,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 155 automated tests (unit 36, integration 109, regression 10), a deterministic review
+- Tests: 161 automated tests (unit 36, integration 115, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks

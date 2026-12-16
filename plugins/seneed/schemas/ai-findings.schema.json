@@ -9,6 +9,7 @@
     "agent": { "type": "string" },
     "status": { "type": "string", "enum": ["completed", "partially_completed", "failed"] },
     "notes": { "type": "array", "items": { "type": "string" } },
+    "change_summary": { "type": ["string", "null"], "description": "What the change does, in one to three plain sentences." },
     "findings": {
       "type": "array",
       "items": {
@@ -32,6 +33,8 @@
           "rule_id": { "type": ["string", "null"] },
           "references": { "type": "array", "items": { "type": "string" } },
           "suggested_fix": { "type": ["string", "null"] },
+          "fix_example": { "type": ["string", "null"] },
+          "options": { "type": ["array", "null"], "items": { "type": "string" } },
           "introduced_by_change": { "type": ["boolean", "null"] },
           "feature": { "type": ["string", "null"] }
         }

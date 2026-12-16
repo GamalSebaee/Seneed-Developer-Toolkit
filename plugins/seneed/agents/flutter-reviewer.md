@@ -62,6 +62,8 @@ Return ONLY one JSON object (no prose before or after) matching
       "rule_id": "rule id if a Seneed rule applies, else null",
       "references": ["approved docs backing the finding, e.g. .seneed/context/business.md#ORD-001"],
       "suggested_fix": "concrete change",
+      "fix_example": "the corrected code, replacing exactly the evidence; null when it is not short and certain",
+      "options": ["only for a clarification: each possible answer, with its advantage"],
       "introduced_by_change": true
     }
   ]
@@ -72,6 +74,9 @@ Return ONLY one JSON object (no prose before or after) matching
   `clarification`: requirement missing or ambiguous; say what must be decided.
 - Evidence must be copied verbatim from the revision under review: findings whose evidence does
   not exist in the file are rejected by validation.
+- People read this report. Write `title`, `description`, `impact` and `suggested_fix` in short, plain sentences: the
+  problem, why it matters to users or the team, and what to do. For a clarification, `suggested_fix` is the option
+  you would choose and why; never present it as an approved rule.
 - Do not repeat findings already listed under `deterministic_findings` in the context bundle.
 - Prefer few, high-value findings over many speculative ones. No style nitpicks: deterministic
   rules cover naming and formatting.

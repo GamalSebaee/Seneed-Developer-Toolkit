@@ -1,7 +1,7 @@
 ---
 name: review
-description: Review code with Seneed DevKit against the project's approved standards (read-only). Local changes by default; also any branch (branch feature/login against develop), two branches, tags or commits (compare v1.0 v1.1), pull and merge requests by number or link, one commit, the last commits, features, files, folders or the whole project, with optional filters style, architecture, business, security, performance, api, tests, accessibility, translations. Use when the user asks to review changes, a PR or a branch with Seneed.
-argument-hint: "[branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters]"
+description: Review code with Seneed DevKit against the project's approved standards (read-only). Finds the open pull request or branch and its target by itself; also uncommitted changes (local), any branch (branch feature/login against develop), two branches, tags or commits (compare v1.0 v1.1), pull and merge requests by number or link, one commit, the last commits, features, files, folders or the whole project, with optional filters style, architecture, business, security, performance, api, tests, accessibility, translations. Use when the user asks to review changes, a PR or a branch with Seneed.
+argument-hint: "[auto | local | branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters]"
 allowed-tools: Read, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
 ---
 
@@ -20,14 +20,20 @@ branches, or post anything to GitHub.
 
    | They say | Arguments |
    |---|---|
-   | "review my branch", "compare with develop" | `branch develop` |
-   | "review the branch feature/login" | `branch feature/login against <base branch>` |
+   | nothing, or "review the code" | none |
+   | "review my work", "my branch", "my pull request" | `auto` |
+   | "review my changes", "what I have not committed" | `local` |
+   | "compare my branch with develop" | `branch develop` |
+   | "review the branch feature/login" | `branch feature/login` (Seneed finds its base) |
+   | "review feature/login before it goes into dev" | `branch feature/login against dev` |
    | "what changed between 1.4 and 1.5" | `compare v1.4 v1.5` |
    | "review this PR" with a number or link | `pr <number or link>` |
    | "review the last commit", "commit a1b2c3" | `last 1`, `commit a1b2c3` |
    | "everything since the last release" | `since <tag>` (find it with `git log --tags`) |
 
-   Ask only when two meanings would review different code. Then check them:
+   Never ask for branch names, and never take the branch that is checked out as the target: a developer on
+   `main` can want the pull request from `feature/login` into `dev`. Seneed finds the branches without
+   switching or merging. Ask only when two meanings would review different code. Then check the arguments:
 
    ```
    node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" route review $ARGUMENTS
@@ -42,6 +48,14 @@ branches, or post anything to GitHub.
    node "${CLAUDE_PLUGIN_ROOT}/scripts/seneed.mjs" review $ARGUMENTS --json
    ```
 
+   - `status: "choice_needed"`: several changes are possible. Show `message` and the `options` (label and
+     detail) as a short numbered list, or with your question tool, and let the developer pick. Then run this step
+     again with the `arguments` of that option. Never pick for them.
+   - `scope_details.detected` says which branches were chosen and why. Tell the developer in one line, before
+     the findings. When `confirmed` is false the target is a guess: say so, and that they can name another one with
+     `branch <name> against <target>`.
+   - If a limitation says that pull requests could not be read, and you have another tool that can read them (such
+     as a GitHub or GitLab connector), look up the target there and run `branch <head> against <target>`.
    - If it fails, report the `failed_step` and `message` (for example: gh missing for PR reviews,
      unknown base branch) and stop.
    - If `.seneed/config.yaml` is missing (see `limitations`), say that defaults were used and
@@ -53,8 +67,8 @@ branches, or post anything to GitHub.
 
 4. **Report concisely**: recommendation and status; introduced defects first
    (`FIND-id`, severity, `file:line`, title, fix); counts of risks, clarifications and
-   pre-existing issues; skipped checks and limitations; the Markdown report path
-   (`reports.markdown`). If `standards_changes` is non-empty, say the change edits approved
+   pre-existing issues; skipped checks and limitations; then the report made for the human reviewer
+   (`reports.human`), as a link. Mention `reports.markdown` only for the technical details. If `standards_changes` is non-empty, say the change edits approved
    standards and that those edits were not applied to this review.
 
 If the user asks to fix findings afterwards, treat that as a new request: Seneed reviews never fix

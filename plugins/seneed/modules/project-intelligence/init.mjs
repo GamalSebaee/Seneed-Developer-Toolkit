@@ -85,7 +85,7 @@ export function buildProposals({ projectRoot, registry, detection }) {
     architecture: { pattern: main?.architecture?.pattern ?? 'unknown', organization: main?.architecture?.organization ?? 'unknown' },
     technology_config,
     review: {
-      default_scope: 'local',
+      default_scope: 'auto',
       minimum_severity: DEFAULT_CONFIG.review.minimum_severity,
       checks: { ...DEFAULT_CONFIG.review.checks },
       ignore: [...generated, 'build/**', '**/build/**'],

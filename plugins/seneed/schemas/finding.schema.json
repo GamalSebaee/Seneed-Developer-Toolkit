@@ -27,6 +27,8 @@
     "rule_id": { "type": ["string", "null"] },
     "references": { "type": "array", "items": { "type": "string" }, "description": "Business docs, standards or other files backing the finding." },
     "suggested_fix": { "type": ["string", "null"] },
+    "fix_example": { "type": ["string", "null"], "description": "The corrected code, shown next to the evidence." },
+    "options": { "type": "array", "items": { "type": "string" }, "description": "For clarifications: the possible answers." },
     "introduced_by_change": { "type": ["boolean", "null"], "description": "null when the scope has no baseline (file, feature or project reviews)." },
     "technology": { "type": ["string", "null"] },
     "feature": { "type": ["string", "null"] },

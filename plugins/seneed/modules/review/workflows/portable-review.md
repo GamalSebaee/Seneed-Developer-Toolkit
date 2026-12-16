@@ -33,7 +33,8 @@ same deterministic validation, whatever tool you are.
    - review only that entry's `files`, for its `focus` categories,
    - produce exactly one JSON object
      `{ "agent": "<role>", "status": "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`
-     following the output contract in the role's instructions.
+     following the output contract in the role's instructions. In the first role also set `change_summary`: what the
+     whole change does, in one to three plain sentences.
    If your tool can delegate to sub-agents, you may give each role to its own sub-agent; otherwise
    play the roles one after another, starting each with a fresh reading of its files.
    If a role cannot be completed, return `{ "agent": "<role>", "status": "failed", "notes": ["<reason>"], "findings": [] }`.
@@ -51,7 +52,7 @@ same deterministic validation, whatever tool you are.
 5. **Present the result** briefly: the recommendation and status, the confirmed defects
    introduced by the change (id, severity, `file:line`, title, one-line fix), counts of risks,
    clarifications and pre-existing issues, skipped checks and limitations (never call a review
-   clean when checks were skipped), and the Markdown report path. Do not paste the whole report.
+   clean when checks were skipped), and the report for the human reviewer (`reports.human`). Do not paste the whole report.
 
 ## Large reviews
 

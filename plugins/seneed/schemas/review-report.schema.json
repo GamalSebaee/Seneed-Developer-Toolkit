@@ -63,6 +63,7 @@
         }
       }
     },
+    "change_summary": { "type": "string", "description": "What the change does, written by the AI review." },
     "affected_features": { "type": "array", "items": { "type": "string" } },
     "findings": { "type": "array", "items": { "$ref": "finding" } },
     "baselined_findings": {

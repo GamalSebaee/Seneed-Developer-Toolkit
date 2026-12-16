@@ -31,6 +31,8 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
    - the absolute path of the context bundle,
    - its `focus` categories and its `files` (only those),
    - the review scope and revisions,
+   - to the first agent only: "Also return `change_summary`: what the whole change does, in one to three plain
+     sentences",
    - this instruction: "Return ONLY a JSON object matching
      plugins/seneed/schemas/ai-findings.schema.json: `{ "agent": "<your agent name>", "status":
      "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`. Do not
@@ -44,7 +46,7 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
 4. **Validate**: launch `seneed:findings-validator` once with the context bundle path and the list
    of saved result files. It rewrites nothing itself: it returns, per file, the corrected JSON
    (unsupported findings removed, severities justified, duplicates dropped). Save each corrected
-   payload over its file.
+   payload over its file. Keep `change_summary`, `fix_example` and `options`: the human report shows them.
 
 5. **Merge** (deterministic validation: paths, line ranges, evidence, rules, references,
    duplicates, severity justification):
@@ -58,7 +60,7 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
    - the confirmed defects introduced by the change (id, severity, `file:line`, title, one-line fix),
    - counts of potential risks, clarification requests and pre-existing issues,
    - skipped checks and limitations that matter (never call a review clean when checks were skipped),
-   - the Markdown report path.
+   - the path of the report for the human reviewer (`reports.human`), first, and of the full one.
    Do not paste the whole report. Do not offer to publish to GitHub unless the user asks; if they
    do, show the exact comment text first and only post after an explicit yes.
 

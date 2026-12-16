@@ -189,14 +189,30 @@ style, and proposes rules for you to check.
 **Finds problems in your code**: naming, architecture, security, performance, API use, business rules and
 missing tests. It never changes your code.
 
-- **Needs first:** git. Approve your rules for the best result. With the [GitHub CLI](https://cli.github.com), pull requests
-  also show their title and their own base branch. Without it, name the base.
-- **Type:** `/seneed:review`, or *"Review my changes with Seneed"*.
-- **You get:** each problem with its file, line, severity and how to fix it.
+- **Needs first:** git. Approve your rules for the best result. With the [GitHub CLI](https://cli.github.com)
+  installed and signed in, Seneed finds your open pull requests and their real target. Without it, the target is
+  detected from git.
+- **Type:** `/seneed:review`, or *"Review my pull request with Seneed"*.
+- **You get:** a report for the human reviewer, `<id>-report.md`: the decision, a summary, every issue with why it matters
+  and how to solve it, questions to discuss and the next steps. `<id>.md` has all technical details.
+
+**You don't need to name branches.** The branch you are on never decides the target, and Seneed never switches or merges:
+
+| You are on | Seneed reviews |
+|---|---|
+| A feature branch with a pull request | That pull request, against its own target |
+| A feature branch without one | Your branch, with uncommitted changes, against its closest base, such as `dev` |
+| `main` or `dev`, one open pull request | That pull request, for example `feature/login` into `dev` |
+| `main` or `dev`, several possible | It shows a list and you pick |
+| `main` or `dev`, nothing open | Your own uncommitted and unpushed work |
+
+**Set up Seneed before this version?** Your `config.yaml` still says `local`. Change it once:
+`/seneed:config set review.default_scope auto`.
 
 | Example | What it reviews |
 |---|---|
-| `/seneed:review` | Your changes that are not committed |
+| `/seneed:review` | The pull request or branch it finds (see above) |
+| `/seneed:review local` | Your changes that are not committed |
 | `/seneed:review branch develop` | Your branch compared with `develop` |
 | `/seneed:review branch feature/login against develop` | Another branch, without switching to it |
 | `/seneed:review compare v1.4 v1.5` | Any two branches, tags or commits |

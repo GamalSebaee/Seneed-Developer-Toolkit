@@ -39,7 +39,7 @@ Use the way you like:
 |---|---|---|
 | `output.docs`, `output.api`, `output.ui`, `output.plans`, `output.tests`, `output.release` | Folders where files are saved | `docs/ui` |
 | `git.base_branch` | Your main branch | `develop` |
-| `review.default_scope` | What `/seneed:review` reviews when you add nothing: `local`, `staged` or `branch` | `branch` |
+| `review.default_scope` | What `/seneed:review` reviews when you add nothing: `auto` (finds the pull request or branch and its target), `local` (not committed), `staged` or `branch` | `auto` |
 | `review.minimum_severity` | Leaves out less important problems | `medium` |
 | `review.ignore` | Files to skip | `["**/*.g.dart", "build/**"]` |
 | `review.checks.performance` | Turns one kind of check on or off | `false` |

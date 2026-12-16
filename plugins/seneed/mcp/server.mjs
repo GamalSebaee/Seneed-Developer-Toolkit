@@ -108,6 +108,9 @@ function writeCacheJson(projectRoot, rel, value) {
 
 // Text that tells the agent what to do next, attached to results that need an AI step.
 function nextSteps(tool, json) {
+  if (tool === 'seneed_review' && json?.status === 'choice_needed') {
+    return 'NEXT: show the options as a short numbered list and ask which one. Then call seneed_review again with the scope, target and against from the arguments of that option. Never choose for the user.';
+  }
   if (tool === 'seneed_review' && json?.ai_review?.status === 'pending') {
     return `NEXT: the AI phase is pending. Call seneed_instructions with name "review-workflow" and follow it, then call seneed_review_submit with review_id "${json.review_id ?? json.id ?? ''}".`;
   }
@@ -192,7 +195,7 @@ const TOOLS = [
     name: 'seneed_review',
     description: 'Read-only code review against the approved standards. Runs the deterministic checks and returns findings plus, when AI review applies, ai_review.status "pending" and a context bundle: then follow seneed_instructions("review-workflow") and submit with seneed_review_submit. Never modifies code.',
     inputSchema: schema({
-      scope: { type: 'string', enum: ['local', 'staged', 'branch', 'compare', 'pr', 'commit', 'last', 'since', 'feature', 'file', 'dir', 'all'], description: 'Default local (staged, unstaged and new files). compare: any two branches, tags or commits.' },
+      scope: { type: 'string', enum: ['auto', 'local', 'staged', 'branch', 'compare', 'pr', 'commit', 'last', 'since', 'feature', 'file', 'dir', 'all'], description: 'Default auto: finds the open pull request and its target, or the branch and its closest base; it can return status "choice_needed". local: staged, unstaged and new files. compare: any two branches, tags or commits.' },
       target: { type: 'string', description: 'branch: the branch to review, with its base in against (or only the base, to review the current branch). compare: the older side. pr: number or link. commit: id. last: number of commits. since: tag or branch. feature: name. file/dir: path.' },
       against: { type: 'string', description: 'For branch and pr: the base branch. For compare: the newer side.' },
       filters: { type: 'array', items: { type: 'string', enum: ['style', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'translations'] } },
@@ -200,7 +203,7 @@ const TOOLS = [
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    args: (a) => ['review', ...(str(a.scope) && a.scope !== 'local' ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only)],
+    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only)],
   },
   {
     name: 'seneed_review_submit',
@@ -378,8 +381,8 @@ const PROMPTS = [
   {
     name: 'seneed-review',
     description: 'Review code with Seneed against the approved standards (read-only).',
-    arguments: [{ name: 'args', description: 'Scope and filters, e.g. "pr 125 security", "branch feature/login against develop", "compare v1.0 v1.1", "commit a1b2c3". Empty = local changes.', required: false }],
-    text: (a) => `Run a Seneed code review${a.args ? ` with: ${a.args}` : ' of my local changes'}.\nMap the request to the seneed_review tool (scope, target, filters), call it, and if ai_review.status is "pending" follow seneed_instructions("review-workflow") and submit with seneed_review_submit. Then summarize the result. Never modify code.`,
+    arguments: [{ name: 'args', description: 'Scope and filters, e.g. "pr 125 security", "branch feature/login against develop", "compare v1.0 v1.1", "commit a1b2c3". Empty = find the pull request or branch by itself.', required: false }],
+    text: (a) => `Run a Seneed code review${a.args ? ` with: ${a.args}` : ' with no scope, so it finds the pull request or branch by itself'}.\nMap the request to the seneed_review tool (scope, target, filters), call it, and if ai_review.status is "pending" follow seneed_instructions("review-workflow") and submit with seneed_review_submit. Then summarize the result. Never modify code.`,
   },
   {
     name: 'seneed-docs',

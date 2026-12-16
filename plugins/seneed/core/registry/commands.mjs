@@ -56,7 +56,8 @@ export const COMMANDS = {
   review: {
     summary: 'Review code changes against approved standards (read-only).',
     scopes: {
-      local: { summary: 'Staged, unstaged and relevant untracked changes (default).', args: [] },
+      auto: { summary: 'Finds what to review: the open pull request and its target, or your branch and its closest base (default).', args: [] },
+      local: { summary: 'Staged, unstaged and relevant untracked changes.', args: [] },
       staged: { summary: 'Only staged changes.', args: [] },
       pr: { summary: 'A pull request (GitHub) or merge request (GitLab), by number or link: review pr 125', args: ['number'] },
       branch: { summary: 'Your branch against a base (branch develop), or any branch against any base (branch feature/login against develop).', args: ['base'] },
@@ -82,6 +83,7 @@ export const COMMANDS = {
     },
     examples: [
       '/seneed:review',
+      '/seneed:review local',
       '/seneed:review style',
       '/seneed:review pr 125',
       '/seneed:review pr 125 architecture',
