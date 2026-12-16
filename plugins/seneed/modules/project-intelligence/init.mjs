@@ -283,7 +283,7 @@ export async function initProject({ projectRoot, registry, dryRun = false, force
       'Review .seneed/standards.yaml (proposed). Correct anything that does not match how your team works.',
       'Approve it with /seneed:config approve.',
       'Document business rules in .seneed/context/business.md.',
-      'Run /seneed:review on your current changes.',
+      'Run /seneed:review on your current changes. It asks for extra review rules of your team.',
     ],
   };
 }

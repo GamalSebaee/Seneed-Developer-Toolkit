@@ -2,7 +2,7 @@
 name: review
 description: Review code with Seneed DevKit against the project's approved standards (read-only). Finds the open pull request or branch and its target by itself; also uncommitted changes (local), any branch (branch feature/login against develop), two branches, tags or commits (compare v1.0 v1.1), pull and merge requests by number or link, one commit, the last commits, features, files, folders or the whole project, with optional filters style, architecture, business, security, performance, api, tests, accessibility, translations. Use when the user asks to review changes, a PR or a branch with Seneed.
 argument-hint: "[auto | local | branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters] [--deep]"
-allowed-tools: Read, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
+allowed-tools: Read, Write, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
 ---
 
 # /seneed:review
@@ -54,6 +54,8 @@ branches, or post anything to GitHub.
      again with the `arguments` of that option. Never pick for them.
      With `kind: "existing_report"`, the same pull request or branch was already reviewed today: ask whether to replace
      that report or make a new version. Add `--replace` or `--new-version` yourself only when the developer already said so.
+     With `kind: "team_rules"`, Seneed asks if this project has its own review rules: Read
+     `${CLAUDE_PLUGIN_ROOT}/modules/review/workflows/team-rules.md` and follow it.
    - `scope_details.detected` says which branches were chosen and why. Tell the developer in one line, before
      the findings. When `confirmed` is false the target is a guess: say so, and that they can name another one with
      `branch <name> against <target>`.
@@ -70,7 +72,7 @@ branches, or post anything to GitHub.
 
 4. **Report concisely**: recommendation and status; introduced defects first
    (`FIND-id`, severity, `file:line`, title, fix); counts of risks, clarifications and
-   pre-existing issues; skipped checks and limitations; then the report made for the human reviewer
+   pre-existing issues; every rule in `team_rules` with its result; skipped checks and limitations; then the report made for the human reviewer
    (`reports.human`), as a link: each pull request or branch has its own folder. Mention `reports.markdown` only for the technical details. If `standards_changes` is non-empty, say the change edits approved
    standards and that those edits were not applied to this review.
 

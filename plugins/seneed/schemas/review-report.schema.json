@@ -101,6 +101,34 @@
         "not_checked": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "team_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "file", "rules"],
+      "description": "The team's own rules that this review used.",
+      "properties": {
+        "source": { "type": "string", "enum": ["saved", "once"] },
+        "file": { "type": ["string", "null"] },
+        "changes": { "type": "object", "description": "Ids that were added, changed and removed when the rules were saved." },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "importance"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "importance": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+              "applies_to": { "type": ["string", "null"] },
+              "details": { "type": ["string", "null"] },
+              "result": { "type": ["string", "null"], "enum": ["ok", "problem", "not_applicable", "not_checked", null] },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
     "executed_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
     "skipped_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
     "ai_review": {

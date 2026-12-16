@@ -4,6 +4,7 @@ import { writeInside } from '../../core/utilities/fs.mjs';
 import { SEVERITIES } from '../../core/utilities/toolkit.mjs';
 import { reportPaths, removeOldCopies } from './report-store.mjs';
 import { renderHumanReport } from './human-report.mjs';
+import { teamRuleResults } from './team-rules.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 
 /** Why a rule did not run before the team approved its standards. Listed once for all of them, in the limitations. */
@@ -124,6 +125,12 @@ export function renderMarkdown(r) {
     out.push('');
   }
   if (r.affected_features?.length) out.push(`**Affected features:** ${r.affected_features.join(', ')}`, '');
+
+  if (r.team_rules) {
+    out.push(`## Rules of the team (${r.team_rules.source === 'once' ? 'only this review' : 'saved'}: ${r.team_rules.file})`, '');
+    for (const x of teamRuleResults(r)) out.push(`- ${x.rule.id} (${x.rule.importance}) ${x.rule.title}: ${x.state}${x.findings.length ? ` (${x.findings.map((f) => f.id).join(', ')})` : ''}${x.note ? `. ${x.note}` : ''}`);
+    out.push('');
+  }
 
   out.push('## AI review', '', `Status: \`${r.ai_review.status}\``);
   if (r.ai_review.agents_completed?.length) out.push(`Completed: ${r.ai_review.agents_completed.join(', ')}`);

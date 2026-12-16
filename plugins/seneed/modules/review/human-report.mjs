@@ -1,6 +1,7 @@
 // The review report for people: a decision, a short summary, every issue with why it matters and how to
 // solve it, what to discuss, and what to do next. The full report (report.mjs) keeps every technical detail.
 import { SETUP_STEPS } from './setup-note.mjs';
+import { teamRuleResults } from './team-rules.mjs';
 import path from 'node:path';
 
 const MAX_ITEMS = 30;
@@ -106,6 +107,15 @@ const numbers = (issues) => {
   return `${n.length === 1 ? 'issue' : 'issues'} ${n.slice(0, 8).join(', ')}${n.length > 8 ? '…' : ''}`;
 };
 
+function ruleResult({ state, findings, note }) {
+  const first = findings[0];
+  if (state === 'problem') return `${findings.some((f) => ['critical', 'high'].includes(f.severity)) ? '🔴' : '🟡'} ${plural(findings.length, 'problem')}${first.file ? `, ${place(first)}` : ''}${findings.every((f) => f.introduced_by_change === false) ? ', in older code' : ''}`;
+  const why = note ? `: ${text(note)}` : '';
+  if (state === 'ok') return `✅ No problem found${why}`;
+  if (state === 'unconfirmed') return `🟡 Look at this${why}`;
+  return state === 'not_applicable' ? `➖ Not part of this change${why}` : `⏸️ Not checked${why}`;
+}
+
 export function renderHumanReport(r, { fullReport, benignSkip }) {
   const names = new Map((r.executed_checks ?? []).filter((c) => c.name).map((c) => [c.id, c.name]));
   const questions = r.findings.filter((f) => f.kind === 'clarification');
@@ -128,6 +138,14 @@ export function renderHumanReport(r, { fullReport, benignSkip }) {
   out.push(size.filter(Boolean).join(' · '), '');
   if (d.detected) out.push(`*Branches ${d.detected.confirmed ? 'chosen' : 'detected, not confirmed'}:* ${text(d.detected.reason)}`, '');
   out.push('| 🔴 Must fix | 🟡 Should fix | 🔵 Optional | 💬 To discuss |', '|:---:|:---:|:---:|:---:|', `| ${must.length} | ${should.length} | ${optional.length} | ${questions.length} |`, '');
+
+  // The team's own rules, each with its result: "nothing found" must not look the same as "not checked".
+  const rules = teamRuleResults(r);
+  if (rules.length) {
+    out.push('## Your rules', '', '| Rule | Result |', '|---|---|');
+    for (const x of rules) out.push(`| **${x.rule.id}** ${cell(x.rule.title)} | ${cell(ruleResult(x))} |`);
+    out.push('', r.team_rules.source === 'once' ? `Only for this review: [the rules](${path.posix.basename(r.team_rules.file)})` : `Saved in \`${r.team_rules.file}\``, '');
+  }
 
   // 3. All points
   if (issues.length) {

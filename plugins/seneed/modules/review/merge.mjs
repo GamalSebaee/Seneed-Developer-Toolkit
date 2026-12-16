@@ -14,6 +14,7 @@ import { finalizeReport, writeReport } from './report.mjs';
 import { sortFindings, numberFindings } from './engine.mjs';
 import { missingReviewers, plannedReviewer } from './agents.mjs';
 import { prepareSecondCheck } from './verify.mjs';
+import { recordAnswers, teamRuleOf } from './team-rules.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 
 const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -139,7 +140,10 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       continue;
     }
 
-    if (f.rule_id && !registry.rules.has(f.rule_id)) {
+    const teamRule = teamRuleOf(report, f.rule_id);
+    // The team decides how important its own rules are.
+    if (teamRule && f.kind !== 'clarification') f.severity = teamRule.importance;
+    if (f.rule_id && !teamRule && !registry.rules.has(f.rule_id)) {
       notes.push(`Unknown rule ${f.rule_id}; reference removed.`);
       f.rule_id = null;
     }
@@ -179,6 +183,7 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
     const dup = existing.find((o) => (overlaps(o, f, 0) && o.category === f.category) || (overlaps(o, f) && similarTitle(o.title, f.title)));
     if (dup) {
       duplicates++;
+      if (teamRule && dup.rule_id !== teamRule.id) dup.references = [...new Set([...(dup.references ?? []), `rule:${teamRule.id}`])];
       if (dup.source === 'ai' && SEVERITY_RANK[f.severity] > SEVERITY_RANK[dup.severity]) dup.severity = f.severity;
       continue;
     }
@@ -232,6 +237,7 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
       continue;
     }
     if (payload.status === 'failed') failedAgents++;
+    recordAnswers(report, payload.team_rules ?? []);
     if (payload.change_summary?.trim()) report.change_summary ??= redact(payload.change_summary).slice(0, 1000);
     const r = validateAgentFindings({ projectRoot, report, payload, registry });
     const kept = r.accepted.filter((f) => severityAtLeast(f.severity, minSeverity));

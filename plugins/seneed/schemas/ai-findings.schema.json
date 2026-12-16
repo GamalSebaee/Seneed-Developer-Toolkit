@@ -10,6 +10,20 @@
     "status": { "type": "string", "enum": ["completed", "partially_completed", "failed"] },
     "notes": { "type": "array", "items": { "type": "string" } },
     "change_summary": { "type": ["string", "null"], "description": "What the change does, in one to three plain sentences." },
+    "team_rules": {
+      "type": "array",
+      "description": "The result of every rule of the team that the task lists.",
+      "items": {
+        "type": "object",
+        "required": ["id", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "result": { "type": "string", "enum": ["ok", "problem", "not_applicable", "not_checked"] },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    },
     "findings": {
       "type": "array",
       "items": {

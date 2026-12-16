@@ -58,6 +58,7 @@ changed code yourself.
 6. **Present the result** (keep it short; the full report is on disk):
    - recommendation and status in one line,
    - the confirmed defects introduced by the change (id, severity, `file:line`, title, one-line fix),
+   - when there are `team_rules`: every rule with its result, in a small table,
    - counts of potential risks, clarification requests and pre-existing issues,
    - skipped checks and limitations that matter (never call a review clean when checks were skipped),
    - the path of the report for the human reviewer (`reports.human`), first, and of the full one.

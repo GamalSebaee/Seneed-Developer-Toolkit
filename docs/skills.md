@@ -196,6 +196,21 @@ missing tests. It never changes your code.
 - **You get:** a report for the human reviewer: the decision, a summary, every issue with why it matters and how to solve
   it, questions to discuss and the next steps.
 
+**Your own rules.** Before a review, Seneed asks if this project has extra rules. Write them in your own words, in any language:
+
+> all api calls must go from the network manager. every screen must support arabic and english. don't use print, use AppLogger
+
+Seneed shows what it understood and asks if it should **save** them for next time or use them **only for this review**. Saved
+rules are in `.seneed/context/review-rules.md`. Next time you can use them, change them, or leave them out. You can also edit
+the file yourself, and commit it to share it with your team. The report shows the result of every rule.
+
+| To answer in advance | Say or add |
+|---|---|
+| Use the saved rules | *"with our saved rules"*, `--rules saved` |
+| Only the general rules | *"only the general rules"*, `--rules none` |
+
+AI checks these rules, so a review without AI, such as a pipeline or a git hook, lists them as not checked. It never asks.
+
 **What it costs.** One AI reviewer checks everything in one pass, and Seneed first says how much it has to read. Add
 `--deep` for an important change: one specialist for each subject, and several times more tokens. With
 `--deterministic-only` there is no AI and no token cost.

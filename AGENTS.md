@@ -78,6 +78,8 @@ file in `$PLUGIN/agents/`.
 - **Work on the developer's project, not on this repo.** Never write files into the Seneed folder.
 - **Never approve for the developer**: not the rules (`config approve`), not a plan (`plan approve`).
 - **Never invent** a requirement, a business rule or a result. If the program refuses or fails, show its message.
+- Before a `review`, Seneed asks if the project has its own review rules. Follow `$PLUGIN/modules/review/workflows/team-rules.md`,
+  and never answer for the developer.
 - For `plan`, read every part of the project before the first question, including the parts listed in
   `context.read_yourself`, such as a backend. Seneed refuses a plan without it. Write the plan, not the code.
 - For `upgrade`, write the plan and stop: never change versions, code or dependencies.

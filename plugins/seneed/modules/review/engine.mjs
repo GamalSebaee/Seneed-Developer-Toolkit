@@ -12,6 +12,7 @@ import { resolveChangeSet } from '../../core/git/changes.mjs';
 import { detectReviewTarget, closestBase } from '../../core/git/detect.mjs';
 import { currentBranch, runGit, lsTree, repoRoot, hasHead, repoPrefix } from '../../core/git/git.mjs';
 import { SETUP_STEPS } from './setup-note.mjs';
+import { RULES_PATH, assignTeamRules, chooseTeamRules, renderTeamRules } from './team-rules.mjs';
 import { makeProjectContext, detectComponents, componentFor } from '../../core/project/project.mjs';
 import { loadConfig, loadStandards, fsReader, getPath, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
@@ -293,6 +294,11 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   // Asked before the checks run, so nobody waits for a review that is then not saved.
   const target = chooseReviewId(projectRoot, changeSet, route.flags ?? {});
   if (target.choice) return { choice: target.choice };
+  const styleOnly = filters.length === 1 && filters[0] === 'style';
+  const team = chooseTeamRules({ projectRoot, changeSet, flags: route.flags ?? {}, needsAi: !route.flags?.['deterministic-only'] && !styleOnly });
+  if (team.choice) return { choice: team.choice };
+  limitations.push(...team.notes);
+  if (team.fromFolder && changeSet.files.some((c) => c.path === RULES_PATH) && !team.changes) limitations.push(`This change edits ${RULES_PATH}. The review used the rules as they are in your folder.`);
   if (detected || changeSet.scope === 'pull_request') {
     const r = changeSet.revisions;
     const commits = r.merge_base ? Number(runGit(projectRoot, ['rev-list', '--count', `${r.merge_base}..${r.head ?? 'HEAD'}`], { allowFail: true }) ?? 0) : null;
@@ -308,6 +314,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   }
   const standardsChanges = changeSet.files
     .filter((c) => c.path === CONFIG_PATH || c.path === STANDARDS_PATH || c.path === BASELINE_PATH || c.path.startsWith(`${KNOWLEDGE_DIR}/context/`))
+    .filter((c) => c.path !== RULES_PATH || !team.fromFolder)
     .map((c) => ({ file: c.path, status: c.status, note: 'Changed in the reviewed change. Not applied to this review; needs separate approval.' }));
 
   // 4. Technologies and components
@@ -472,6 +479,10 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     if (left.length && (plan.agents.length || !forAi.length)) plan.notes.push(`${left.length} file(s) were checked by the rules but not read by AI (${[...new Set(left.map((x) => x.reason))].join('; ')}): ${left.slice(0, 10).map((x) => x.path).join(', ')}${left.length > 10 ? ', ...' : ''}`);
   }
 
+  if (team.rules) {
+    assignTeamRules(plan.agents);
+    if (!plan.agents.length) limitations.push(`The ${team.rules.length} review rule(s) of your team need the AI review, so they were not checked.`);
+  }
   setup.not_checked = [...new Set(setup.not_checked)];
   if (setup.status !== 'approved') limitations.push(setupNote(setup, businessDocumented(projectRoot)));
 
@@ -493,6 +504,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     baselined_findings: baselined.map(({ rule_id, category, severity, file, line, end_line, title }) => ({ rule_id, category, severity, file, line, end_line, title })),
     standards_changes: standardsChanges,
     setup,
+    ...(team.rules ? { team_rules: { source: team.source, file: team.file, ...(team.changes ? { changes: team.changes } : {}), rules: team.rules.map((r) => ({ ...r, result: null, note: null })) } } : {}),
     executed_checks: executed,
     skipped_checks: skipped,
     ai_review: {
@@ -507,6 +519,13 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   if (baselined.length) report.limitations.push(`${baselined.length} known issue(s) recorded in ${BASELINE_PATH} are not listed. Use --no-baseline to see them.`);
   if (!DIFF_SCOPES.has(scope.type)) report.limitations.push('This scope has no base revision: findings are not split into introduced and pre-existing (introduced_by_change is null).');
   if (!changes.length) report.limitations.push('No changes found in scope.');
+
+  // Rules for one review are kept next to its report. A replaced report can have left some.
+  const onceFile = reportPaths(report.review_id).json.replace(/\.json$/, '-rules.md');
+  if (team.source === 'once') {
+    writeInside(projectRoot, onceFile, renderTeamRules(team.rules));
+    report.team_rules.file = onceFile;
+  } else fs.rmSync(path.join(projectRoot, onceFile), { force: true });
 
   // Agent results of the replaced review must not be merged into this one.
   if (target.replaced) fs.rmSync(path.join(projectRoot, KNOWLEDGE_DIR, 'cache/reviews', target.id), { recursive: true, force: true });

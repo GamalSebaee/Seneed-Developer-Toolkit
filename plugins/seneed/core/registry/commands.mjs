@@ -6,7 +6,7 @@ import { SEVERITIES } from '../utilities/toolkit.mjs';
 
 // Where files are saved for one run, or from now on (core/project/output.mjs).
 const LOCATION_FLAGS = ['--output', '--save-default', '--overwrite', '--allow-outside'];
-const VALUE_FLAGS = ['min-severity', 'base', 'output', 'by', 'fail-on', 'as', 'name', 'describe', 'input', 'file'];
+const VALUE_FLAGS = ['min-severity', 'base', 'output', 'by', 'fail-on', 'as', 'name', 'describe', 'input', 'file', 'rules'];
 const REPEATABLE_FLAGS = ['file'];
 
 /**
@@ -262,6 +262,8 @@ function routeReview(given, flags) {
   for (const k of ['fail-on', 'min-severity']) {
     if (flags[k] !== undefined && !SEVERITIES.includes(flags[k])) return error('review', `--${k} must be one of: ${SEVERITIES.join(', ')}${flags[k] === true ? '' : ` (got "${flags[k]}")`}.`);
   }
+  if (flags.rules === true) return error('review', '--rules needs a value: saved, none, or a file with rules.');
+  if (flags['save-rules'] && (flags.rules === undefined || ['saved', 'none'].includes(flags.rules))) return error('review', '--save-rules needs the file to save: --rules <file> --save-rules');
   let scope = null;
   const params = {};
   const filters = [];

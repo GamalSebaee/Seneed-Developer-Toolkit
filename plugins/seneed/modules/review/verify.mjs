@@ -7,6 +7,7 @@ import { redact } from '../../core/utilities/redact.mjs';
 import { KNOWLEDGE_DIR, SEVERITIES } from '../../core/utilities/toolkit.mjs';
 import { finalizeReport, writeReport } from './report.mjs';
 import { sortFindings, numberFindings } from './engine.mjs';
+import { breaksRule, teamRuleOf } from './team-rules.mjs';
 
 const CHECKED = 'Second check:';
 const PENDING = /still need a second check\.$/;
@@ -52,6 +53,7 @@ export function prepareSecondCheck(projectRoot, report, read) {
       [
         `- ${f.kind}, ${f.severity}, confidence ${f.confidence}, ${f.category}, by ${f.agent}`,
         field('Place', f.file && `${f.file}${f.line ? `:${f.line}` : ''}`),
+        field('Rule of the team (its importance is fixed)', teamRuleOf(report, f.rule_id) && `${f.rule_id} ${teamRuleOf(report, f.rule_id).title}`),
         field('Claim', f.description),
         field('Impact', f.impact),
         field('Fix', f.suggested_fix),
@@ -111,7 +113,7 @@ export function applySecondCheck({ projectRoot, reportFile, checks, readerOf }) 
       continue;
     }
     if (c.verdict === 'change') {
-      for (const k of Object.keys(CHOICES)) if (c[k] != null) f[k] = c[k];
+      for (const k of Object.keys(CHOICES)) if (c[k] != null && !(k === 'severity' && teamRuleOf(report, f.rule_id))) f[k] = c[k];
       for (const k of TEXTS) if (c[k] !== undefined) f[k] = c[k] === null ? null : redact(c[k]).slice(0, 2000);
       // The same limits as in the first validation: a correction cannot get around them.
       if (f.category === 'business' && f.kind === 'defect' && !f.references.some((r) => /\.seneed\/context\//.test(r))) f.kind = 'clarification';
@@ -122,6 +124,9 @@ export function applySecondCheck({ projectRoot, reportFile, checks, readerOf }) 
     f.validation.notes.push(`${CHECKED} ${c.verdict === 'keep' ? 'confirmed' : 'corrected'}.${c.reason ? ` ${redact(c.reason)}` : ''}`);
   }
   report.findings = report.findings.filter((f) => !gone.has(f));
+  for (const r of report.team_rules?.rules ?? []) {
+    if (r.result === 'problem' && [...gone].some((f) => breaksRule(f, r.id)) && !report.findings.some((f) => breaksRule(f, r.id))) Object.assign(r, { result: 'ok', note: 'A reported problem was removed after the second check.' });
+  }
   numberFindings(sortFindings(report.findings));
   if (seen.size) {
     report.ai_review.notes.push(`Second check: ${summary.confirmed} confirmed, ${summary.changed} corrected, ${gone.size} removed.`, ...summary.removed.map((x) => `Removed after the second check: ${x.title} (${x.reason})`));

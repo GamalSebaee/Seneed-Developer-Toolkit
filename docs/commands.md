@@ -69,7 +69,9 @@ each reads only its own part. Critical, high and uncertain findings get a second
 
 Flags: `--deep`, `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
 (CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
-known issues in `.seneed/review-baseline.json`), `--replace` or `--new-version` (when the same thing was already reviewed
+known issues in `.seneed/review-baseline.json`), `--rules saved|none|<file>` (the team's own rules; without it Seneed asks,
+and where nobody can answer it uses the saved rules of the base branch), `--save-rules` (save that file as
+`.seneed/context/review-rules.md`), `--replace` or `--new-version` (when the same thing was already reviewed
 today; without them Seneed asks, and in CI or with `--fail-on` it makes a new version). An unknown severity is an error, so a typo cannot
 disable a CI gate.
 

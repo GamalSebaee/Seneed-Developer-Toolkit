@@ -33,6 +33,7 @@ const stripFrontmatter = (t) => t.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
 
 const WORKFLOWS = {
   'review-workflow': { file: 'modules/review/workflows/portable-review.md', description: 'How to run the AI phase of a review after seneed_review returned ai_review.status "pending".' },
+  'team-rules-workflow': { file: 'modules/review/workflows/team-rules.md', description: "How to ask for the team's own review rules, and save them, before a review." },
   'docs-workflow': { file: 'modules/documentation/workflows/portable-docs.md', description: 'How to write the AI sections of a documentation plan returned by seneed_docs.' },
   'test-workflow': { file: 'modules/testing/workflows/write-tests.md', description: 'How to write the missing tests that seneed_test found.' },
   'upgrade-workflow': { file: 'modules/upgrade/workflows/plan-upgrade.md', description: 'How to complete an upgrade plan from seneed_upgrade. Nothing is upgraded.' },
@@ -110,6 +111,9 @@ function writeCacheJson(projectRoot, rel, value) {
 function nextSteps(tool, json) {
   if (json?.kind === 'existing_report') {
     return 'NEXT: ask the user: replace the report, or make a new version? Then call the same tool again with the same arguments and existing_report. Never choose for the user.';
+  }
+  if (json?.kind === 'team_rules') {
+    return 'NEXT: call seneed_instructions with name "team-rules-workflow" and follow it: ask the user about their own review rules, then call seneed_review again with the same arguments and rules or rules_text. Never choose for the user.';
   }
   if (tool === 'seneed_test' && json?.status === 'choice_needed') {
     return 'NEXT: show the options as a short numbered list and ask which one. Then call seneed_test again with operation "changes" and the words after "changes" as target. Never choose for the user.';
@@ -214,10 +218,20 @@ const TOOLS = [
       min_severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low', 'info'] },
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
       deep: { type: 'boolean', description: 'One specialist for each subject (architecture, security, performance...) in place of one reviewer for all. Uses several times more tokens: only when the user asks for a deep review.' },
+      rules: { type: 'string', enum: ['saved', 'none'], description: "Only after the user answered: use the team's saved review rules, or none." },
+      rules_text: { type: 'string', description: 'All rules of the team for this review, as Markdown (see team-rules-workflow), after the user confirmed them.' },
+      save_rules: { type: 'boolean', description: 'With rules_text: save them for the next reviews. Only when the user chose that.' },
       ...EXISTING,
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('deep', a.deep), ...existing(a)],
+    prepare: (a, root) => {
+      if (!str(a.rules_text)) return [];
+      const rel = '.seneed/cache/review-rules-draft.md';
+      fs.mkdirSync(path.join(root, '.seneed/cache'), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), a.rules_text);
+      return [rel];
+    },
+    args: (a, files) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('deep', a.deep), ...(files[0] ? opt('rules', files[0]) : opt('rules', a.rules)), ...flag('save-rules', files[0] && a.save_rules), ...existing(a)],
   },
   {
     name: 'seneed_review_submit',
@@ -375,7 +389,7 @@ const TOOLS = [
   },
   {
     name: 'seneed_instructions',
-    description: 'Instructions for an AI step: "review-workflow", "docs-workflow", "plan-workflow", "test-workflow", "upgrade-workflow", "design-workflow", or a review role (architecture-reviewer, security-reviewer, business-reviewer, performance-reviewer, api-analyzer, flutter-reviewer, android-reviewer, ios-reviewer, node-reviewer, findings-validator, documentation-writer, project-analyzer).',
+    description: 'Instructions for an AI step: "review-workflow", "team-rules-workflow", "docs-workflow", "plan-workflow", "test-workflow", "upgrade-workflow", "design-workflow", or a review role (architecture-reviewer, security-reviewer, business-reviewer, performance-reviewer, api-analyzer, flutter-reviewer, android-reviewer, ios-reviewer, node-reviewer, findings-validator, documentation-writer, project-analyzer).',
     inputSchema: schema({ name: { type: 'string' } }, ['name']),
     annotations: READ,
     local: (a, root) => ({ text: instructions(a.name, root) }),

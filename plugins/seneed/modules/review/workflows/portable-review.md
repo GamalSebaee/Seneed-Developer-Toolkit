@@ -44,7 +44,7 @@ same deterministic validation, whatever tool you are.
 
 5. **Present the result** briefly: the recommendation and status, the confirmed defects
    introduced by the change (id, severity, `file:line`, title, one-line fix), counts of risks,
-   clarifications and pre-existing issues, skipped checks and limitations (never call a review
+   clarifications and pre-existing issues, every rule in `team_rules` with its result, skipped checks and limitations (never call a review
    clean when checks were skipped), and the report for the human reviewer (`reports.human`). Do not paste the whole report.
 
 ## Large reviews

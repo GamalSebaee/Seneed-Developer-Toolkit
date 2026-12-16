@@ -18,6 +18,7 @@ import { exitAfterOutput, ExitRequest } from '../core/utilities/exit.mjs';
 import { YAML } from './vendor/deps.mjs';
 import { runGit, isGitAvailable, repoPrefix } from '../core/git/git.mjs';
 import { isGhAvailable } from '../core/git/github.mjs';
+import { teamRuleResults } from '../modules/review/team-rules.mjs';
 import { findReview, reportPaths } from '../modules/review/report-store.mjs';
 import { findTool } from '../core/execution/tools.mjs';
 
@@ -256,7 +257,7 @@ async function selftest() {
   }
   const skills = ['init', 'scan', 'sync', 'config', 'help', 'review', 'docs', 'api', 'ui', 'plan', 'test', 'upgrade', 'release'];
   for (const s of skills) if (!exists(path.join(PLUGIN_ROOT, 'skills', s, 'SKILL.md'))) problems.push(`skill missing: ${s}`);
-  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/documentation/workflows/portable-docs.md', 'modules/planning/workflows/plan-feature.md', 'modules/testing/workflows/write-tests.md', 'modules/ui/workflows/compare-design.md', 'modules/upgrade/workflows/plan-upgrade.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
+  for (const f of ['mcp/server.mjs', 'modules/review/workflows/portable-review.md', 'modules/review/workflows/team-rules.md', 'modules/documentation/workflows/portable-docs.md', 'modules/planning/workflows/plan-feature.md', 'modules/testing/workflows/write-tests.md', 'modules/ui/workflows/compare-design.md', 'modules/upgrade/workflows/plan-upgrade.md', 'modules/integrations/setup.mjs', ...['mode', 'init', 'review', 'docs', 'SENEED-BASIC'].map((f) => `modules/basic/${f}.md`)]) if (!exists(path.join(PLUGIN_ROOT, f))) problems.push(`agent integration file missing: ${f}`);
   const d = reg.describe();
   print({ status: problems.length ? 'failed' : 'ok', problems, packs: d.packs.length, technologies: [...reg.technologies.keys()], rules: d.rules, checkers: d.checkers }, problems.length ? `Self-test FAILED:\n  - ${problems.join('\n  - ')}` : `Self-test ok: ${d.packs.length} packs, ${reg.technologies.size} technologies, ${d.rules} rules, ${d.checkers.length} checkers.`);
   return problems.length ? 2 : 0;
@@ -278,6 +279,7 @@ function reviewSummary(report, contextBundle) {
     more_findings: Math.max(0, report.findings.length - top.length),
     standards_changes: report.standards_changes,
     setup: report.setup,
+    ...(report.team_rules ? { team_rules: { ...report.team_rules, rules: teamRuleResults(report).map((x) => ({ id: x.rule.id, title: x.rule.title, importance: x.rule.importance, result: x.state, problems: x.findings.map((f) => f.id), note: x.note })) } } : {}),
     skipped_checks: report.skipped_checks.filter((c) => !/disabled|No approved standard/i.test(c.reason ?? '')),
     limitations: report.limitations,
     ai_review: { ...report.ai_review, agents_planned: report.ai_review.agents_planned.map(({ files, ...a }) => ({ ...a, file_count: files?.length ?? 0 })) },
@@ -294,6 +296,7 @@ function reviewText(s) {
   for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
   if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
   if (s.ai_review.status === 'pending') lines.push(`AI review: ${s.ai_review.agents_planned.filter((a) => a.brief).length} reviewer(s), at least about ${s.ai_review.estimated_tokens.toLocaleString('en-US')} tokens to read`);
+  for (const r of s.team_rules?.rules ?? []) lines.push(`  rule ${r.id} ${r.result.replace(/_/g, ' ')}${r.problems.length ? ` (${r.problems.join(', ')})` : ''}: ${r.title}`);
   for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
   for (const l of s.limitations) lines.push(`  note: ${l}`);
   lines.push(`Report to read: ${s.reports.human}`, `Full details: ${s.reports.markdown}`);

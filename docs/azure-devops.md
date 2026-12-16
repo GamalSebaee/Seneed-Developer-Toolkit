@@ -44,7 +44,8 @@ New problems appear in the run, with their file and line. The report is in the s
 | `seneedVersion` | `main` | A tag or commit of Seneed keeps every run the same |
 
 **Rules come from the target branch.** Run `init`, approve the rules and merge the `.seneed` folder there first. Until then only the
-general checks run, and the report names the others.
+general checks run, and the report names the others. Your own rules in `.seneed/context/review-rules.md` need AI, so the pipeline
+lists them as not checked.
 
 **Your agents cannot reach GitHub?** Copy the Seneed repository into your own project, and change the address in the step
 *Get Seneed*.

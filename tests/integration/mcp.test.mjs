@@ -151,12 +151,15 @@ test('mcp: UI and feature planning, with a location in the request', async () =>
 
 test('mcp: review AI phase from any agent: pending, instructions, submit, validation', async () => {
   const dir = tempProject(FLUTTER_EXAMPLE);
-  const s = startServer();
+  const s = startServer({ CI: '' });
   try {
     initApproved(dir);
     write(dir, 'lib/features/orders/presentation/widgets/order_badge.dart', "import 'package:flutter/material.dart';\n\nclass OrderBadge extends StatelessWidget {\n  const OrderBadge({super.key, required this.count});\n  final int count;\n\n  @override\n  Widget build(BuildContext context) => Text('$count orders');\n}\n");
     await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
-    const r = await call(s, 'seneed_review', { project_root: dir });
+    const asked = await call(s, 'seneed_review', { project_root: dir });
+    assert.equal(asked.json?.kind, 'team_rules', asked.text);
+    assert.match(asked.text, /NEXT: .*team-rules-workflow/);
+    const r = await call(s, 'seneed_review', { project_root: dir, rules: 'none' });
     assert.equal(r.isError, false, r.text);
     assert.equal(r.json.ai_review.status, 'pending');
     assert.match(r.text, /NEXT: .*review-workflow.*seneed_review_submit/s);
@@ -181,6 +184,10 @@ test('mcp: review AI phase from any agent: pending, instructions, submit, valida
     assert.equal(checked.isError, false, checked.text);
     assert.equal(JSON.parse(read(dir, r.json.reports.json)).findings.find((x) => x.title === 'Count can be negative').severity, 'low');
     assert.ok((await call(s, 'seneed_review_submit', { project_root: dir, review_id: r.json.review_id })).isError, 'results or checks are needed');
+    const ruled = await call(s, 'seneed_review', { project_root: dir, rules_text: 'no fixed texts', save_rules: true, existing_report: 'new_version' });
+    assert.deepEqual(ruled.json.team_rules.rules.map((x) => [x.id, x.title]), [['TEAM-001', 'no fixed texts']], ruled.text);
+    assert.match(read(dir, '.seneed/context/review-rules.md'), /TEAM-001: no fixed texts/);
+    assert.match((await call(s, 'seneed_instructions', { name: 'team-rules-workflow' })).text, /Only this review/);
     assert.ok((await call(s, 'seneed_review_submit', { project_root: dir, review_id: '../escape', results: [] })).isError, 'review ids cannot escape .seneed');
   } finally {
     await s.close();

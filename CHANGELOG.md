@@ -6,6 +6,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- `/seneed:review` asks if the project has its own review rules. Write them in your own words, and save them in
+  `.seneed/context/review-rules.md` or use them once. The report shows the result of every rule. `--rules saved|none|<file>` and
+  `--save-rules` answer in advance; pipelines and git hooks never ask.
 - Azure DevOps: `/seneed:review pr 242` or a link, with the Azure CLI or from the commits alone, and open pull requests found by
   itself with the Azure CLI. A pipeline checks every pull request without AI. See `docs/azure-devops.md`.
 - Basic mode has exact search words for the iOS rules, can review Azure DevOps pull requests, and suggests smaller reviews.
