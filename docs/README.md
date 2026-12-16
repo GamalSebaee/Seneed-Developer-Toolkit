@@ -25,6 +25,7 @@ New here? Start with [the repo link](../README.md#start-here-give-your-agent-the
 | [AI agents](ai-agents.md) | Each agent, the MCP server and its tools |
 | [Claude Code plugin](installation.md) | Install, update and develop the plugin |
 | [GitHub and CI](github-integration.md) | Check pull requests automatically |
+| [Azure DevOps](azure-devops.md) | The same for Azure Repos and Azure Pipelines |
 | [Engineering packs](engineering-packs.md) | What is supported on Flutter, Android and iOS |
 
 ## Extend Seneed

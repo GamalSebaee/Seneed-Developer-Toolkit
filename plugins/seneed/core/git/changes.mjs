@@ -21,6 +21,7 @@ import {
   runGit,
 } from './git.mjs';
 import { fetchPullRequest, ensureCommits } from './github.mjs';
+import { AZURE_HINT, azureCommitsByRef, azureMergeRef, fetchAzurePullRequest, isAzure } from './azure.mjs';
 import { closestBase, isBaseBranch } from './detect.mjs';
 import { toPosix } from '../utilities/paths.mjs';
 
@@ -201,6 +202,18 @@ function staleNote(g, name, remote) {
   return behind ? [`Your local ${name} is ${behind} commit(s) behind ${remote}/${name}. Use ${remote}/${name} to compare with the server's version.`] : [];
 }
 
+/** An Azure DevOps pull request without the Azure CLI. Its test merge has the exact commits of both sides. */
+function azurePullRequestByRef(projectRoot, g, scope, remote, reason) {
+  const pr = azureCommitsByRef(g.gitRoot, scope.number, remote);
+  if (!pr) {
+    throw new ScopeError(`Pull request ${scope.number} could not be read (${reason}), and its commits could not be fetched from ${remote}. It may have conflicts, or you may not have access. Name the branches: review branch <source> against <target>. ${AZURE_HINT}`);
+  }
+  const base = scope.base ?? closestBase(g.gitRoot, pr.base_sha, { remote, configured: scope.default_base })?.name ?? 'its target branch';
+  const cs = revisionChanges(projectRoot, g, scope.base ? resolveRef(g, scope.base, remote, 'Base branch') : pr.base_sha, pr.head_sha);
+  cs.limitations.push(`The title and the branch names of the pull request could not be read (${reason}). Its commits are exact.${scope.base ? '' : ` The name of the target, ${base}, is a guess.`} ${AZURE_HINT}`);
+  return { ...cs, scope: 'pull_request', details: { pr: { number: scope.number, title: null, url: null, base_ref: base, head_ref: azureMergeRef(scope.number) }, fetched: [azureMergeRef(scope.number)] } };
+}
+
 /** Pull request commits without the GitHub CLI: GitHub and GitLab publish them as refs. */
 function pullRequestByRef(projectRoot, g, scope, remote, reason) {
   const gitlab = /gitlab/i.test(remoteUrl(g.gitRoot, remote) ?? '');
@@ -309,9 +322,11 @@ export function resolveChangeSet(projectRoot, scope, { listFiles, features = [],
     }
     case 'pr': {
       let pr;
+      const azure = isAzure(g.gitRoot, remote);
       try {
-        pr = fetchPullRequest(g.gitRoot, scope.number, { runner: prRunner });
+        pr = azure ? fetchAzurePullRequest(g.gitRoot, scope.number, { runner: prRunner, remote }) : fetchPullRequest(g.gitRoot, scope.number, { runner: prRunner });
       } catch (e) {
+        if (azure && e.code === 'E_GITHUB') return azurePullRequestByRef(projectRoot, g, scope, remote, e.message);
         const other = e.code === 'E_GITHUB' ? pullRequestByRef(projectRoot, g, scope, remote, e.message) : null;
         if (!other) throw e;
         return other;
@@ -323,7 +338,7 @@ export function resolveChangeSet(projectRoot, scope, { listFiles, features = [],
       const { fetched, missing } = ensureCommits(g.gitRoot, pr, remote);
       if (missing.length) throw new ScopeError(`Pull request commits are not available locally (${missing.join(', ')}). Check access to the remote.`);
       const cs = revisionChanges(projectRoot, g, pr.base_sha, pr.head_sha);
-      const reported = pr.changed_files ?? pr.files.length;
+      const reported = pr.changed_files ?? pr.files?.length ?? cs.files.length;
       const got = cs.files.length;
       if (!g.prefix && reported !== got) {
         cs.limitations.push(`GitHub reports ${reported} changed files but the local merge-base diff has ${got}; the PR may target a base that moved. Findings cover the ${got} files diffed locally.`);

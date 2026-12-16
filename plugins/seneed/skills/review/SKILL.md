@@ -58,11 +58,11 @@ branches, or post anything to GitHub.
      the findings. When `confirmed` is false the target is a guess: say so, and that they can name another one with
      `branch <name> against <target>`.
    - If a limitation says that pull requests could not be read, and you have another tool that can read them (such
-     as a GitHub or GitLab connector), look up the target there and run `branch <head> against <target>`.
+     as a GitHub, GitLab or Azure DevOps connector), look up the target there and run `branch <head> against <target>`.
    - If it fails, report the `failed_step` and `message` (for example: gh missing for PR reviews,
      unknown base branch) and stop.
-   - If `.seneed/config.yaml` is missing (see `limitations`), say that defaults were used and
-     suggest `/seneed:init` once, at the end.
+   - If `setup.status` is not `approved`, say once, at the end, which checks could not run (`setup.not_checked`) and what to do:
+     the last entry about it in `limitations` has both. Never call such a review complete.
 
 3. **AI phase**: if `ai_review.status` is `pending`, Read
    `${CLAUDE_PLUGIN_ROOT}/modules/review/workflows/ai-review.md` and follow it exactly.

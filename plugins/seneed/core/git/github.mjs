@@ -79,8 +79,12 @@ export function fetchPullRequest(cwd, number, { runner } = {}) {
 export function ensureCommits(cwd, pr, remote = 'origin') {
   const fetched = [];
   if (!revParse(cwd, pr.head_sha)) {
-    runGit(cwd, ['fetch', '--no-tags', '--quiet', remote, `pull/${pr.number}/head`]);
-    fetched.push(`pull/${pr.number}/head`);
+    // GitHub has the source as "head". Azure DevOps has only the test merge, or the branch itself when there are conflicts.
+    const refs = pr.files === null ? [`pull/${pr.number}/merge`, `refs/heads/${pr.head_ref}`] : [`pull/${pr.number}/head`];
+    for (const ref of refs) {
+      if (runGit(cwd, ['fetch', '--no-tags', '--quiet', remote, ref], { allowFail: refs.length > 1 }) !== null) fetched.push(ref);
+      if (revParse(cwd, pr.head_sha)) break;
+    }
   }
   if (!revParse(cwd, pr.base_sha)) {
     runGit(cwd, ['fetch', '--no-tags', '--quiet', remote, pr.base_ref]);

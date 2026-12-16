@@ -12,12 +12,12 @@ import { selectAgents } from '../../plugins/seneed/modules/review/agents.mjs';
 const IOS = path.join(FIXTURES, 'ios_modern');
 const CLIENT = 'Packages/Networking/Sources/Networking/APIClient.swift';
 const reviewers = (r) => r.json.ai_review.agents_planned.filter((a) => a.brief);
-const finding = (over) => ({ kind: 'defect', category: 'security', severity: 'high', confidence: 'high', title: 'Token is printed', description: 'd', file: CLIENT, line: 1, evidence: 'func leak(token: String) { print(token) }', ...over });
+const finding = (over) => ({ kind: 'defect', category: 'security', severity: 'high', confidence: 'high', title: 'Token is printed', description: 'd', file: CLIENT, line: 1, evidence: 'func leak(token: String) { save(token) }', ...over });
 
 /** A branch that changes the client, adds files nobody can read, and deletes one. */
 function branch(dir, root = dir) {
   git(root, 'checkout', '-q', '-b', 'feature/x');
-  write(dir, CLIENT, `${read(dir, CLIENT)}\nfunc leak(token: String) { print(token) }\nlet apiKey = "sk9f8a7b6c5d4e3f2a1b"\n`);
+  write(dir, CLIENT, `${read(dir, CLIENT)}\nfunc leak(token: String) { save(token) }\nlet apiKey = "sk9f8a7b6c5d4e3f2a1b"\n`);
   write(dir, 'Store/New file.swift', 'struct New {}\n');
   write(dir, 'Package.resolved', '{"pins": []}\n');
   fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.from([137, 80, 78, 71, 0, 1, 2]));
@@ -120,7 +120,7 @@ test('agent names with or without the prefix complete the review, and wrong line
     assert.equal(m.json.ai_review.status, 'completed', JSON.stringify(m.json.ai_review));
     assert.equal(m.json.merge.second_check, null, 'a sure, small finding needs no second check');
     const f = latestReview(dir).findings.find((x) => x.source === 'ai');
-    assert.equal(read(dir, CLIENT).split('\n')[f.line - 1], 'func leak(token: String) { print(token) }');
+    assert.equal(read(dir, CLIENT).split('\n')[f.line - 1], 'func leak(token: String) { save(token) }');
     assert.equal(f.agent, 'seneed:code-reviewer');
     assert.equal(f.kind, 'defect', 'a wrong line does not make a proven finding unverified');
   } finally {

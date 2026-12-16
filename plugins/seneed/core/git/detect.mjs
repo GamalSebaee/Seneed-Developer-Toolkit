@@ -2,6 +2,7 @@
 // with the closest base. The branch that is checked out never decides the base. Reads only: no checkout, no merge.
 import { currentBranch, hasHead, remoteUrl, repoRoot, revParse, runGit } from './git.mjs';
 import { listOpenPullRequests } from './github.mjs';
+import { AZURE_HINT, isAzure, listAzurePullRequests } from './azure.mjs';
 
 /** Branches that others are merged into. */
 const BASE_NAME = /^(main|master|trunk|dev|develop|development|stage|staging|uat|qa|prod|production|release|releases?\/.+|support\/.+)$/i;
@@ -96,10 +97,11 @@ export function detectReviewTarget(projectRoot, { config, prRunner } = {}) {
 
   let prs = null;
   if (hasRemote) {
+    const azure = isAzure(cwd, remote);
     try {
-      prs = listOpenPullRequests(cwd, { runner: prRunner });
+      prs = azure ? listAzurePullRequests(cwd, { runner: prRunner, remote }) : listOpenPullRequests(cwd, { runner: prRunner });
     } catch (e) {
-      notes.push(`Open pull requests could not be read (${e.message.split(/\.\s|\n/)[0]}), so the target branch was detected from git. With the GitHub CLI (gh), installed and signed in, Seneed uses the pull request's real target.`);
+      notes.push(`Open pull requests could not be read (${e.message.split(/\.\s|\n/)[0]}), so the target branch was detected from git. ${azure ? AZURE_HINT : "With the GitHub CLI (gh), installed and signed in, Seneed uses the pull request's real target."}`);
     }
   }
 

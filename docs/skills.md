@@ -235,7 +235,7 @@ the time in its name. To answer in advance, add `--replace` or `--new-version`. 
 | `/seneed:review branch develop` | Your branch compared with `develop` |
 | `/seneed:review branch feature/login against develop` | Another branch, without switching to it |
 | `/seneed:review compare v1.4 v1.5` | Any two branches, tags or commits |
-| `/seneed:review pr 125` | A pull request. A link, or a GitLab merge request, works too |
+| `/seneed:review pr 125` | A pull request on GitHub or Azure DevOps. A link, or a GitLab merge request, works too |
 | `/seneed:review commit a1b2c3d` | One commit |
 | `/seneed:review last 3` | Your last three commits |
 | `/seneed:review since v1.4` | Everything since a tag |

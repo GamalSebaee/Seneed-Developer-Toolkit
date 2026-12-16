@@ -92,6 +92,15 @@
         "properties": { "file": { "type": "string" }, "status": { "type": "string" }, "note": { "type": "string" } }
       }
     },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "If the project has approved rules, and which rules could not be checked without them.",
+      "properties": {
+        "status": { "type": "string", "enum": ["approved", "proposed", "missing", "not_in_base"] },
+        "not_checked": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "executed_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
     "skipped_checks": { "type": "array", "items": { "$ref": "#/definitions/check" } },
     "ai_review": {

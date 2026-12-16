@@ -29,7 +29,8 @@ Open `.seneed/standards.yaml`, correct anything that is not how your team works,
 /seneed:config approve
 ```
 
-Until you approve, reviews apply only toolkit and pack defaults and say so in their limitations.
+Until you approve, reviews apply only toolkit and pack defaults and say so in their limitations,
+with the checks that could not run.
 Commit `.seneed/config.yaml`, `.seneed/standards.yaml` and `.seneed/context/`.
 
 ## 3. Review changes

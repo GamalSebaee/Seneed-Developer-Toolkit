@@ -55,7 +55,7 @@ Scopes (one at most):
 | `compare <a> <b>`, `<a>..<b>` | what `<b>` has that `<a>` does not: branches, tags or commits. Without `<b>`: `HEAD` | merge base |
 | `commit <id>` | one commit | its first parent |
 | `last <n>`, `since <ref>` | the last `<n>` commits; everything since a tag, branch or commit | `HEAD~<n>`; merge base |
-| `pr <n or link> [against <base>]` | GitHub PR via `gh`. Without `gh`, or for a GitLab merge request, its commits are fetched and compared with `<base>` or the project's base branch. Fetches write FETCH_HEAD only | merge base; standards from PR base |
+| `pr <n or link> [against <base>]` | GitHub PR via `gh`, [Azure DevOps](azure-devops.md) PR via `az` or from its commits. Without `gh`, or for a GitLab merge request, its commits are fetched and compared with `<base>` or the project's base branch. Fetches write FETCH_HEAD only | merge base; standards from PR base |
 | `feature <name>` | all files of a feature from the index | none |
 | `file <path>` / `dir <path>` | one file / directory | none |
 | `all` | the whole project | none |

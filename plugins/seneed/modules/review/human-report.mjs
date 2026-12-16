@@ -1,5 +1,6 @@
 // The review report for people: a decision, a short summary, every issue with why it matters and how to
 // solve it, what to discuss, and what to do next. The full report (report.mjs) keeps every technical detail.
+import { SETUP_STEPS } from './setup-note.mjs';
 import path from 'node:path';
 
 const MAX_ITEMS = 30;
@@ -180,6 +181,8 @@ export function renderHumanReport(r, { fullReport, benignSkip }) {
   if (r.recommendation === 'incomplete' && r.summary.files_in_scope) steps.push('**Finish the review:** see what was not checked below.');
   if (must.length) steps.push('**Review again** after the fixes.');
   if (!steps.length && r.summary.files_in_scope) steps.push(merge ? 'Nothing has to change. Read the code once yourself, then approve it.' : 'Nothing has to change.');
+  const setup = SETUP_STEPS[r.setup?.status];
+  if (setup) steps.push(`**Once for this project, so that more is checked next time:** ${setup}`);
   if (steps.length) out.push('## ✅ Final recommendation', '', ...steps.map((s, i) => `${i + 1}. ${s}`), '');
 
   // 7. Never look more complete than it is

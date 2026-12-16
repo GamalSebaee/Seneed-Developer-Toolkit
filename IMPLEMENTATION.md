@@ -39,7 +39,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
   fingerprint, toolkit and adapter versions), incremental updates, staleness, full-scan fallback
 - Review scopes: auto (open pull request or branch, with its target), local, staged, branch (merge base), PR (gh metadata, fetch to FETCH_HEAD, base
   standards), feature, file, dir, all; rename detection including moves without `git mv`
-- 17 deterministic checkers, 70 rules (common 7, mobile shared 1, Flutter 17, Android 21, iOS 17, Node.js 7;
+- 17 deterministic checkers, 76 rules (common 7, mobile shared 1, Flutter 17, Android 21, iOS 23, Node.js 7;
   some AI-assisted)
 - Static tools: dart format (check), dart analyze, ktlint, SwiftLint; missing tools reported as skipped
 - Reports: JSON (schema-validated) and Markdown; introduced vs pre-existing; standards changes;
@@ -62,7 +62,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 176 automated tests (unit 36, integration 130, regression 10), a deterministic review
+- Tests: 183 automated tests (unit 36, integration 137, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -118,6 +118,8 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
   been run end to end through the CLI. Loading it in an interactive Claude Code session
   (`--plugin-dir`) and installing it from a GitHub marketplace still need a manual check: the
   automated headless attempt could not authenticate on the build machine.
+- Azure DevOps: the pull request reader is tested with recorded answers of `az` and with a local repository, and the pipeline step
+  with a local repository. Neither has run against a live Azure DevOps project.
 - PR review requires `gh`; it is mocked in tests and has not been run against a live GitHub PR.
 - Dart, Kotlin and Swift parsing uses comment/string-aware scanners, not full parsers. Unusual
   syntax (macros, very complex generics) may be misclassified.
@@ -137,7 +139,7 @@ Run on Windows 11, Node 24.19, git 2.52:
 
 ```
 npm test                                  155 tests, 155 pass, 0 fail
-node plugins/seneed/scripts/seneed.mjs selftest     ok: 3 packs, 4 technologies, 70 rules, 17 checkers
+node plugins/seneed/scripts/seneed.mjs selftest     ok: 3 packs, 4 technologies, 76 rules, 17 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed
 claude plugin validate .                  passed (marketplace)

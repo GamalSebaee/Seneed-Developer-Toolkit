@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIXTURES, tempProject, cleanup, cli, write, read, commitAll, latestReview } from '../helpers.mjs';
+import { FIXTURES, tempProject, cleanup, cli, write, read, git, commitAll, latestReview } from '../helpers.mjs';
 
 const json = (dir, f) => JSON.parse(read(dir, `.seneed/index/${f}.json`));
 const endpoints = (dir) => json(dir, 'api').endpoints;
@@ -319,3 +319,133 @@ test('docs: native feature documents connect files that use each other without i
     }
   }
 });
+
+test('ios: checks that work without init find crashes, leaks, lost errors and secrets in logs', () => {
+  const dir = tempProject(path.join(FIXTURES, 'ios_modern'));
+  try {
+    write(dir, 'Store/Bad.swift', `import Combine
+import SwiftUI
+protocol BadDelegate: AnyObject {}
+final class Bad: ObservableObject {
+    var delegate: BadDelegate?
+    private var bag = Set<AnyCancellable>()
+    let lock = DispatchSemaphore(value: 0)
+    func load(id: String, json: Any, token: String) {
+        let data = try! JSONEncoder().encode(id)
+        let name = json as! String
+        let url = URL(string: "https://api.acme.test/orders/\\(id)")!
+        let other = URL(string: base + id)!
+        let plain = URL(string: "http://api.example.com")
+        subject.sink { value in self.name = value }.store(in: &bag)
+        subject.assign(to: \\.name, on: self).store(in: &bag)
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in tick() }
+        NotificationCenter.default.addObserver(forName: .saved, object: nil, queue: nil) { _ in tick() }
+        do { try save() } catch { }
+        do { try save() } catch {
+        }
+        print(token)
+        print("token: \\(session.accessToken)")
+        Task { await run(); lock.signal() }
+        lock.wait()
+        Thread.sleep(forTimeInterval: 1)
+        done(.useCredential, URLCredential(trust: trust))
+    }
+}
+struct BadView: View {
+    @ObservedObject var model = Bad()
+    var body: some View { Text("a") }
+}
+`);
+    write(dir, 'Store/Good.swift', `import Combine
+import SwiftUI
+// try! as! print(token) catch { }
+final class Good: ObservableObject {
+    weak var delegate: BadDelegate?
+    var dataSource: UITableViewDiffableDataSource<Int, Int>?
+    private var bag = Set<AnyCancellable>()
+    private var timer: Timer?
+    let pattern = try! NSRegularExpression(pattern: "[a-z]+")
+    let home = URL(string: "https://acme.test")!
+    let local = URL(string: "http://localhost:8080")
+    func load(token: String?) throws {
+        let cell = table.dequeueReusableCell(withIdentifier: "a", for: index(of: 1)) as! OrderCell
+        let key = item as! SecKey
+        let app = UIApplication.shared.delegate as! AppDelegate
+        let screen = storyboard.instantiateViewController(withIdentifier: "a") as! OrderController
+        let note = json["note"] as! String?
+        let text = "try! x as! String print(token)"
+        subject.sink { [weak self] value in self?.name = value }.store(in: &bag)
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        timer?.invalidate()
+        do { try save() } catch {
+            // Optional cache: a miss is fine.
+        }
+        do { try save() } catch { log(error) }
+        print("Wrong email or password")
+        print("has token: \\(token != nil)")
+        print(tokenCount, token?.isEmpty)
+        #if DEBUG
+        print(token)
+        #endif
+        guard SecTrustEvaluateWithError(trust, nil) else { return }
+        done(.useCredential, URLCredential(trust: trust))
+    }
+}
+protocol Source { var delegate: BadDelegate? { get set } }
+struct GoodView: View {
+    @StateObject private var model = Good()
+    @ObservedObject var shared: Good
+    var body: some View { Text("a") }
+}
+`);
+    const { findings } = review(dir);
+    const count = {};
+    for (const f of findings.filter((x) => x.file === 'Store/Bad.swift')) count[f.rule_id] = (count[f.rule_id] ?? 0) + 1;
+    assert.deepEqual(count, { 'IOS-SAFETY-001': 4, 'IOS-MEMORY-002': 5, 'IOS-ERROR-001': 2, 'IOS-SEC-002': 4, 'IOS-CONCURRENCY-003': 2, 'IOS-SWIFTUI-002': 1 });
+    assert.deepEqual(findings.filter((x) => x.file === 'Store/Good.swift').map((f) => `${f.rule_id}:${f.line}`), []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('without approved rules a review says what it could not check, and what to do', () => {
+  const dir = tempProject(path.join(FIXTURES, 'ios_modern'));
+  try {
+    const run = () => {
+      const r = cli(dir, ['review', 'branch', 'develop', '--deterministic-only']);
+      return { ...r.json, report: latestReview(dir), people: read(dir, r.json.reports.human) };
+    };
+    cli(dir, ['init']);
+    fs.renameSync(path.join(dir, '.seneed'), path.join(dir, 'kept'));
+    write(dir, '.git/info/exclude', 'kept\n');
+    fs.appendFileSync(path.join(dir, 'Store/Theme.swift'), '\nlet changed = 1\n');
+    commitAll(dir);
+    write(dir, 'Store/Extra.swift', 'struct Extra {}\n');
+    cli(dir, ['review', 'local', '--deterministic-only']);
+    const local = latestReview(dir);
+    assert.equal(local.setup.status, 'missing');
+    for (const n of ['Required component suffix', 'Component placement', 'Forbidden layer dependency']) assert.ok(local.setup.not_checked.includes(n), n);
+    assert.ok(!local.executed_checks.some((c) => c.id === 'IOS-ARCH-001'), 'a rule with nothing to compare with did not pass');
+    assert.ok(local.executed_checks.some((c) => c.id === 'IOS-NAMING-001'), 'rules with a default still run');
+    assert.equal(local.limitations.filter((l) => /seneed:init/.test(l)).length, 1);
+    assert.match(local.limitations.join('\n'), /Not checked: .*Forbidden layer dependency.*Business rules\. Run \/seneed:init/);
+    assert.ok(!local.skipped_checks.some((c) => c.id === 'IOS-ARCH-001' && c.reason !== 'No approved standard to compare with yet.'));
+
+    git(dir, 'checkout', '-q', '-b', 'feature/x');
+    fs.rmSync(path.join(dir, '.seneed'), { recursive: true, force: true });
+    fs.renameSync(path.join(dir, 'kept'), path.join(dir, '.seneed'));
+    assert.equal(latestReviewSetup(dir), 'proposed');
+    cli(dir, ['config', 'approve', '--by', 'Lead']);
+    commitAll(dir);
+    const r = run();
+    assert.equal(r.setup.status, 'not_in_base');
+    assert.match(r.people, /Once for this project.*Merge the \.seneed folder into the base branch first/);
+    git(dir, 'checkout', '-q', 'develop');
+    git(dir, 'merge', '-q', 'feature/x');
+    assert.equal(latestReviewSetup(dir), 'approved');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+const latestReviewSetup = (dir) => cli(dir, ['review', 'local', 'style', '--deterministic-only', '--new-version']).json.setup.status;

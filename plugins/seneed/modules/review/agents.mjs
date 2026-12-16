@@ -12,7 +12,7 @@ const MAX_FILES_ONE_REVIEWER = 80;
 const MAX_CHARS_PER_AGENT = 180_000;
 const NETWORK_HINT = /(api|remote|network|client|http|dio|retrofit|service|datasource|data_source|endpoint|graphql)/i;
 
-function businessDocumented(projectRoot) {
+export function businessDocumented(projectRoot) {
   const p = path.join(projectRoot, KNOWLEDGE_DIR, 'context', 'business.md');
   const featuresDir = path.join(projectRoot, KNOWLEDGE_DIR, 'context', 'features');
   const hasBusiness = fs.existsSync(p) && !/Status: \*\*not provided\*\*/.test(fs.readFileSync(p, 'utf8'));

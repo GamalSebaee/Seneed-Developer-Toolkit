@@ -17,6 +17,7 @@ Arguments: at most one scope, then any number of filters.
 | `commit <id>` | `git diff -M "<id>^" <id>` | `git show "<id>:<path>"` |
 | `last <n>`, `since <tag>` | `git diff -M HEAD~<n> HEAD`, or `git diff -M <tag> HEAD` | `git show "HEAD:<path>"` |
 | `pr <number>` | `gh pr view <number> --json title,baseRefOid,headRefOid`, `git fetch origin "pull/<number>/head"`, then as for `branch` with those two commits | `git show "<head>:<path>"` |
+| `pr <number>` on Azure DevOps (the remote has `dev.azure.com`, `visualstudio.com` or `/_git/`) | `git fetch origin "pull/<number>/merge"`. The target is `FETCH_HEAD^1` and the source is `FETCH_HEAD^2`: note both ids, then as for `branch` with those two commits | `git show "<source>:<path>"` |
 | `feature <name>` | all files of that feature's folder | Read |
 | `file <path>`, `dir <path>`, `all` | those files | Read |
 
@@ -32,8 +33,11 @@ Arguments: at most one scope, then any number of filters.
 
 - A deleted file and a new file with mostly the same content are a **rename**.
 - Leave out deleted files, files matching `review.ignore` in `.seneed/config.yaml`, and `.seneed/`.
-- More than 60 files: say so, and ask whether to narrow the scope. Never skip files silently.
-- `pr` needs the GitHub CLI. If `gh` is missing, say so and suggest `branch <base>`.
+- More than 25 files and no filter: say how many, and that a smaller review finds more and uses fewer tokens. Offer one
+  feature (`feature <name>`), one folder (`dir <path>`) or one subject (`style`, `security`). Review everything if the
+  developer wants that. Never skip files silently.
+- Read each file once, and several in one step. Do not start other agents.
+- On GitHub, `pr` needs the GitHub CLI. If `gh` is missing, say so and suggest `branch <base>`.
 
 ## 2. Load the rules
 
@@ -100,6 +104,19 @@ Write a table with one row per changed file and one column per check below, and 
     texts in widgets, and every text of the main language exists in the others.
 
 For Android and iOS, also apply the other rules in their rule files.
+
+**Swift files:** search all changed ones with Grep for the words in the table, then read each match. A match is only a
+possible problem (a risk) until the code around it confirms it. Leave out tests, comments and text inside strings.
+
+| Rule | Search for | It is fine when |
+|---|---|---|
+| `IOS-SAFETY-001` | `try!` · `as!` · `URL(string:` followed by `)!` | `try!` makes a fixed `NSRegularExpression`; `as!` follows `dequeueReusable…`, `instantiate…`, `layer` or `shared.delegate`, or names a `Sec…`, `CF…` or `CG…` type; the address is a fixed text |
+| `IOS-MEMORY-002` | `var delegate` · `.sink` · `.assign(to:` with `on: self` · `repeats: true` · `addObserver(forName:` · `forKeyPath:` | the delegate is `weak`, or it is in a protocol or struct; the closure starts with `[weak self]`; the file has `invalidate()` or `removeObserver` |
+| `IOS-ERROR-001` | `catch` with an empty block | a comment in the block says why |
+| `IOS-SEC-002` | `print(`, `NSLog(` or `os_log(` with a token, password or secret · `URLCredential(trust:` · `URL(string: "http://` | it is inside `#if DEBUG`; the file calls `SecTrustEvaluate…`; the address is local |
+| `IOS-CONCURRENCY-001`, `-003` | `DispatchQueue.main.sync` · `.wait()` in a file with `DispatchSemaphore` and `await` or `Task` · `Thread.sleep` | |
+| `IOS-SWIFTUI-002` | `@ObservedObject` whose value is created on the same line | the value is shared or passed in |
+| `IOS-SEC-001` | `NSAllowsArbitraryLoads` · `UserDefaults` or `@AppStorage` with a token or password · `kSecAttrAccessibleAlways` | |
 
 ## 4. Deeper review
 

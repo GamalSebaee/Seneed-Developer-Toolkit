@@ -59,7 +59,7 @@ export const COMMANDS = {
       auto: { summary: 'Finds what to review: the open pull request and its target, or your branch and its closest base (default).', args: [] },
       local: { summary: 'Staged, unstaged and relevant untracked changes.', args: [] },
       staged: { summary: 'Only staged changes.', args: [] },
-      pr: { summary: 'A pull request (GitHub) or merge request (GitLab), by number or link: review pr 125', args: ['number'] },
+      pr: { summary: 'A pull request (GitHub, Azure DevOps) or merge request (GitLab), by number or link: review pr 125', args: ['number'] },
       branch: { summary: 'Your branch against a base (branch develop), or any branch against any base (branch feature/login against develop).', args: ['base'] },
       compare: { summary: 'Any two branches, tags or commits: review compare develop feature/login, or develop..feature/login', args: ['from'] },
       commit: { summary: 'One commit: review commit a1b2c3d', args: ['commit'] },
@@ -242,7 +242,7 @@ function splitFlags(tokens) {
 }
 
 const JOINERS = new Set(['against', 'vs', 'versus', 'with', 'into', 'to', 'onto', 'and']);
-const PR_LINK = /^https?:\/\/\S+?\/(?:pull|pulls|merge_requests|pull-requests)\/(\d+)(?:[/?#]\S*)?$/i;
+const PR_LINK = /^https?:\/\/\S+?\/(?:pull|pulls|merge_requests|pull-requests|pullrequest)\/(\d+)(?:[/?#]\S*)?$/i;
 
 /** Natural forms become scopes: #125, a pull request link, develop..feature, mr 12 */
 function expandReview(tokens) {

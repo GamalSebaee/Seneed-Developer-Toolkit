@@ -11,18 +11,19 @@ import fs from 'node:fs';
 import { resolveChangeSet } from '../../core/git/changes.mjs';
 import { detectReviewTarget, closestBase } from '../../core/git/detect.mjs';
 import { currentBranch, runGit, lsTree, repoRoot, hasHead, repoPrefix } from '../../core/git/git.mjs';
+import { SETUP_STEPS } from './setup-note.mjs';
 import { makeProjectContext, detectComponents, componentFor } from '../../core/project/project.mjs';
-import { loadConfig, loadStandards, fsReader, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
+import { loadConfig, loadStandards, fsReader, getPath, CONFIG_PATH, STANDARDS_PATH } from '../../core/configuration/config.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
 import { SENSITIVE_FILE_GLOBS, redact } from '../../core/utilities/redact.mjs';
 import { SEVERITY_RANK, severityAtLeast, KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
 import { COMMANDS } from '../../core/registry/commands.mjs';
 import { loadFeatures, indexStatus } from '../project-intelligence/scan.mjs';
-import { selectAgents } from './agents.mjs';
+import { businessDocumented, selectAgents } from './agents.mjs';
 import { MAX_FILE_CHARS, collectDiffs, readableFiles, writeMaterial } from './material.mjs';
 import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
 import { canAsk, existingReportChoice } from '../../core/project/dated.mjs';
-import { finalizeReport, writeReport } from './report.mjs';
+import { NO_STANDARD, finalizeReport, writeReport } from './report.mjs';
 import { reportFolder, todaysReview, newReviewId, reportPaths } from './report-store.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
 import { writeInside } from '../../core/utilities/fs.mjs';
@@ -222,6 +223,13 @@ function chooseReviewId(projectRoot, changeSet, flags) {
   return { choice: existingReportChoice({ message: `You already reviewed ${folder} today. Replace that report, or keep it and make a new version?`, file, replaceDetail: `Overwrites ${path.posix.basename(file)}, with its .md and .json.` }) };
 }
 
+/** What a review without approved rules leaves out, and what to do about it. */
+function setupNote({ status, not_checked: names }, business) {
+  const why = { missing: 'Seneed is not set up in this project', proposed: 'The rules of this project are not approved yet', not_in_base: 'The rules of this project are not in the base branch yet, and a change is only checked with the rules of its base' }[status];
+  const gaps = [...names, ...(business ? [] : ['Business rules'])];
+  return `${why}. General checks ran.${gaps.length ? ` Not checked: ${gaps.join(', ')}.` : ''} ${SETUP_STEPS[status]}`;
+}
+
 /** Projects set up earlier have review.default_scope: local. Say so when that leaves commits of the branch out. */
 function leftOutByLocal(projectRoot, config) {
   const g = repoRoot(projectRoot);
@@ -247,7 +255,6 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     const c = loadConfig(fsReader(projectRoot));
     c.errors.forEach((e) => op.warn(e));
     detail(c.found ? CONFIG_PATH : 'not found, using defaults');
-    if (!c.found) limitations.push('No .seneed/config.yaml: toolkit defaults were used. Run /seneed:init.');
     return c;
   });
   let config = local.config;
@@ -315,7 +322,10 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   if (!components.length) limitations.push('No supported technology detected: only technology-independent checks ran.');
 
   const standards = loadStandards({ read: trusted ? changeSet.trustedRead : fsReader(projectRoot), registry, technologies: techs, config });
-  standards.warnings.forEach((w) => limitations.push(w));
+  // Missing and unapproved standards are explained with what they leave unchecked, once that is known.
+  const setup = { status: standards.projectStatus, not_checked: [] };
+  if (trusted && setup.status === 'missing' && fsReader(projectRoot)(STANDARDS_PATH) != null) setup.status = 'not_in_base';
+  standards.warnings.filter((w) => !w.includes(STANDARDS_PATH)).forEach((w) => limitations.push(w));
   standards.errors.forEach((e) => op.warn(e));
 
   // 5. Classify files in scope
@@ -372,6 +382,13 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
       const checker = registry.checkers.get(rule.check.type);
       if (!checker) {
         skipped.push({ ...check, status: 'error', reason: `No checker registered for type "${rule.check.type}".` });
+        continue;
+      }
+      // Without an approved standard there is nothing to compare with. That is not a check that passed.
+      const key = rule.check.standards_key;
+      if (key && setup.status !== 'approved' && !state.options.pattern && !techs.some((t) => (!rule.technology || rule.technology === t) && getPath(standards.forTechnology(t), key) !== undefined)) {
+        setup.not_checked.push(rule.name);
+        skipped.push({ ...check, status: 'skipped', reason: NO_STANDARD });
         continue;
       }
       const files = reviewable.filter((f) => ruleApplies(rule, f) && (rule.category === 'security' || !sensitive(f.path)) && !standards.exceptionFor(rule, f.path, state.mandatory));
@@ -455,6 +472,9 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     if (left.length && (plan.agents.length || !forAi.length)) plan.notes.push(`${left.length} file(s) were checked by the rules but not read by AI (${[...new Set(left.map((x) => x.reason))].join('; ')}): ${left.slice(0, 10).map((x) => x.path).join(', ')}${left.length > 10 ? ', ...' : ''}`);
   }
 
+  setup.not_checked = [...new Set(setup.not_checked)];
+  if (setup.status !== 'approved') limitations.push(setupNote(setup, businessDocumented(projectRoot)));
+
   const report = {
     schema_version: 1,
     review_id: target.id,
@@ -472,6 +492,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     findings: kept,
     baselined_findings: baselined.map(({ rule_id, category, severity, file, line, end_line, title }) => ({ rule_id, category, severity, file, line, end_line, title })),
     standards_changes: standardsChanges,
+    setup,
     executed_checks: executed,
     skipped_checks: skipped,
     ai_review: {

@@ -317,3 +317,194 @@ rules:
     check:
       type: missing_translations
     version: 1.0.0
+
+  - id: IOS-SAFETY-001
+    name: Code that can crash
+    description: Values from outside the app are not forced into a type or a result.
+    category: maintainability
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '\btry!(?!\s*(?:NSRegularExpression|Regex)\b)'
+          kind: 'risk'
+          title: 'try! crashes when the call fails'
+          description: 'Any error here closes the app, and the user loses what they were doing.'
+          fix: 'Use do and catch, or pass the error on with throws.'
+        # Needed or usual: reused cells, storyboard screens, the app delegate, the layer of a view, optional types, and Core
+        # Foundation types, where as? does not help.
+        - regex: '\bas!(?!\s*(?:(?:Sec|CF|CG|CV|CM|AX)[A-Z]\w*|\[?[\w.<>:, ]+\]?\?))'
+          unless_before: '(?:\b(?:dequeueReusable|instantiate)\w+\s*\([^()]*(?:\([^()]*\)[^()]*)*\)|\blayer|\bshared\.delegate)\s*$'
+          kind: 'risk'
+          title: 'as! crashes when the type is different'
+          description: 'A value of another type, for example after a change of the server, closes the app.'
+          fix: 'Use as? with guard let, and handle the other case.'
+        - regex: '\bURL\s*\(\s*string:\s*(?:"[^"\n]*\\\([^"\n]*"|[^"\s)#][^()"\n]*(?:\([^()"\n]*\)[^()"\n]*)*)\s*\)\s*!(?!=)'
+          strings: true
+          kind: 'risk'
+          title: 'Address built from a variable is unwrapped by force'
+          description: 'When the text is empty or has a character that is not allowed, the app crashes.'
+          fix: 'Use guard let, or build the address with URLComponents.'
+    version: 1.0.0
+
+  - id: IOS-MEMORY-002
+    name: Objects that are never released
+    description: Delegates are weak, stored closures do not keep their owner alive, and timers and observers are stopped.
+    category: performance
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '(?<![^\n])[ \t]*(?:(?:public|open|internal|private|fileprivate|final|@objc|@IBOutlet)(?:\(set\))?[ \t]+)*var[ \t]+delegate[ \t]*:[ \t]*\(?(?:any[ \t]+)?[\w.]+\)?\?[ \t]*(?=\r?\n|=|$|\{\s*(?:didSet|willSet)\b)'
+          only_if: '\bclass\s+\w+'
+          kind: 'risk'
+          title: 'The delegate is not weak'
+          description: 'When the delegate also owns this object, neither of them is ever released.'
+          fix: 'Declare it as weak var, and limit its protocol to AnyObject.'
+        - regex: '(?:\.sink\s*\{|\breceiveValue:\s*\{)(?!\s*\[)[^{}]*\bself\.[^{}]*\}\s*\)?\s*\.store\s*\(\s*in:\s*&'
+          only_if: '\bclass\s+\w+'
+          kind: 'risk'
+          title: 'The subscription keeps its owner alive'
+          description: 'The closure keeps self, and self keeps the subscription, so the object is never released.'
+          fix: 'Start the closure with [weak self].'
+        - regex: '\.assign\s*\(\s*to:\s*\\[^,()]+,\s*on:\s*self\s*\)'
+          only_if: '\bclass\s+\w+'
+          kind: 'risk'
+          title: 'assign(to:on:) keeps self alive'
+          description: 'When self stores this subscription, the object is never released.'
+          fix: 'Use assign(to: &$property), or sink with [weak self].'
+        - regex: '\bTimer\s*\.\s*(?:scheduledTimer)?\s*\([^{}]*?\brepeats:\s*true\b'
+          unless: '\.\s*invalidate\s*\('
+          kind: 'risk'
+          title: 'The repeating timer is never stopped'
+          description: 'It keeps running, and keeps its objects alive, after the screen is closed.'
+          fix: 'Keep the timer and call invalidate() when the screen disappears.'
+        - regex: '\.addObserver\s*\(\s*(?:forName:|[\w.]+\s*,\s*forKeyPath:)'
+          unless: '\bremoveObserver\b'
+          kind: 'risk'
+          title: 'The observer is never removed'
+          description: 'It keeps being called after its owner is gone.'
+          fix: 'Keep the returned token and call removeObserver, or use a publisher or an async sequence.'
+    version: 1.0.0
+
+  - id: IOS-ERROR-001
+    name: Errors that disappear
+    description: A caught error is handled, or a comment says why it can be ignored.
+    category: maintainability
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        # Comments are blanked to spaces, so a block with a comment does not match.
+        - regex: '\bcatch\b[^{}\n]*\{(?:[ \t]?|\r?\n[ \t]*)\}'
+          kind: 'risk'
+          title: 'The error is ignored'
+          description: 'Nobody learns that this failed: not the user, and not the team in its logs.'
+          fix: 'Show or log the error, or write in a comment why it can be ignored.'
+    version: 1.0.0
+
+  - id: IOS-SEC-002
+    name: Secrets in logs and unchecked servers
+    description: Tokens and passwords are not printed, and every server certificate is checked.
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '\b(?:print|debugPrint|dump|NSLog|os_log)\s*\((?:[^()\n]*,)?\s*(?:\w+[?!]?\.)*\w*(?:[tT]oken|[pP]assword|[pP]asscode|[sS]ecret|[cC]redentials?)\b(?!\s*[!=]=|[?!]?\.|\s*\()'
+          unless_before: '#if\s+DEBUG\b(?![\s\S]*#endif)'
+          kind: 'risk'
+          title: 'A secret is written to the log'
+          description: 'Logs can be read on the device and end up in crash reports.'
+          fix: 'Remove it. If you need to know that the value exists, log only that.'
+        - regex: '\b(?:print|debugPrint|dump|NSLog|os_log)\s*\([^\n]*\\\(\s*(?:\w+[?!]?\.)*\w*(?:[tT]oken|[pP]assword|[pP]asscode|[sS]ecret|[cC]redentials?)\b(?!\s*[!=]=|[?!]?\.|\s*\()'
+          strings: true
+          unless_before: '#if\s+DEBUG\b(?![\s\S]*#endif)'
+          kind: 'risk'
+          title: 'A secret is written to the log'
+          description: 'Logs can be read on the device and end up in crash reports.'
+          fix: 'Remove it. If you need to know that the value exists, log only that.'
+        - regex: '\bURLCredential\s*\(\s*trust:'
+          unless: '\bSecTrust(?:Evaluate|CopyCertificateChain|GetCertificateAtIndex|CopyKey)'
+          kind: 'risk'
+          title: 'The server certificate is accepted without a check'
+          description: 'Someone on the same network can pretend to be the server and read everything.'
+          fix: 'Use performDefaultHandling, or check the certificate with SecTrustEvaluateWithError first.'
+        - regex: '\bURL\s*\(\s*string:\s*"http://(?!localhost\b|127\.|10\.|192\.168\.|[\w.-]+\.(?:local|test)\b)'
+          strings: true
+          kind: 'risk'
+          title: 'The address is not encrypted'
+          description: 'Others on the network can read and change what is sent.'
+          fix: 'Use https.'
+    version: 1.0.0
+
+  - id: IOS-CONCURRENCY-003
+    name: Threads that wait
+    description: Code does not stop a thread to wait for other work.
+    category: performance
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '\.\s*wait\s*\(\s*\)'
+          only_if: '\bDispatchSemaphore\b[\s\S]*\b(?:await|Task)\b|\b(?:await|Task)\b[\s\S]*\bDispatchSemaphore\b'
+          kind: 'risk'
+          title: 'A semaphore waits for asynchronous work'
+          description: 'Swift concurrency has few threads. Blocking one can stop the app completely.'
+          fix: 'Make the function async and use await.'
+        - regex: '\bThread\s*\.\s*sleep\b'
+          kind: 'risk'
+          title: 'Thread.sleep blocks a thread'
+          description: 'On the main thread the app does not react during this time.'
+          fix: 'Use try await Task.sleep(for:).'
+    version: 1.0.0
+
+  - id: IOS-SWIFTUI-002
+    name: Model created again with every update
+    description: A view that creates its own model keeps it with StateObject.
+    category: performance
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '@ObservedObject\s+(?:(?:private|fileprivate|internal|public)\s+)?var\s+\w+(?:\s*:\s*[\w.<>]+)?\s*=\s*[A-Z][\w.]*\s*\('
+          title: '@ObservedObject with a new model'
+          description: 'SwiftUI can create the view again at any time. The model is then new, and its state is lost.'
+          fix: 'Use @StateObject for a model that the view creates.'
+    version: 1.0.0

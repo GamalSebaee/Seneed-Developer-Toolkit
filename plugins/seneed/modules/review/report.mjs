@@ -6,7 +6,9 @@ import { reportPaths, removeOldCopies } from './report-store.mjs';
 import { renderHumanReport } from './human-report.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 
-const BENIGN_SKIP = /(disabled|not requested|No .+ in scope|dry run)/i;
+/** Why a rule did not run before the team approved its standards. Listed once for all of them, in the limitations. */
+export const NO_STANDARD = 'No approved standard to compare with yet.';
+const BENIGN_SKIP = /(disabled|not requested|No .+ in scope|dry run|No approved standard)/i;
 
 export function computeSummary(report) {
   const s = { ...report.summary, critical: 0, high: 0, medium: 0, low: 0, info: 0, introduced: 0, pre_existing: 0 };

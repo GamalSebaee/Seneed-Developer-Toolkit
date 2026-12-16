@@ -1,0 +1,49 @@
+# Seneed DevKit: fixed checks on every pull request in Azure DevOps. No AI, no tokens, no secrets, and no project code runs.
+# 1. Copy this file into your repository, for example as azure-pipelines/seneed-pr-review.yml.
+# 2. Pipelines > New pipeline > Azure Repos Git > your repository > Existing Azure Pipelines YAML file.
+# 3. Project settings > Repositories > your repository > Policies > your target branch > Build validation > add the pipeline.
+#    Azure Repos starts it for pull requests only with this policy: "pr:" in the file has no effect there.
+trigger: none
+
+variables:
+  # A tag or a commit keeps every run the same. A branch gives you the newest rules.
+  seneedVersion: main
+  # The lowest severity that fails the run: critical, high, medium, low, or none.
+  seneedFailOn: high
+  # The folder of the app, when it is not the top of the repository.
+  seneedWorkingDirectory: .
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0 # the common commit with the target branch is needed
+
+  - task: UseNode@1
+    inputs:
+      version: 22.x
+
+  - script: |
+      git init --quiet "$SENEED_HOME"
+      git -C "$SENEED_HOME" fetch --quiet --depth 1 https://github.com/GamalSebaee/Seneed-Developer-Toolkit.git "$SENEED_VERSION"
+      git -C "$SENEED_HOME" checkout --quiet FETCH_HEAD
+    displayName: Get Seneed
+    env:
+      SENEED_HOME: $(Agent.TempDirectory)/seneed
+      SENEED_VERSION: $(seneedVersion)
+
+  # The rules come from the target branch, so a pull request cannot relax the rules it is checked against.
+  - script: node "$SENEED_HOME/integrations/azure-devops/review.mjs"
+    displayName: Seneed review
+    env:
+      SENEED_HOME: $(Agent.TempDirectory)/seneed
+      SENEED_FAIL_ON: $(seneedFailOn)
+      SENEED_WORKING_DIRECTORY: $(seneedWorkingDirectory)
+      # SENEED_FILTERS: security architecture
+
+  - publish: $(Build.SourcesDirectory)/$(seneedWorkingDirectory)/.seneed/reports/reviews
+    artifact: seneed-review-$(System.JobAttempt)
+    displayName: Save the report
+    condition: succeededOrFailed()
+    continueOnError: true

@@ -17,7 +17,7 @@ In basic mode, your AI agent does Seneed's work by itself. It follows written in
 | Extract the UI (`ui`) and plan features (`plan`) | ✅ | ❌ |
 | Hide known problems (`config baseline`) | ✅ | ❌ |
 | Check every commit (`setup hooks`) | ✅ | ❌ |
-| Check pull requests on GitHub | ✅ | ✅ GitHub's computers have Node.js |
+| Check pull requests on GitHub or Azure DevOps | ✅ | ✅ [Their computers have Node.js](azure-devops.md) |
 
 You still need **git**, and the GitHub CLI if you review pull requests by number.
 
@@ -58,6 +58,9 @@ The agent counts how your files are named and organized, then writes the rules i
 | `/seneed:review pr 125` | *"Review pull request 125 with Seneed"* | A pull request |
 | `/seneed:review feature orders` | *"Review the orders feature with Seneed"* | One feature |
 | `/seneed:review style` | *"Check only naming and structure with Seneed"* | Names, folders and structure |
+
+**Keep each review small.** Without Seneed's program, the AI finds more and uses fewer tokens when you ask for one thing: one
+feature, one folder, or one subject such as *"Check only security in my changes with Seneed"*.
 
 The agent then:
 

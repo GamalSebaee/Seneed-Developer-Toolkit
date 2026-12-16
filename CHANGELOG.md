@@ -6,6 +6,14 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- Azure DevOps: `/seneed:review pr 242` or a link, with the Azure CLI or from the commits alone, and open pull requests found by
+  itself with the Azure CLI. A pipeline checks every pull request without AI. See `docs/azure-devops.md`.
+- Basic mode has exact search words for the iOS rules, can review Azure DevOps pull requests, and suggests smaller reviews.
+- iOS: six rules that need no setup and no AI. They find `try!`, `as!` and addresses unwrapped by force, delegates that are not weak,
+  subscriptions, timers and observers that are never released, ignored errors, secrets in logs, unchecked certificates,
+  `http` addresses, blocked threads, and `@ObservedObject` with a new model.
+- A review without approved rules says which checks could not run and what to do, also in the report for people. It also says
+  when the rules exist but are not in the base branch yet.
 - `/seneed:review --deep`: one AI specialist for each subject, as before. It uses several times more tokens than the new default.
 - A review says how many reviewers start and how much they read at least, before they start.
 - `seneed findings verify`, and `checks` in `seneed_review_submit`: the answers of the second check.
@@ -64,6 +72,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
 
 ### Fixed
+- Rules that need an approved standard were listed as passed when the project had none. They are now listed as skipped.
 - A review was "partially completed" when agents wrote their name without `seneed:`, and "completed" when only one part of a
   large review was merged.
 - In a project that is a subfolder of its repository, the git commands for AI reviewers did not work.
