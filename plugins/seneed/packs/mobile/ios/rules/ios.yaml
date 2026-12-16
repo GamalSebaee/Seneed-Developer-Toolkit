@@ -14,6 +14,7 @@ rules:
     configuration:
       pattern: PascalCase
       allow_plus_extension: true
+      ignore_files: ["**/main.swift", "**/main.m", "**/*-Bridging-Header.h", "**/*-Swift.h", "**/*-Prefix.pch"]
     examples:
       valid: [OrderViewModel.swift, "String+Validation.swift"]
       invalid: [order_view_model.swift]
@@ -44,6 +45,8 @@ rules:
       files: ["**/*.swift"]
     check:
       type: rename_consistency
+    configuration:
+      allow_plus_extension: true
     version: 1.0.0
 
   - id: IOS-MEMORY-001
@@ -56,4 +59,203 @@ rules:
       technologies: [ios]
       files: ["**/*.swift"]
     guidance: Check escaping closures and Combine sinks that capture self strongly while stored on self, delegates not declared weak, Task blocks updating UI off the MainActor, and AnyCancellable sets never cleared.
+    version: 1.0.0
+
+  - id: IOS-NAMING-004
+    name: Required component suffix
+    description: Files whose main type has a known role (view model, view controller, repository...) end with the approved suffix for that role.
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: role_suffix
+      standards_key: naming.suffixes
+    version: 1.0.0
+
+  - id: IOS-STRUCT-001
+    name: Component placement
+    description: Types live in the folders or modules approved for their role.
+    category: structure
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: role_placement
+      standards_key: structure.placement
+    version: 1.0.0
+
+  - id: IOS-ARCH-001
+    name: Forbidden layer dependency
+    description: Imports of frameworks and local modules respect the approved architecture dependency restrictions.
+    category: architecture
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: layer_dependency
+      standards_key: architecture
+    version: 1.0.0
+
+  - id: IOS-CONCURRENCY-001
+    name: Blocking the main thread
+    description: Code does not wait synchronously for the main queue.
+    category: performance
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '\bDispatchQueue\s*\.\s*main\s*\.\s*sync\b'
+          title: 'DispatchQueue.main.sync'
+          description: 'Called on the main thread this deadlocks the app, and elsewhere it blocks a thread.'
+          fix: 'Use await MainActor.run, or DispatchQueue.main.async.'
+    version: 1.0.0
+
+  - id: IOS-CONCURRENCY-002
+    name: Switched-off data race checks
+    description: Types and variables that opt out of data race checking explain how they are protected.
+    category: maintainability
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '@unchecked\s+Sendable\b'
+          kind: 'risk'
+          title: '@unchecked Sendable'
+          description: 'The compiler no longer checks this type for data races.'
+          fix: 'Use an actor, a Mutex or immutable values, or state in a comment which lock protects the type.'
+        - regex: '\bnonisolated\s*\(\s*unsafe\s*\)'
+          kind: 'risk'
+          title: 'nonisolated(unsafe)'
+          description: 'The compiler no longer checks this variable for data races.'
+          fix: 'Isolate it to an actor or protect it with a Mutex.'
+    version: 1.0.0
+
+  - id: IOS-PLATFORM-001
+    name: Removed and replaced platform APIs
+    description: Code does not use UIKit and SwiftUI APIs that current SDKs deprecated and that behave wrongly with several windows or scenes.
+    category: maintainability
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '(?<![\w.])UIWebView\b'
+          title: 'UIWebView is not accepted by the App Store'
+          description: 'Apple rejects apps that use UIWebView.'
+          fix: 'Use WKWebView, or WebView in SwiftUI from iOS 26.'
+        - regex: '\bUIApplication\s*\.\s*shared\s*\.\s*(?:keyWindow|windows|statusBarOrientation|statusBarFrame)\b'
+          title: 'Application-wide window access'
+          description: 'These properties are deprecated and wrong when the app has several scenes.'
+          fix: 'Use the window scene of the current view.'
+        - regex: '(?<![\w.])NavigationView\s*[{(]'
+          title: 'NavigationView is deprecated'
+          description: 'NavigationView is replaced from iOS 16.'
+          fix: 'Use NavigationStack or NavigationSplitView when the deployment target is iOS 16 or later.'
+        - regex: '\.\s*navigationBar(?:Title|Items)\s*\('
+          title: 'Deprecated navigation bar modifier'
+          description: 'These modifiers are deprecated.'
+          fix: 'Use navigationTitle and toolbar.'
+        - regex: '(?<![\w.])(?:UIAlertView|UIActionSheet|NSURLConnection)\b'
+          title: 'Class deprecated since iOS 9'
+          description: 'This class is kept only for very old code.'
+          fix: 'Use UIAlertController or URLSession.'
+    version: 1.0.0
+
+  - id: IOS-PLATFORM-002
+    name: Design compatibility key
+    description: The app does not depend on UIDesignRequiresCompatibility to keep its old appearance.
+    category: configuration
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.plist"]
+    check:
+      type: code_pattern
+    configuration:
+      patterns:
+        - regex: '<key>UIDesignRequiresCompatibility</key>\s*<true\s*/>'
+          title: 'UIDesignRequiresCompatibility stops working with the iOS 27 SDK'
+          description: 'The system ignores this key in apps built with the iOS 27 SDK or later, so they get the new design.'
+          fix: 'Check the screens with the current design, then remove the key.'
+    version: 1.0.0
+
+  - id: IOS-SEC-001
+    name: Unsafe transport and credential storage
+    description: The app does not switch off App Transport Security or keep credentials outside the Keychain.
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift", "**/*.plist"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/*Tests/**", "**/*Test/**", "**/Tests/**"]
+      patterns:
+        - regex: '<key>NSAllowsArbitraryLoads</key>\s*<true\s*/>'
+          kind: 'risk'
+          title: 'App Transport Security is switched off'
+          description: 'Unencrypted connections to every server are allowed.'
+          fix: 'Use HTTPS, or add an exception for one domain.'
+        - regex: '\.\s*set\s*\([^\n]*forKey:\s*"[^"\n]*(?:[tT]oken|[pP]assword|[sS]ecret|[cC]redential)[^"\n]*"|@AppStorage\s*\(\s*"[^"\n]*(?:[tT]oken|[pP]assword|[sS]ecret|[cC]redential)[^"\n]*"'
+          strings: true
+          only_if: 'UserDefaults|@AppStorage'
+          kind: 'risk'
+          title: 'Credential saved in UserDefaults'
+          description: 'UserDefaults is a plain file that is included in backups.'
+          fix: 'Save it in the Keychain with an accessibility class such as kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly.'
+        - regex: '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b'
+          title: 'Keychain item readable while the device is locked'
+          description: 'kSecAttrAccessibleAlways is deprecated and gives no protection at rest.'
+          fix: 'Use kSecAttrAccessibleWhenUnlocked or kSecAttrAccessibleAfterFirstUnlock.'
+    version: 1.0.0
+
+  - id: IOS-SWIFTUI-001
+    name: SwiftUI state ownership
+    description: Views own, pass and observe state with the property wrapper that fits the model.
+    category: performance
+    severity: medium
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift"]
+    guidance: 'With ObservableObject: the owner uses @StateObject and others @ObservedObject. With @Observable: the owner uses @State, others a plain property, @Bindable or @Environment(Type.self). Check for models created again in body or init, work in body that belongs in task, task(id:) without the value it depends on, unstable ForEach ids, and NavigationStack paths that hold whole models instead of ids.'
+    version: 1.0.0
+
+  - id: IOS-PLATFORM-003
+    name: Behavior of the SDK and Swift settings
+    description: The change works with the deployment target, Swift version and concurrency settings of this project.
+    category: maintainability
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [ios]
+      files: ["**/*.swift", "**/*.plist"]
+    guidance: Read platform_context in the context bundle and check only the points listed there, such as missing availability checks for the deployment target, values that cross actors without being Sendable, default MainActor isolation, and the scene life cycle. Do not report a version requirement that platform_context does not list.
     version: 1.0.0

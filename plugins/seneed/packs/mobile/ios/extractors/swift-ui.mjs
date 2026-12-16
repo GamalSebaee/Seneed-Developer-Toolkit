@@ -3,7 +3,7 @@
 import { stripCLike } from '../../../../core/utilities/source.mjs';
 import { UiFacts, Source, addTo, constructed, describeStyle, dimensionKind, fromWebHex, numberOf, rgba, unquote } from '../../../../core/utilities/ui.mjs';
 
-const ELEMENTS = new Set('NavigationView NavigationStack NavigationSplitView TabView List ScrollView LazyVStack LazyHStack LazyVGrid LazyHGrid Grid Form Section Table Button NavigationLink Menu Link TextField SecureField TextEditor Toggle Picker DatePicker Slider Stepper Image AsyncImage Label ProgressView Gauge Map Alert UILabel UIButton UITextField UITextView UIImageView UITableView UICollectionView UISwitch UISlider UISegmentedControl UIScrollView UIStackView UIActivityIndicatorView WKWebView MKMapView'.split(' '));
+const ELEMENTS = new Set('NavigationView NavigationStack NavigationSplitView TabView List ScrollView LazyVStack LazyHStack LazyVGrid LazyHGrid Grid Form Section Table Button NavigationLink Menu Link TextField SecureField TextEditor Toggle Picker DatePicker Slider Stepper Image AsyncImage Label ProgressView Gauge Map Alert UILabel UIButton UITextField UITextView UIImageView UITableView UICollectionView UISwitch UISlider UISegmentedControl UIScrollView UIStackView UIActivityIndicatorView WKWebView MKMapView Tab TabSection ContentUnavailableView GlassEffectContainer WebView Chart PhotosPicker ShareLink DisclosureGroup GroupBox ControlGroup LabeledContent ColorPicker MultiDatePicker TimelineView Canvas VideoPlayer RealityView SignInWithAppleButton ProductView SubscriptionStoreView OutlineGroup ViewThatFits LazyImage KFImage'.split(' '));
 const SYSTEM_COLORS = 'red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white|gray|black|clear|primary|secondary|accentColor';
 const TEXT_STYLES = 'largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2';
 const COLOR_MODIFIERS = 'foregroundColor|foregroundStyle|background|backgroundStyle|tint|accentColor|fill|stroke|border|listRowBackground';
@@ -18,7 +18,11 @@ export function extractSwiftUi(ctx, files) {
   });
   for (const src of sources) collectStyle(src, facts);
   linkNamedValues(sources, facts);
+  const named = routeTypes(sources);
   for (const src of sources) collectTypes(src, facts);
+  for (const src of sources) collectDestinations(src, facts);
+  for (const src of sources) collectValueLinks(src, facts, named);
+  collectTabs(sources, facts);
   readStoryboards(ctx, files, facts);
   return facts;
 }
@@ -45,6 +49,13 @@ function readAssets(ctx, files, facts) {
   }
   facts.image_files = files.filter((f) => /\.imageset\/Contents\.json$/.test(f)).map((f) => f.match(/([^/]+)\.imageset\//)[1]);
 }
+
+/** The name Xcode generates for an asset: "brand-primary" -> .brandPrimary */
+const assetSymbol = (name) => {
+  const s = name.split('/').pop().replace(/[^A-Za-z0-9]+(\w)?/g, (_, ch) => (ch ?? '').toUpperCase());
+  return s.replace(/^[A-Z]+(?=[A-Z][a-z]|$)|^[A-Z]/, (x) => x.toLowerCase()).replace(/Color$/, '') || s;
+};
+const assetColor = (facts, symbol) => facts.tokens.find((t) => t.name.startsWith('asset.') && (assetSymbol(t.name.slice(6)) === symbol || assetSymbol(t.name.slice(6)) === symbol.replace(/Color$/, '')));
 
 function readPlists(ctx, files, facts) {
   for (const rel of files.filter((f) => f.endsWith('Info.plist'))) {
@@ -119,7 +130,10 @@ function parseColorCall(src, open) {
   const hex = by.hex ?? by.hexString ?? by.rgb;
   if (hex) return { value: fromWebHex(unquote(hex.text) ?? hex.text) };
   const asset = unquote((by.named ?? args.find((a) => !a.name))?.text);
-  return asset !== null ? { asset } : null;
+  if (asset !== null) return { asset };
+  // Color(.brandPrimary) and UIColor(resource: .brandPrimary) use the symbol Xcode generates
+  const symbol = (by.resource ?? args.find((a) => !a.name))?.text.match(/^\.(\w+)$/)?.[1];
+  return symbol && args.length === 1 ? { symbol } : null;
 }
 
 /** .system(size: 16, weight: .bold), .custom("Cairo", size: 16), UIFont(name:size:) */
@@ -130,6 +144,9 @@ function parseFont(src, open, how) {
   if (how === 'custom' || how === 'UIFont') out.font = unquote((a.name ?? src.args(range).find((x) => !x.name))?.text) ?? undefined;
   const size = a.size ?? a.ofSize;
   if (size) out.size = numberOf(size.text) ?? size.text;
+  // .system(.title2, design: .rounded, weight: .bold) follows the reader's text size
+  const style = src.args(range).find((x) => !x.name)?.text.match(/^\.(\w+)$/)?.[1] ?? a.style?.text.match(/^\.(\w+)$/)?.[1];
+  if (out.size === undefined && style) out.size = style;
   if (a.weight) out.weight = a.weight.text.replace(/^\.|^Font\.Weight\.|^UIFont\.Weight\./, '');
   if (how === 'boldSystemFont') out.weight = 'bold';
   return out;
@@ -138,6 +155,11 @@ function parseFont(src, open, how) {
 function collectStyle(src, facts) {
   src.each(/(?<![\w.])(?:Color|UIColor)\s*\(/, (m, index, open) => {
     const c = parseColorCall(src, open);
+    if (c?.symbol) {
+      const t = assetColor(facts, c.symbol);
+      if (!t) return;
+      c.asset = t.name.slice(6);
+    }
     if (!c) return;
     const at = src.at(index);
     const name = src.nameAt(index);
@@ -185,6 +207,11 @@ function collectStyle(src, facts) {
     const kind = name ? dimensionKind(m[1], name) : null;
     if (kind) facts.token(kind, name, Number(m[2]), src.at(index));
   });
+  // Image(.logo) uses the symbol Xcode generates for an image set
+  src.each(/\b(?:Image|UIImage)\s*\(\s*(?:resource\s*:\s*)?\.(\w+)\s*\)/, (m, index) => {
+    const name = facts.image_files.find((f) => assetSymbol(f) === m[1]);
+    if (name) facts.images.push({ name, owner: src.ownerAt(index), ...src.at(index) });
+  });
   for (const m of src.raw.matchAll(/\b(?:Image|UIImage)\s*\(\s*(?:(systemName|named|decorative)\s*:\s*)?"([^"\\\n]+)"/g)) {
     if (m[1] === 'systemName') facts.icons.push({ name: m[2], owner: src.ownerAt(m.index), ...src.at(m.index) });
     else facts.images.push({ name: m[2], owner: src.ownerAt(m.index), ...src.at(m.index) });
@@ -204,7 +231,11 @@ function linkNamedValues(sources, facts) {
     });
     // Short form for values added to Color and Font: .foregroundColor(.brand), .font(.heading)
     src.each(new RegExp(`\\.(?:${COLOR_MODIFIERS}|font)\\s*\\(\\s*\\.(\\w+)`), (m, index) => {
-      const t = ['Color', 'ShapeStyle', 'Font', 'UIColor'].map((x) => named.get(`${x}.${m[1]}`)).find(Boolean);
+      const t = ['Color', 'ShapeStyle', 'Font', 'UIColor'].map((x) => named.get(`${x}.${m[1]}`)).find(Boolean) ?? assetColor(facts, m[1]);
+      if (t) use(t, index);
+    });
+    src.each(/(?<![\w.])Color\.(\w+)/, (m, index) => {
+      const t = named.has(`Color.${m[1]}`) ? null : assetColor(facts, m[1]);
       if (t) use(t, index);
     });
   }
@@ -237,10 +268,17 @@ function collectTypes(src, facts) {
       return closure ? { start: first.start, end: src.span(first.end + closure[0].length).end } : first;
     };
     src.each(/(?<![\w.])NavigationLink\s*[({]/, (m, index, o) => {
-      const destination = src.code[o] === '(' ? src.named(src.span(o)).destination : null;
+      const named = src.code[o] === '(' ? src.named(src.span(o)) : {};
+      // NavigationLink(value:) { label }: the closure is the label. The value names the screen (collectValueLinks).
+      if (named.value) return;
+      const destination = named.destination ?? null;
       open('push', constructed(src, destination ?? (src.code[o] === '{' ? src.span(o) : reach(o))), index);
     }, t);
-    src.each(/\.(navigationDestination|sheet|fullScreenCover|popover)\s*\(/, (m, index, o) => open(m[1] === 'navigationDestination' ? 'push' : 'sheet', constructed(src, reach(o)), index), t);
+    src.each(/\.(navigationDestination|sheet|fullScreenCover|popover)\s*\(/, (m, index, o) => {
+      // navigationDestination(for:) declares what a value opens; it opens nothing by itself.
+      if (m[1] === 'navigationDestination' && src.named(src.span(o)).for) return;
+      open(m[1] === 'navigationDestination' ? 'push' : 'sheet', constructed(src, reach(o)), index);
+    }, t);
     src.each(/\.?\b(pushViewController|present|show|setViewControllers)\s*\(/, (m, index, o) => {
       const first = src.args(src.span(o))[0];
       if (!first) return;
@@ -251,5 +289,117 @@ function collectTypes(src, facts) {
       else if (m[1] === 'pushViewController') type.opens.push({ how: 'push', unresolved: first.text.slice(0, 80), line: src.at(index).line });
     }, t);
     for (const m of src.raw.slice(t.start, t.end).matchAll(/(?:\b(?:Text|Button|Label|TextField|SecureField|Toggle|Section|navigationTitle|navigationBarTitle)\s*\(\s*|\b(?:title|placeholder|text)\s*[:=]\s*)"((?:[^"\\\n]|\\.)+)"/g)) addTo(type.texts, m[1], 40);
+  }
+}
+
+// ---------------------------------------------------------------- value-based navigation
+/** Enum cases and types that navigation values use: { cases: Map(case -> [enum names]) } */
+function routeTypes(sources) {
+  const cases = new Map();
+  for (const src of sources) {
+    for (const t of src.types.filter((x) => x.keyword === 'enum')) {
+      for (const m of src.code.slice(t.start, t.end).matchAll(/\bcase\s+([a-z]\w*(?:\s*\([^)]*\))?(?:\s*,\s*[a-z]\w*(?:\s*\([^)]*\))?)*)\s*(?:\n|;|$|\})/g)) {
+        for (const name of m[1].replace(/\([^)]*\)/g, '').split(',')) cases.set(name.trim(), [...(cases.get(name.trim()) ?? []), t.name]);
+      }
+    }
+  }
+  return cases;
+}
+
+const closureAfter = (src, open) => {
+  const first = src.span(open);
+  const brace = src.code.slice(first.end + 1).match(/^\s*\{/);
+  return brace ? src.span(first.end + brace[0].length) : null;
+};
+
+/** `case .order(let id): OrderDetailView(id: id)` inside a closure -> [{ name, range }] */
+function switchCases(src, range) {
+  const out = [];
+  src.each(/(?<![\w.])case\s+(?:let\s+)?((?:[\w.]*\.\w+(?:\s*\([^)]*\))?\s*,?\s*)+)\s*:/, (m, index) => {
+    const start = index + m[0].length;
+    out.at(-1) && (out.at(-1).range.end = Math.min(out.at(-1).range.end, index));
+    out.push({ names: [...m[1].replace(/\([^)]*\)/g, '').matchAll(/\.(\w+)/g)].map((x) => x[1]), index, range: { start, end: range.end } });
+  }, range);
+  return out;
+}
+
+/** navigationDestination(for: Route.self) { route in switch route { ... } } declares routes. */
+function collectDestinations(src, facts) {
+  const declare = (type, range) => {
+    const cases = switchCases(src, range);
+    for (const c of cases) {
+      const targets = constructed(src, c.range);
+      if (targets.length) for (const name of c.names) facts.routes.push({ route: `${type}.${name}`, targets, ...src.at(c.index) });
+    }
+    if (!cases.length) {
+      const targets = constructed(src, range);
+      if (targets.length) facts.routes.push({ route: type, targets, ...src.at(range.start) });
+    }
+    // The host shows these screens through values; it does not contain them.
+    const host = facts.types.find((t) => t.name === src.ownerAt(range.start));
+    const shown = constructed(src, range);
+    if (host) host.calls = host.calls.filter((c) => !shown.includes(c));
+  };
+  src.each(/\.navigationDestination\s*\(/, (m, index, open) => {
+    const type = src.named(src.span(open)).for?.text.match(/([\w.]+)\.self$/)?.[1].split('.').pop();
+    const range = type && closureAfter(src, open);
+    if (!range) return;
+    // { $0.view } or { route in view(for: route) }: the switch is in a function or in the route type.
+    declare(type, range);
+  });
+  // A coordinator or the route itself builds the view: func view(for route: Route) -> some View { switch route ... }
+  src.each(/\bfunc\s+\w+\s*\((?:\w+\s+)?\w+\s*:\s*([A-Z]\w*)\s*\)\s*->\s*some\s+View\s*\{/, (m, index, open) => switchCases(src, src.span(open)).length && declare(m[1], src.span(open)));
+  for (const t of src.types.filter((x) => x.keyword === 'enum' || x.keyword === 'extension')) {
+    src.each(/\bvar\s+\w+\s*:\s*some\s+View\s*\{/, (m, index, open) => /\bswitch\s+self\b/.test(src.code.slice(open, open + 60)) && declare(t.name, src.span(open)), t);
+  }
+}
+
+/** NavigationLink(value: Route.order(id)), path.append(.settings), router.open(.settings) -> the declared route. */
+function collectValueLinks(src, facts, cases) {
+  const routes = new Set(facts.routes.map((r) => r.route));
+  const types = new Set([...routes].filter(Boolean).map((r) => r.split('.')[0]));
+  if (!types.size) return;
+  const routeOf = (text) => {
+    const full = text.match(/^([A-Z]\w*)\.(\w+)/);
+    if (full && types.has(full[1])) return `${full[1]}.${full[2]}`;
+    const short = text.match(/^\.(\w+)/)?.[1];
+    const owner = short && (cases.get(short) ?? []).filter((t) => routes.has(`${t}.${short}`));
+    if (owner?.length) return `${owner[0]}.${short}`;
+    const made = text.match(/^([A-Z]\w*)\s*\(/)?.[1];
+    if (made && routes.has(made)) return made;
+    // NavigationLink(value: order) for navigationDestination(for: Order.self)
+    const variable = text.match(/^(?:\w+\.)*([a-z]\w*)$/)?.[1];
+    return variable ? [...routes].find((r) => r && r.toLowerCase() === variable.toLowerCase()) ?? null : null;
+  };
+  const link = (text, index, sure) => {
+    const type = facts.types.find((t) => t.name === src.ownerAt(index));
+    if (!type) return;
+    const route = routeOf(text);
+    if (route) type.opens.push({ how: 'push', route, line: src.at(index).line });
+    else if (sure) type.opens.push({ how: 'push', unresolved: text.slice(0, 80), line: src.at(index).line });
+  };
+  src.each(/(?<![\w.])NavigationLink\s*\(/, (m, index, open) => {
+    const value = src.named(src.span(open)).value;
+    if (value) link(value.text, index, true);
+  });
+  src.each(/\.\s*(append|push|open|navigate|go|goTo|show|route|present)\s*\(/, (m, index, open) => {
+    const first = src.args(src.span(open))[0];
+    if (first) link(first.text, index, false);
+  });
+}
+
+/** Each Tab (and each view with .tabItem) shows a screen. */
+function collectTabs(sources, facts) {
+  const screen = (src, range) => {
+    const first = constructed(src, range).map((n) => facts.types.find((t) => t.name === n)).find(Boolean);
+    if (first && !first.screen) first.screen = { confidence: 'high', evidence: 'tab' };
+  };
+  for (const src of sources) {
+    src.each(/(?<![\w.])Tab\s*(?=[({])/, (m, index) => {
+      const open = index + m[0].length;
+      const range = src.code[open] === '{' ? src.span(open) : closureAfter(src, open);
+      if (range) screen(src, range);
+    });
+    src.each(/(?<![\w.])([A-Z]\w*)\s*\([^()]*\)\s*(?:\.\w+\s*\([^()]*\)\s*)*\.tabItem\b/, (m, index) => screen(src, { start: index, end: index + m[0].length }));
   }
 }

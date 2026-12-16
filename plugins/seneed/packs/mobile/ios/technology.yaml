@@ -19,7 +19,7 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/ios-reviewer.md
-generated_files: ["**/Pods/**", "**/DerivedData/**", "**/*.generated.swift"]
+generated_files: ["**/Pods/**", "**/DerivedData/**", "**/*.generated.swift", "**/*.pb.swift", "**/*.g.swift", "**/.build/**", "**/Carthage/**"]
 tools:
   - id: swiftlint
     command: swiftlint lint --reporter json

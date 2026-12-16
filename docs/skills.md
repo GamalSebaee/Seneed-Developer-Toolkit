@@ -235,7 +235,7 @@ More in the [API guide](api-guide.md).
 **Collects the colors, fonts, text styles, spacing, themes, icons and images of your app, and every
 screen.** It reads the code. It does not run the app or take screenshots.
 
-- **Needs first:** a supported project. Android and iOS are partial.
+- **Needs first:** a supported project. In Android and iOS, [most common patterns are read](engineering-packs.md#native-android-and-ios-in-detail).
 - **Type:** `/seneed:ui report`, or *"Extract the UI of this app with Seneed"*.
 - **You get:** an answer in the chat. `report` also writes files in `docs/ui/`: a design guide, a list of
   screens with a map, `design-tokens.json` for design tools, and a page to open in your browser.

@@ -169,7 +169,7 @@ Then follow the [short steps for your agent](docs/setup.md#2-connect-your-ai-age
 | `api` | ✅ | 🟡 | 🟡 | ❌ |
 | `ui` | ✅ | 🟡 | 🟡 | ❌ |
 
-🟡 Common patterns work. [See what is covered](docs/engineering-packs.md), or [add your own technology](docs/create-a-pack.md).
+🟡 Common and modern patterns work: Jetpack Compose, Navigation 3, Ktor, Kotlin Multiplatform, SwiftUI, Observation and Swift packages. [See what is covered](docs/engineering-packs.md#native-android-and-ios-in-detail), or [add your own technology](docs/create-a-pack.md).
 
 ### Privacy
 

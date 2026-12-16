@@ -74,3 +74,44 @@ export function stripCLike(src, { nestedComments = true, tripleQuotes = true, ch
 export function lineAt(text, index) {
   return text.slice(0, index).split('\n').length;
 }
+
+/** Annotations / attributes written directly before a declaration: `@Reducer\npublic ` -> "@Reducer". */
+export function annotationsBefore(code, index) {
+  const head = code.slice(Math.max(0, index - 400), index);
+  return head.match(/(?:@[\w.:]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\s*)+$/)?.[0].trim() ?? '';
+}
+
+/**
+ * The rest of a type declaration after its name, up to its body: generics, constructor parameters and
+ * supertypes, even over several lines. Returns { header, supertypes: ["ViewModel", ...] }.
+ */
+export function typeHeader(code, from, { language }) {
+  let depth = 0;
+  let i = from;
+  for (; i < code.length && i < from + 4000; i++) {
+    const c = code[i];
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (depth === 0 && (c === '{' || c === '}' || c === ';' || c === '=')) {
+      if (c === '=' && code[i + 1] === '=') i++; // `where Self == Color`
+      else break;
+    } else if (depth === 0 && c === '\n') {
+      const next = code.slice(i).match(/^\s*(\S+)/)?.[1] ?? '';
+      const before = code.slice(from, i).trimEnd();
+      // A declaration continues on the next line only when one side says so.
+      if (!/^(?:[:,({]|where\b|constructor\b|@Inject\b|extends\b|implements\b|internal\b|private\b)/.test(next) && !/[:,&]$/.test(before)) break;
+    }
+  }
+  const header = code.slice(from, i);
+  // Blank bracket contents so `constructor(a: B)` does not look like a supertype list.
+  let flat = '';
+  depth = 0;
+  for (const c of header) {
+    if (c === '(' || c === '<' || c === '[') depth++;
+    if (depth === 0) flat += c === '\n' ? ' ' : c;
+    if ((c === ')' || c === '>' || c === ']') && depth > 0) depth--;
+  }
+  const list = language === 'java' ? [...flat.matchAll(/\b(?:extends|implements)\s+([\w.,\s]+?)(?=\b(?:extends|implements|permits)\b|$)/g)].map((m) => m[1]).join(',') : flat.match(/:\s*([\s\S]*)$/)?.[1].replace(/\bwhere\b[\s\S]*$/, '') ?? '';
+  const supertypes = list.split(/[,&]/).map((s) => s.trim().replace(/^@\w+\s+|^(?:any|nonisolated)\s+/g, '').split(/[\s(]/)[0].split('.').pop()).filter((s) => /^\w+$/.test(s));
+  return { header, supertypes };
+}

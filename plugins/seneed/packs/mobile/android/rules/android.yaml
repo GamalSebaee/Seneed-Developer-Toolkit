@@ -13,6 +13,7 @@ rules:
       standards_key: naming.files
     configuration:
       pattern: PascalCase
+      ignore_files: ["**/package-info.java", "**/module-info.java"]
     examples:
       valid: [OrderViewModel.kt]
       invalid: [order_view_model.kt, orderViewModel.kt]
@@ -90,4 +91,255 @@ rules:
       technologies: [android]
       files: ["**/*.kt", "**/*.java"]
     guidance: Check for Activity/View references held by ViewModels or singletons, GlobalScope usage, runBlocking on the main thread, flow collection without repeatOnLifecycle, and network/disk I/O on Dispatchers.Main.
+    version: 1.0.0
+
+  - id: ANDROID-NAMING-005
+    name: Required component suffix
+    description: Files whose main declaration has a known role (view model, repository, screen...) end with the approved suffix for that role.
+    category: naming
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: role_suffix
+      standards_key: naming.suffixes
+    version: 1.0.0
+
+  - id: ANDROID-STRUCT-001
+    name: Component placement
+    description: Components live in the packages or modules approved for their role.
+    category: structure
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: role_placement
+      standards_key: structure.placement
+    version: 1.0.0
+
+  - id: ANDROID-COROUTINE-001
+    name: Structured concurrency
+    description: Coroutines are started in a scope that is cancelled with its owner, and never block the calling thread.
+    category: performance
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**", "**/buildSrc/**", "**/build-logic/**"]
+      patterns:
+        - regex: '\bGlobalScope\s*\.\s*(?:launch|async)\b'
+          title: 'Coroutine started in GlobalScope'
+          description: 'GlobalScope is never cancelled, so the work outlives the screen or component that started it.'
+          fix: 'Use viewModelScope, lifecycleScope or an injected application scope.'
+        - regex: '(?<![\w.])runBlocking\b(?=\s*[({<])'
+          kind: 'risk'
+          title: 'runBlocking in app code'
+          description: 'runBlocking blocks its thread until the work ends. On the main thread this freezes the app.'
+          fix: 'Make the caller a suspend function or start a coroutine.'
+    version: 1.0.0
+
+  - id: ANDROID-COMPOSE-001
+    name: Lifecycle-aware state collection
+    description: Compose collects flows with collectAsStateWithLifecycle, so collection stops while the app is in the background.
+    category: performance
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**", "**/buildSrc/**", "**/build-logic/**", "**/src/commonMain/**", "**/src/desktopMain/**", "**/src/jvmMain/**", "**/src/iosMain/**"]
+      patterns:
+        - regex: '\.\s*collectAsState\s*\('
+          only_if: 'import\s+androidx\.compose'
+          title: 'Flow collected without the lifecycle'
+          description: 'collectAsState keeps collecting while the app is in the background.'
+          fix: 'Use collectAsStateWithLifecycle() from androidx.lifecycle:lifecycle-runtime-compose.'
+    version: 1.0.0
+
+  - id: ANDROID-PLATFORM-001
+    name: Removed and replaced platform APIs
+    description: Code does not depend on callbacks and libraries that current Android versions no longer support.
+    category: maintainability
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**", "**/buildSrc/**", "**/build-logic/**"]
+      patterns:
+        - regex: '\boverride\s+fun\s+onBackPressed\s*\(|\bpublic\s+void\s+onBackPressed\s*\('
+          title: 'onBackPressed() is not called from target SDK 36'
+          description: 'Apps that target Android 16 (API 36) or later no longer receive onBackPressed(): predictive back replaces it.'
+          fix: 'Use OnBackPressedDispatcher, or BackHandler in Compose.'
+        - regex: '\bextends\s+AsyncTask\b|:\s*AsyncTask\s*<'
+          title: 'AsyncTask is deprecated'
+          description: 'AsyncTask was deprecated in API 30 and leaks its Activity easily.'
+          fix: 'Use coroutines, or WorkManager for work that must finish.'
+        - regex: '\bimport\s+kotlinx\.android\.synthetic\b'
+          title: 'Kotlin synthetic views were removed'
+          description: 'The kotlin-android-extensions plugin was removed in Kotlin 1.8.'
+          fix: 'Use view binding or Compose.'
+        - regex: '\bimport\s+com\.google\.accompanist\.(?:systemuicontroller|swiperefresh|pager|flowlayout|insets|navigation\.animation)\b'
+          title: 'Deprecated Accompanist library'
+          description: 'This Accompanist library is deprecated: Compose and AndroidX include the feature.'
+          fix: 'Use enableEdgeToEdge, PullToRefreshBox, HorizontalPager, FlowRow, WindowInsets or Navigation Compose.'
+        - regex: '(?<![\w.])startActivityForResult\s*\(|\boverride\s+fun\s+onActivityResult\s*\(|\boverride\s+fun\s+onRequestPermissionsResult\s*\('
+          only_if: '\bclass\s+\w+[^{]*:\s*(?:\w+\s*,\s*)*\w*(?:Activity|Fragment)\s*\(|\bextends\s+\w*(?:Activity|Fragment)\b'
+          title: 'Deprecated result callback'
+          description: 'These callbacks are deprecated and lose their request when the process is recreated.'
+          fix: 'Use registerForActivityResult, or rememberLauncherForActivityResult in Compose.'
+    version: 1.0.0
+
+  - id: ANDROID-MANIFEST-001
+    name: Explicit android:exported
+    description: Activities, services and receivers with an intent filter declare android:exported. Without it the app does not install on Android 12 or later.
+    category: configuration
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/AndroidManifest.xml"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**"]
+      patterns:
+        - regex: '<(activity|activity-alias|service|receiver)\b(?![^>]*android:exported)[^>]*[^/]>(?:(?!</\1>)[\s\S])*?<intent-filter'
+          title: 'Component with an intent filter has no android:exported'
+          description: 'Apps that target Android 12 (API 31) or later must say whether a component with an intent filter is open to other apps.'
+          fix: 'Add android:exported="true" only when other apps must start it, otherwise "false".'
+    version: 1.0.0
+
+  - id: ANDROID-SEC-001
+    name: PendingIntent mutability
+    description: Every PendingIntent says whether it can be changed. Without a flag it throws on Android 12 or later, and a mutable one can be hijacked.
+    category: security
+    severity: high
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/test*/**", "**/src/androidTest*/**", "**/src/*Test/**", "**/buildSrc/**", "**/build-logic/**"]
+      patterns:
+        - regex: '\bPendingIntent\s*\.\s*get(?:Activity|Activities|Service|ForegroundService|Broadcast)\s*\('
+          unless_args: 'FLAG_IMMUTABLE|FLAG_MUTABLE|\b\w*[fF]lags?\b'
+          unless_before: 'SDK_INT'
+          title: 'PendingIntent without a mutability flag'
+          description: 'Apps that target Android 12 (API 31) or later must pass FLAG_IMMUTABLE or FLAG_MUTABLE.'
+          fix: 'Add PendingIntent.FLAG_IMMUTABLE, unless the system must fill in the intent (inline replies, bubbles).'
+    version: 1.0.0
+
+  - id: ANDROID-SEC-002
+    name: Unsafe transport and storage settings
+    description: The app does not switch off transport security or open its files to other apps.
+    category: security
+    severity: medium
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/AndroidManifest.xml", "**/*.kt", "**/*.java", "**/res/xml/*.xml"]
+    check:
+      type: code_pattern
+    configuration:
+      exclude: ["**/src/debug/**", "**/src/test*/**", "**/src/androidTest*/**"]
+      patterns:
+        - regex: '(?:android:usesCleartextTraffic|cleartextTrafficPermitted)\s*=\s*"true"'
+          kind: 'risk'
+          title: 'Unencrypted traffic is allowed'
+          description: 'HTTP traffic can be read and changed on the network.'
+          fix: 'Use HTTPS, or allow only the development host in a debug network security config.'
+        - regex: '\bMODE_WORLD_(?:READABLE|WRITEABLE)\b'
+          title: 'File open to every app'
+          description: 'World-readable and world-writeable files throw a SecurityException since Android 7.'
+          fix: 'Share files through a FileProvider.'
+        - regex: '\bset(?:AllowUniversalAccessFromFileURLs|AllowFileAccessFromFileURLs)\s*\(\s*true|\ballow(?:UniversalAccess|FileAccess)FromFileURLs\s*=\s*true'
+          title: 'WebView files can read other content'
+          description: 'A local page could read app files or any website.'
+          fix: 'Use WebViewAssetLoader and leave these settings off.'
+    version: 1.0.0
+
+  - id: ANDROID-GRADLE-001
+    name: Outdated build configuration
+    description: Gradle files do not use plugins, repositories and options that current tools removed.
+    category: configuration
+    severity: low
+    enforcement: deterministic
+    applies_to:
+      technologies: [android]
+      files: ["**/*.gradle", "**/*.gradle.kts"]
+    check:
+      type: code_pattern
+    configuration:
+      patterns:
+        - regex: '\bjcenter\s*\(\s*\)'
+          title: 'JCenter is shut down'
+          description: 'JCenter no longer accepts or reliably serves artifacts.'
+          fix: 'Use mavenCentral() and google().'
+        - regex: 'kotlin-android-extensions'
+          strings: true
+          title: 'kotlin-android-extensions was removed'
+          description: 'This plugin was removed in Kotlin 1.8.'
+          fix: 'Use view binding, and the kotlin-parcelize plugin for Parcelize.'
+        - regex: '\bkotlinCompilerExtensionVersion\b'
+          title: 'Compose compiler version set by hand'
+          description: 'From Kotlin 2.0 the Compose compiler ships with Kotlin and this option is ignored or fails.'
+          fix: 'Apply the org.jetbrains.kotlin.plugin.compose plugin and remove composeOptions. Keep it only on Kotlin 1.9 or older.'
+        - regex: '["\''][\w.-]+:[\w.-]+:(?:[\d.]*\+|latest\.\w+)["\'']'
+          strings: true
+          title: 'Dynamic dependency version'
+          description: 'The build can change without a change in the project.'
+          fix: 'Pin the version, for example in gradle/libs.versions.toml.'
+    version: 1.0.0
+
+  - id: ANDROID-COMPOSE-002
+    name: Compose state, effects and recomposition
+    description: Composables are side-effect free, hoist their state and stay cheap to recompose.
+    category: performance
+    severity: medium
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt"]
+    guidance: Check for state created without remember, rememberSaveable missing for input that must survive recreation, side effects outside LaunchedEffect or DisposableEffect, effect keys that miss a value the effect uses, state read too high in the tree (prefer lambda modifiers for animations and scroll), lazy lists without stable keys, and a ViewModel passed down to child composables.
+    version: 1.0.0
+
+  - id: ANDROID-PLATFORM-002
+    name: Behavior of the targeted Android version
+    description: The change works with the behavior that the target SDK of this project turns on.
+    category: maintainability
+    severity: high
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt", "**/*.java", "**/*.xml", "**/*.gradle.kts", "**/*.gradle"]
+    guidance: Read platform_context in the context bundle and check only the points listed there for this target SDK, such as window insets and edge to edge, predictive back, foreground service types, notification and media permissions, and layouts on large screens. Do not report a version requirement that platform_context does not list.
+    version: 1.0.0
+
+  - id: ANDROID-NAV-001
+    name: Navigation keys and back stack
+    description: Navigation is type safe, survives process death and has one owner.
+    category: maintainability
+    severity: medium
+    enforcement: ai_assisted
+    applies_to:
+      technologies: [android]
+      files: ["**/*.kt"]
+    guidance: Check that routes and Navigation 3 keys are @Serializable and carry ids rather than whole objects, that every key has an entry, that the back stack is saved (rememberNavBackStack), that removing the last entry is handled, that view models are scoped to their entry, and that a feature module does not depend on the implementation module of another feature.
     version: 1.0.0

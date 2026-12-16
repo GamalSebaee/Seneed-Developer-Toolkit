@@ -20,9 +20,28 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
   `api`, `ui` and `plan`. Folders outside the project and files Seneed did not write need a confirmation.
 - `/seneed:config list` and `reset`, and settings changed in plain words. New `config.yaml` files explain
   each setting, and all save locations are together in `output`.
+- Native Android: version catalogs, `api`/`impl` feature modules, Kotlin Multiplatform, SDK levels and tool
+  versions, Ktor (also `@Resource`) and OkHttp calls, type-safe Navigation Compose, Navigation 3, more Compose
+  components, and measured suffixes, placement and layer rules.
+- Native iOS: an app and its local Swift packages are one project; XcodeGen, Tuist, the `.xcproj` format of
+  Xcode 27.2 and CocoaPods libraries; Swift settings; calls through the project's own API client; value-based
+  SwiftUI navigation, tabs and asset symbols; `@Observable`, SwiftData and Composable Architecture roles; layer
+  rules for frameworks and local modules.
+- 22 rules for Android and iOS, and reviewers that receive the SDK levels and settings of the project with only
+  the platform changes that apply to them.
+- Generic API envelopes (`ApiResponse<OrderDto>`) become complete models on Android and iOS.
+- The `code_pattern` checker, for packs that want to forbid a call or a setting.
 - MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
 
+### Fixed
+- iOS: projects without an `.xcodeproj` in git were not found, and an API client was reported as an endpoint with an
+  invalid method.
+- Android: a new folder such as `commonMain`, `androidTest` or `feature-orders` is no longer a naming problem.
+- Generated files (`*.g.swift`, `*.pb.kt` and others), `package-info.java` and bridging headers are not reviewed for naming.
+- Documents for native features show how files use each other.
+
 ### Changed
+- Run `/seneed:scan` once after updating: the Android and iOS index has more information.
 - `documentation.output` and `api.output` are now `output.docs` and `output.api`. The old names still work.
 - `config set` refuses unknown settings and suggests the closest name.
 

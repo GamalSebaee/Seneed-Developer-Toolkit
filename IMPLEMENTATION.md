@@ -1,11 +1,10 @@
 # Implementation tracker
 
-_Last updated: 2026-12-15 · toolkit 0.2.0_
+_Last updated: 2026-12-16 · toolkit 0.2.0_
 
 ## Current phase
 
-**Phases 3 (Documentation) and 4 (API intelligence) complete; phase 5 partially done** (API
-extraction and documentation facts for Android and iOS). All ten commands are implemented.
+**Phases 3 (Documentation), 4 (API intelligence) and 5 (Android and iOS) complete.** All ten commands are implemented.
 
 ## Phase status
 
@@ -15,7 +14,7 @@ extraction and documentation facts for Android and iOS). All ten commands are im
 | 2 Code review | ✅ Done* | *AI review quality is not yet evaluated on real PRs (see Known limitations) |
 | 3 Documentation | ✅ Done | dev, business, tech, onboarding, feature, all, update; markers preserve manual edits; AI sections via plan + `docs-apply`. *AI prose quality not yet reviewed on real projects* |
 | 4 API intelligence | ✅ Done | scan, openapi, swagger, postman, import, diff, breaking, impact, changelog, validate; lossless OpenAPI and Postman round trips |
-| 5 Android / iOS expansion | 🟡 Partial | Done: detection, naming, renames, classification, layer rules (Android), ktlint / SwiftLint, API extraction (Retrofit; URLSession, Alamofire, Moya), documentation facts. Remaining: deeper platform rules, feature/placement conventions, iOS module layering |
+| 5 Android / iOS expansion | ✅ Done* | Project formats, versions, conventions, layer and module rules, platform rules, API extraction (Retrofit, Ktor, OkHttp; URLSession, Alamofire, Moya, own clients), navigation, documentation facts. *Tried on fixtures and on native code from the Flutter SDK and plugins, not yet on a large production app. UI and API extraction stay partial* |
 | 6 Distribution and automation | 🟡 Partial | Any AI coding agent: MCP server, `seneed setup` (AGENTS.md; Cursor, Copilot, Gemini, Windsurf, Codex, Claude), npm package `seneed` (global install, auto-detected by setup) and release publishing. Marketplace + plugin manifests validated by `claude plugin validate`; CI (3 OS × Node 18/22), release workflow, Actions templates. Not done: tested inside Cursor/Copilot/Windsurf/Codex/Gemini, marketplace install and update flow |
 | 8 UI and feature planning | ✅ Done* | `ui` (Flutter; Android and iOS partial), `plan`, save locations, easier configuration. *Not yet tried on large real projects, and the planning discussion was not evaluated with an AI agent* |
 | 7 Team extensibility | 🟡 Mostly done | Pack, adapter, skill and agent guides; working external pack (`examples/custom-pack`) with tests |
@@ -40,7 +39,7 @@ extraction and documentation facts for Android and iOS). All ten commands are im
   fingerprint, toolkit and adapter versions), incremental updates, staleness, full-scan fallback
 - Review scopes: local, staged, branch (merge base), PR (gh metadata, fetch to FETCH_HEAD, base
   standards), feature, file, dir, all; rename detection including moves without `git mv`
-- 15 deterministic checkers, 28 rules (common 7, mobile shared 1, Flutter 11, Android 6, iOS 4;
+- 16 deterministic checkers, 50 rules (common 7, mobile shared 1, Flutter 10, Android 18, iOS 14;
   some AI-assisted)
 - Static tools: dart format (check), dart analyze, ktlint, SwiftLint; missing tools reported as skipped
 - Reports: JSON (schema-validated) and Markdown; introduced vs pre-existing; standards changes;
@@ -61,18 +60,17 @@ extraction and documentation facts for Android and iOS). All ten commands are im
 - Planning module: feature plan states, completeness rules, versioned approval, task validation
 - Save locations (`core/project/output.mjs`) and schema-driven settings (`core/configuration/settings.mjs`)
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
-- Tests: 119 automated tests (unit 36, integration 73, regression 10), a deterministic review
+- Tests: 132 automated tests (unit 36, integration 86, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
 
-- API extraction beyond the covered clients: OkHttp/Ktor built by hand (Android), URLs assembled
-  across types (iOS), Objective-C; request/response models for endpoint-enum cases
+- API extraction beyond the covered clients: Apollo GraphQL, URLs assembled across types,
+  Objective-C; response models for endpoint-enum cases
 - Try `ui` on large real projects; navigation inside Blocs, ViewModels and coordinators
 - Evaluate the planning discussion with an AI agent
 - Review AI-written documentation on real projects
-- Phase 5: Android and iOS feature/placement conventions, platform-specific deterministic rules,
-  iOS module-level layering
+- Try native support on large production Android and iOS apps; navigation in Composable Architecture
 - Navigation index (`index/navigation.json`)
 - Validate marketplace installation and updates from the published repository
 - Evaluate AI review on real pull requests (protocol in `tests/evaluation/README.md`)
@@ -118,8 +116,8 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 - PR review requires `gh`; it is mocked in tests and has not been run against a live GitHub PR.
 - Dart, Kotlin and Swift parsing uses comment/string-aware scanners, not full parsers. Unusual
   syntax (macros, very complex generics) may be misclassified.
-- Android and iOS support is partial (see the table above). Swift module imports cannot be
-  checked by path-based layer rules.
+- Android and iOS API and UI extraction is partial (see docs/engineering-packs.md). Swift layer rules see
+  imports of frameworks and local modules, not the use of types inside one module.
 - API data extracted from client code is observed usage, not the backend contract; status codes
   are unknown and documented as `default`. Postman examples cannot carry enums, so enum
   differences against a Postman import are reported as non-breaking.
@@ -133,8 +131,8 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 Run on Windows 11, Node 24.19, git 2.52:
 
 ```
-npm test                                  98 tests, 98 pass, 0 fail
-node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 28 rules, 15 checkers
+npm test                                  132 tests, 132 pass, 0 fail
+node plugins/seneed/scripts/seneed.mjs selftest     ok: 2 packs, 3 technologies, 50 rules, 16 checkers
 node plugins/seneed/scripts/sync-pack-agents.mjs --check   up to date
 claude plugin validate plugins/seneed     passed
 claude plugin validate .                  passed (marketplace)
@@ -152,4 +150,4 @@ The evaluation cases are synthetic seeded issues, not real pull requests.
 3. Run the AI evaluation protocol on about 20 real PRs per team.
 4. Run `/seneed:docs all` and `/seneed:api` on a real project and review the generated documents
    and API files with the team.
-5. Finish phase 5: deeper Android and iOS review rules and conventions.
+5. Run `init`, `scan`, `ui` and `api` on large production Android and iOS apps and correct what they miss.

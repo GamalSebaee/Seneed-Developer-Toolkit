@@ -1,12 +1,15 @@
 # Android example
 
-Native Android support in 0.2.0 is **partial**: detection (Gradle modules), naming, resource
-naming, inconsistent renames, package-layer rules and optional ktlint.
+Two small projects to try Seneed on:
 
-A minimal multi-module project (`:app`, `:feature:cart`, Clean Architecture packages) is in
-[tests/fixtures/android_app](../../tests/fixtures/android_app):
+| Project | Shows |
+|---|---|
+| [android_modern](../../tests/fixtures/android_modern) | Version catalog, `api`/`impl` modules, Compose, Navigation 3, Ktor, Kotlin Multiplatform |
+| [android_app](../../tests/fixtures/android_app) | Packages by layer, Retrofit, XML resources |
 
 ```bash
-cp -r tests/fixtures/android_app /tmp/shop && cd /tmp/shop && git init -q && git add -A && git commit -qm init
+cp -r tests/fixtures/android_modern /tmp/shop && cd /tmp/shop && git init -q && git add -A && git commit -qm init
 node /path/to/plugins/seneed/scripts/seneed.mjs init --dry-run
 ```
+
+[What Seneed reads in Android projects](../../docs/engineering-packs.md#native-android-and-ios-in-detail)

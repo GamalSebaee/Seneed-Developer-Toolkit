@@ -1,0 +1,4 @@
+name: Store
+options: { bundleIdPrefix: com.acme }
+targets:
+  Store: { type: application, platform: iOS, deploymentTarget: "18.0", sources: [Store], settings: { SWIFT_VERSION: "6.0", SWIFT_STRICT_CONCURRENCY: complete } }

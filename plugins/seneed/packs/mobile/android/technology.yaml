@@ -19,7 +19,7 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/android-reviewer.md
-generated_files: ["**/build/**", "**/generated/**"]
+generated_files: ["**/build/**", "**/generated/**", "**/*.pb.kt", "**/*.g.kt"]
 tools:
   - id: ktlint
     command: ktlint --reporter=json

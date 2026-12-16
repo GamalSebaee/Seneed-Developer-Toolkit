@@ -7,9 +7,10 @@ import { makeProjectContext, detectComponents, primaryComponents } from '../../c
 import { loadConfig, loadStandards, fsReader } from '../../core/configuration/config.mjs';
 import { readJson, exists, sha256 } from '../../core/utilities/fs.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
+import { stripCLike } from '../../core/utilities/source.mjs';
 import { KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
 
-const ROLE_ORDER = ['screen', 'view_controller', 'view', 'widget', 'bloc', 'cubit', 'notifier', 'viewmodel', 'event', 'state', 'usecase', 'repository', 'datasource', 'api', 'service', 'dao', 'model', 'entity', 'coordinator', 'fragment', 'activity', 'adapter'];
+const ROLE_ORDER = ['screen', 'view_controller', 'view', 'composable', 'widget', 'bloc', 'cubit', 'notifier', 'viewmodel', 'reducer', 'event', 'state', 'usecase', 'repository', 'datasource', 'api', 'service', 'dao', 'model', 'entity', 'coordinator', 'fragment', 'activity', 'adapter'];
 const FLOW_ROLES = new Set(['screen', 'view_controller', 'view', 'activity', 'fragment', 'bloc', 'cubit', 'notifier', 'viewmodel', 'usecase', 'repository', 'datasource', 'api', 'service', 'dao']);
 
 export function roleRank(r) {
@@ -119,8 +120,32 @@ export function importGraph(facts) {
       if (!imp.external && facts.files[imp.target]) edges.push({ from: p, to: imp.target });
     }
   }
+  edges.push(...typeEdges(facts));
   facts._graph = edges;
   return edges;
+}
+
+/**
+ * Edges for languages where files see each other without importing a file (Kotlin, Java, Swift): a file that
+ * names a type declared in exactly one other file uses that file.
+ */
+function typeEdges(facts) {
+  const files = Object.entries(facts.files).filter(([, e]) => !e.generated && e.hash && facts.registry.technology(e.technology)?.adapter.linksByType);
+  const declaredIn = new Map();
+  for (const [p, e] of files) for (const d of e.declarations ?? []) if (d.kind !== 'extension') declaredIn.set(d.name, declaredIn.has(d.name) && declaredIn.get(d.name).path !== p ? { path: null } : { path: p, technology: e.technology });
+  const out = [];
+  for (const [p, e] of files) {
+    const text = facts.ctx.read(p);
+    if (text == null) continue;
+    const seen = new Set();
+    for (const m of stripCLike(text, { charLiterals: e.technology !== 'ios' }).matchAll(/(?<![\w@])[A-Z]\w*/g)) {
+      const target = declaredIn.get(m[0]);
+      if (!target?.path || target.path === p || target.technology !== e.technology || seen.has(target.path)) continue;
+      seen.add(target.path);
+      out.push({ from: p, to: target.path });
+    }
+  }
+  return out;
 }
 
 /** Implementation edges: class X implements Y (e.g. RepositoryImpl -> Repository). */

@@ -26,7 +26,7 @@ Walkthrough based on the working example in [examples/custom-pack](../examples/c
 4. **Rules**: `my-pack/nestjs/rules/*.yaml`. Reuse core checkers (`file_naming`,
    `role_suffix`, `forbidden_suffix`, `class_naming`, `rename_consistency`, `layer_dependency`,
    `role_placement`, `directory_naming`, `secret_pattern`, `sensitive_file`, `data_file_syntax`,
-   `duplicate_content`, `ai_instruction`) or contribute your own through `adapter.checkers`.
+   `duplicate_content`, `ai_instruction`, `code_pattern` for calls or settings a rule forbids) or contribute your own through `adapter.checkers`.
 
    ```yaml
    rules:

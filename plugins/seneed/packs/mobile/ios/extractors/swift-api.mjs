@@ -1,9 +1,11 @@
 // Swift API extraction for iOS: URLSession and Alamofire calls inside
 // functions, endpoint enums (including Moya TargetType), and Codable models
-// (CodingKeys, convertFromSnakeCase, String enums). Partial by design: URLs
+// (CodingKeys, convertFromSnakeCase, String enums, generic envelopes). Calls through the
+// project's own API client come from swift-client.mjs. Partial by design: URLs
 // assembled across several functions or types are reported as unresolved.
 import { stripCLike, lineAt } from '../../../../core/utilities/source.mjs';
 import { balanced, splitTopLevel, parseArgs } from '../../../../core/utilities/calls.mjs';
+import { clientCalls, HTTP_METHODS } from './swift-client.mjs';
 
 const PRIMS = { String: 'string', Character: 'string', Substring: 'string', Int: 'integer', Int8: 'integer', Int16: 'integer', Int32: 'integer', Int64: 'integer', UInt: 'integer', UInt8: 'integer', UInt16: 'integer', UInt32: 'integer', UInt64: 'integer', Double: 'number', Float: 'number', CGFloat: 'number', Decimal: 'number', Bool: 'boolean' };
 const FORMATS = { Date: ['string', 'date-time'], URL: ['string', 'uri'], UUID: ['string', 'uuid'], Data: ['string', 'byte'] };
@@ -33,11 +35,23 @@ export function swiftTypeToSchema(t, enums = {}) {
   return { type: 'object', ref: base, nullable };
 }
 
-/** Unwraps `[T]` / `Array<T>` / `Result<T, E>`; returns { type, list }. */
+/** Splits `A<B, C>, D` at the commas outside angle brackets. */
+function splitGenerics(text) {
+  const out = [''];
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === '<' || ch === '[') depth++;
+    if (ch === '>' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out;
+}
+
+/** Unwraps `[T] / `Array<T>` / `Result<T, E>`; returns { type, list }. */
 function unwrap(t) {
   let s = (t ?? '').replace(/\s+/g, '').replace(/[?!]$/, '').replace(/\.self$/, '');
-  const r = s.match(/^(?:Result|AnyPublisher|DataResponse)<(.+)>$/);
-  if (r) s = splitTopLevel(r[1])[0];
+  for (let r; (r = s.match(/^(?:Result|AnyPublisher|DataResponse|AsyncThrowingStream|Single|Observable)<(.+)>$/)); ) s = splitGenerics(r[1])[0];
   const arr = s.match(/^\[([^:\]]+)\]$/) ?? s.match(/^Array<(.+)>$/);
   if (arr) return { type: arr[1], list: true };
   return { type: s || null, list: false };
@@ -61,12 +75,12 @@ function depthZero(body) {
 
 function typeBlocks(code, kinds = '(?:final\\s+)?(?:struct|class|enum|actor)') {
   const out = [];
-  const re = new RegExp(`\\b${kinds}\\s+(\\w+)\\s*(?:<[^>{]*>)?\\s*(?::\\s*([^{]+))?\\{`, 'g');
+  const re = new RegExp(`\\b${kinds}\\s+(\\w+)\\s*(?:<([^>{]*)>)?\\s*(?::\\s*([^{]+?))?\\s*(?:\\bwhere\\b[^{]*)?\\{`, 'g');
   let m;
   while ((m = re.exec(code)) !== null) {
     const open = m.index + m[0].length - 1;
     const { inner, end } = balanced(code, open);
-    out.push({ name: m[1], conforms: (m[2] ?? '').split(',').map((s) => s.trim()), body: inner, index: m.index, open, end, kind: m[0].match(/struct|class|enum|actor|extension/)?.[0] ?? null });
+    out.push({ name: m[1], generics: (m[2] ?? '').split(',').map((g) => g.split(':')[0].trim()).filter(Boolean), conforms: (m[3] ?? '').split(',').map((s) => s.trim().replace(/^(?:nonisolated|@\w+)\s+/, '')), body: inner, index: m.index, open, end, kind: m[0].match(/struct|class|enum|actor|extension/)?.[0] ?? null });
   }
   return out;
 }
@@ -98,25 +112,28 @@ function collectEnums(files) {
 export function extractSwiftModels(files, enums = collectEnums(files)) {
   const snakeCase = files.some((f) => /\.convertFromSnakeCase\b/.test(f.code));
   const models = {};
+  const codable = (t) => t.conforms.some((c) => /^(Codable|Decodable|Encodable)$/.test(c));
+  const extended = new Set(files.flatMap((f) => typeBlocks(f.code, 'extension').filter(codable).map((t) => t.name)));
   for (const { path, code } of files) {
     for (const t of typeBlocks(code, '(?:final\\s+)?(?:struct|class)')) {
-      if (!t.conforms.some((c) => /^(Codable|Decodable|Encodable)$/.test(c))) continue;
+      if (!codable(t) && !extended.has(t.name)) continue;
       const keysBlock = typeBlocks(t.body, 'enum').find((e) => e.name === 'CodingKeys');
       const keys = keysBlock ? Object.fromEntries(parseCases(depthZero(keysBlock.body)).map((c) => [c.name, c.raw ?? c.name])) : null;
       const top = depthZero(t.body);
       const fields = [];
-      for (const m of top.matchAll(/(?:^|\n)[ \t]*(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:public|private|internal|fileprivate|open)(?:\(set\))?\s+)*(let|var)\s+(\w+)\s*:\s*([^=\n{]+?)\s*(=[^\n]*)?[ \t]*(?=\n|$)/g)) {
+      for (const m of top.matchAll(/(?:^|[\n;])[ \t]*(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:public|private|internal|fileprivate|open)(?:\(set\))?\s+)*(let|var)\s+(\w+)\s*:\s*([^=\n{;]+?)\s*(=[^\n;]*)?[ \t]*(?=[\n;]|$)/g)) {
         const [, kw, name, type, def] = m;
         if (keys && !(name in keys)) continue; // excluded from coding
         if (kw === 'let' && def) continue; // constant with a default is never decoded
         const schema = swiftTypeToSchema(type, enums);
-        fields.push({ name, json_name: keys ? keys[name] : snakeCase ? snake(name) : name, ...schema, nullable: Boolean(schema.nullable), required: !schema.nullable });
+        fields.push({ name, json_name: keys ? keys[name] : snakeCase ? snake(name) : name, ...(t.generics.length ? { swift_type: type } : {}), ...schema, nullable: Boolean(schema.nullable), required: !schema.nullable });
       }
       models[t.name] = {
         name: t.name,
         fields,
         source: { file: path, line: lineAt(code, t.index) },
         serialization: `Codable${keys ? ' (CodingKeys)' : snakeCase ? ' (convertFromSnakeCase)' : ''}`,
+        ...(t.generics.length ? { generics: t.generics } : {}),
         unresolved: fields.filter((f) => f.type == null).map((f) => `type of ${f.name}`),
       };
     }
@@ -237,7 +254,20 @@ function funcs(code) {
   return out;
 }
 
-const METHOD = (s) => (s ?? '').replace(/^\./, '').replace(/^"|"$/g, '').toUpperCase();
+/** `.post`, `"POST"`, `HTTPMethod.post.rawValue` -> POST; a value chosen at run time -> null. */
+const METHOD = (s) => {
+  const m = (s ?? '').trim().replace(/\.rawValue$/, '').match(/(\w+)"?$/)?.[1]?.toUpperCase();
+  return HTTP_METHODS.has(m) ? m : null;
+};
+
+/**
+ * A function whose URL comes from its own parameter (`send(_ endpoint: Endpoint)`) or from a property of its
+ * type is a transport: it can call any endpoint, so it is none itself.
+ */
+function isTransport(url, fn) {
+  const path = splitPath(url.value).path;
+  return /^\/(?:\{\w+\}\/?)+$/.test(path) && (url.params ?? []).length > 0 && url.params.every((p) => /\.(?:path|url|endpoint|route|fullPath)\b|^(?:path|endpoint|url|route|request|resource)$/i.test(p.expr) && (fn.params[p.expr.split('.')[0]] || /^(?:path|endpoint|url|route)$/i.test(p.name)));
+}
 
 export function extractSwiftApi(files) {
   const src = files.map((f) => ({ ...f, code: stripCLike(f.text, { charLiterals: false, keepStrings: true }) }));
@@ -287,15 +317,34 @@ export function extractSwiftApi(files) {
   };
   const modelOf = (type) => {
     const u = unwrap(type);
-    if (!u.type || u.type in PRIMS || /^(Void|\(\)|Data|HTTPURLResponse|URLResponse|Empty|EmptyResponse)$/.test(u.type)) return null;
-    return u.list ? `List<${u.type}>` : u.type;
+    // Generic parameters (T) belong to a client, not to the API.
+    if (!u.type || u.type in PRIMS || FORMATS[u.type] || /^(?:Void|\(.*\)|HTTPURLResponse|URLResponse|Empty|EmptyResponse|Self|[A-Z]|some.*|any.*|\[.*)$/.test(u.type)) return null;
+    const g = u.type.match(/^([\w.]+)<(.+)>$/);
+    if (!g) return u.list ? `List<${u.type}>` : u.type;
+    const template = models[g[1]];
+    const args = splitGenerics(g[2]);
+    if (!template?.generics) return modelOf(args[0]);
+    // APIResponse<[OrderDTO]> is its own model, with the type filled in.
+    const label = `${g[1]}Of${args.map((a) => a.replace(/^\[([^:\]]+)\]$/, '$1List').replace(/\W/g, '')).join('')}`;
+    if (!models[label]) {
+      const { generics, ...rest } = template;
+      models[label] = { ...rest, name: label };
+      models[label].fields = template.fields.map(({ swift_type: type, ref, items, format, enum: values, ...f }) => {
+        const filled = generics.reduce((t, p, i) => t.replace(new RegExp(`\\b${p}\\b`, 'g'), args[i] ?? 'String'), type.replace(/\s+/g, ''));
+        const schema = swiftTypeToSchema(filled, enums);
+        const inner = modelOf(filled);
+        if (schema.ref && inner) schema.ref = inner.replace(/^List<(.+)>$/, '$1');
+        return { ...f, ...schema, nullable: Boolean(f.nullable || schema.nullable) };
+      });
+    }
+    return u.list ? `List<${label}>` : label;
   };
 
   for (const { path, code, feature } of src) {
     const am = code.match(/forHTTPHeaderField:\s*"Authorization"|"Authorization"\s*:\s*"Bearer|\.authorization\(\s*bearerToken:|"Authorization"\s*\]\s*=\s*"Bearer/);
     if (am && !auth && /Bearer|bearerToken/.test(code.slice(Math.max(0, am.index - 200), am.index + 200))) auth = { scheme: 'bearer', source: { file: path, line: lineAt(code, am.index) } };
     for (const m of code.matchAll(/forInfoDictionaryKey:\s*"(\w+)"/g)) if (BASEISH.test(m[1])) baseUrls.push({ name: m[1], value: `{${m[1]}}`, environment: null, source: { file: path, line: lineAt(code, m.index) }, unresolved: [`Info.plist value ${m[1]}`] });
-    for (const [k, v] of constants) if (!k.includes('.') && BASEISH.test(k) && /^https?:\/\//.test(v) && code.includes(k)) baseUrls.push({ name: k, value: v.replace(/\/$/, ''), environment: null, source: { file: path, line: null } });
+    for (const [k, v] of constants) if (BASEISH.test(k.split('.').pop()) && /^https?:\/\/[^/]+(?:\/|$)/.test(v) && code.includes(k.split('.').pop())) baseUrls.push({ name: k, value: v.replace(/\/$/, ''), environment: null, source: { file: path, line: null } });
 
     // (1) Functions calling URLSession or Alamofire.
     for (const f of funcs(code)) {
@@ -308,10 +357,12 @@ export function extractSwiftApi(files) {
         const args = parseArgs(inner);
         if (!args.positional[0]) continue;
         const url = resolveUrl(args.positional[0], lookup, locals);
-        const method = args.named.method ? METHOD(args.named.method) : 'GET';
+        if (isTransport(url, f)) continue;
+        const chosen = args.named.method ? METHOD(args.named.method) : 'GET';
+        const method = chosen ?? 'GET';
         const tail = f.body.slice(end, end + 400);
         const dec = tail.match(/(?:responseDecodable\(\s*of:|serializingDecodable\()\s*([^,)]+?)\.self/);
-        const extra = [];
+        const extra = chosen ? [] : ['HTTP method chosen at run time'];
         let request = null;
         const query = [];
         if (args.named.parameters) {
@@ -347,10 +398,12 @@ export function extractSwiftApi(files) {
         const expr = urlExpr && !/^(request|req|urlRequest)$/.test(urlExpr) ? urlExpr : callArg(Object.values(locals).find((v) => /^URLRequest\(/.test(v)) ?? '', 'URLRequest', 'url');
         if (!expr) continue;
         const url = resolveUrl(expr, lookup, locals);
-        const method = METHOD(f.body.match(/\.httpMethod\s*=\s*("?\.?\w+"?)/)?.[1] ?? 'GET');
+        if (isTransport(url, f)) continue;
+        const chosen = METHOD(f.body.match(/\.httpMethod\s*=\s*([\w."]+)/)?.[1] ?? 'GET');
+        const method = chosen ?? 'GET';
         const enc = f.body.match(/\.encode\(\s*(\w+)\s*\)/);
         const dec = f.body.match(/\.decode\(\s*([^,]+?)\.self\s*,\s*from:/);
-        const extra = [];
+        const extra = chosen ? [] : ['HTTP method chosen at run time'];
         let request = null;
         if (enc) {
           request = bodyType(enc[1]) ? modelOf(bodyType(enc[1])) : null;
@@ -361,6 +414,15 @@ export function extractSwiftApi(files) {
         for (const q of qi) if (!ep.parameters.some((x) => x.name === q.name)) ep.parameters.push({ name: q.name, in: 'query', required: q.from ? !/[?!]$/.test(f.params[q.from]) : null, type: q.from ? swiftTypeToSchema(f.params[q.from]).type : null });
         add(ep);
       }
+    }
+
+    // (3) The project's own API client: api.get("/orders"), Endpoint(method:path:), struct GetOrders: APIRequest.
+    for (const c of clientCalls(code, { functions: funcs(code), blocks: typeBlocks, depthZero, resolve: (e) => resolveUrl(e, lookup) })) {
+      const ep = build({ method: c.method, url: c.url, path, line: lineAt(code, c.index), feature, fname: c.name, request: c.body ? modelOf(c.body) : null, response: c.response ? modelOf(c.response) : null, extraUnresolved: c.unresolved, client: c.client });
+      const typeOf = (name) => (c.fn?.params[name] ? swiftTypeToSchema(c.fn.params[name]) : null);
+      for (const q of c.query) if (!ep.parameters.some((x) => x.name === q.name)) ep.parameters.push({ name: q.name, in: 'query', required: q.from ? !typeOf(q.from).nullable : null, type: q.from ? typeOf(q.from).type : null });
+      for (const x of ep.parameters) if (x.in === 'path' && /^(?:integer|number|boolean)$/.test(typeOf(x.name)?.type ?? '')) x.type = typeOf(x.name).type;
+      add(ep);
     }
 
     // (2) Endpoint enums / Moya TargetType: `var path: String { switch self { case .x: return "..." } }`.
@@ -376,13 +438,19 @@ export function extractSwiftApi(files) {
         if (/^https?:/.test(b.value)) baseUrls.push({ name: `${t.name}.baseURL`, value: b.value.replace(/\/$/, ''), environment: null, source: { file: path, line: lineAt(code, t.open + 1 + baseVar.index) } });
       }
       const moya = t.conforms.includes('TargetType');
+      // case create(NewOrder): the value carried by a POST, PUT or PATCH case is its body when it is a model.
+      const declared = src.flatMap((x) => typeBlocks(x.code, 'enum')).find((e) => e.name === t.name)?.body ?? t.body;
+      const payload = (label) => {
+        const m = depthZero(declared).match(new RegExp(`\\bcase\\s+(?:[^\\n]*,\\s*)?${label}\\s*\\(([^)]*)\\)`));
+        return m?.[1].split(',').map((x) => modelOf(x.split(':').pop().trim())).find((x) => x && models[x.replace(/^List<(.+)>$/, '$1')]) ?? null;
+      };
       for (const c of cases) {
         for (const label of c.labels) {
           const ev = resolveUrl(c.value, lookup);
           const mc = methods.find((x) => x.labels.includes(label)) ?? methods.find((x) => x.labels.includes('default'));
-          const method = mc ? METHOD(mc.value.replace(/^Moya\.Method\./, '').replace(/^HTTPMethod\./, '')) : 'GET';
+          const method = mc ? METHOD(mc.value) ?? 'GET' : 'GET';
           if (label === 'default') continue;
-          add(build({ method, url: ev, path, line: lineAt(code, t.open + 1 + pathVar.index), feature, fname: `${t.name}.${label}`, request: null, response: null, extraUnresolved: ['request and response models are not linked to endpoint enum cases'], client: moya ? 'moya' : 'endpoint enum' }));
+          add(build({ method, url: ev, path, line: lineAt(code, t.open + 1 + pathVar.index), feature, fname: `${t.name}.${label}`, request: /^(?:POST|PUT|PATCH)$/.test(method) ? payload(label) : null, response: null, extraUnresolved: ['the response model is not linked to endpoint enum cases'], client: moya ? 'moya' : 'endpoint enum' }));
         }
       }
     }
@@ -409,7 +477,7 @@ export function extractSwiftApi(files) {
     }
   }
   const seen = new Set();
-  return { endpoints, models: Object.fromEntries([...used].map((k) => [k, models[k]])), base_urls: baseUrls.filter((b) => (seen.has(b.value) ? false : seen.add(b.value))), authentication: auth, notes: [...new Set(notes)] };
+  return { endpoints, models: Object.fromEntries([...used].map((k) => [k, { ...models[k], fields: models[k].fields.map(({ swift_type: _, ...f }) => f), generics: undefined }])), base_urls: baseUrls.filter((b) => (seen.has(b.value) ? false : seen.add(b.value))), authentication: auth, notes: [...new Set(notes)] };
 }
 
 /** Parses `switch self { case .a, .b(let id): return "x" ... default: return .get }` into [{ labels, value }]. */

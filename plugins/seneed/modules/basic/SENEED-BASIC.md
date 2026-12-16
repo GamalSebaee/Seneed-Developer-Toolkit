@@ -137,6 +137,16 @@ Count; do not guess. For each item keep the numbers ("8 of 8 screen files end wi
   | `event`, `state` | has a name ending with `Event` / `State`, and is not a widget's `State` |
   | `repository`, `datasource`, `usecase`, `model`, `entity`, `service` | has a name ending with that word. `...Impl` counts as the same role |
 
+  For Android, use the supertype or annotation first, then the name: `viewmodel` (`ViewModel`,
+  `@HiltViewModel`), `activity`, `fragment`, `dao` (`@Dao`), `worker`, `screen` (a `@Composable` whose name ends
+  with `Screen` or `Page`), `repository`, `datasource`, `usecase`. Suffixes look like `ViewModel.kt`.
+
+  For iOS: `view_controller`, `screen` (a `View` whose name ends with `Screen` or `Page`), `viewmodel` (the name
+  ends with `ViewModel`, or an `@Observable` class whose name ends with `Model` or `Store`), `reducer`
+  (`@Reducer`), `coordinator`, `repository`, `datasource`, `usecase`. Suffixes look like `ViewModel.swift`.
+- **Native projects**: a feature can be a Gradle module (`feature/orders/impl`) or a Swift package
+  (`Packages/OrdersFeature`). Read SDK levels from the Gradle files and `gradle/libs.versions.toml`, or from the
+  Xcode project, `project.yml` or `Package.swift`.
 - **Placement**: a folder pattern that at least 80% of a role's files share.
 - **Layers**: folders such as `presentation`, `domain`, `data`, `datasources`, and which layer imports
   which.
@@ -536,6 +546,18 @@ naming:
 | ANDROID-NAMING-004 | high | naming | no | **Inconsistent rename.** A renamed Kotlin/Java file must keep satisfying the naming rules its previous name satisfied. |
 | ANDROID-ARCH-001 | high | architecture | no | **Forbidden layer dependency.** Package imports must respect the approved architecture dependency restrictions. |
 | ANDROID-LIFECYCLE-001 | high | performance | no | **Lifecycle, context leaks and main-thread work.** Activities, Fragments and ViewModels must not leak Context, block the main thread, or collect flows outside lifecycle-aware scopes. Check for Activity/View references held by ViewModels or singletons, GlobalScope usage, runBlocking on the main thread, flow collection without repeatOnLifecycle, and network/disk I/O on Dispatchers.Main. |
+| ANDROID-NAMING-005 | medium | naming | no | **Required component suffix.** Files whose main declaration has a known role (view model, repository, screen...) end with the approved suffix for that role. |
+| ANDROID-STRUCT-001 | medium | structure | no | **Component placement.** Components live in the packages or modules approved for their role. |
+| ANDROID-COROUTINE-001 | medium | performance | no | **Structured concurrency.** Coroutines are started in a scope that is cancelled with its owner, and never block the calling thread. |
+| ANDROID-COMPOSE-001 | low | performance | no | **Lifecycle-aware state collection.** Compose collects flows with collectAsStateWithLifecycle, so collection stops while the app is in the background. |
+| ANDROID-PLATFORM-001 | medium | maintainability | no | **Removed and replaced platform APIs.** Code does not depend on callbacks and libraries that current Android versions no longer support. |
+| ANDROID-MANIFEST-001 | high | configuration | no | **Explicit android:exported.** Activities, services and receivers with an intent filter declare android:exported. Without it the app does not install on Android 12 or later. |
+| ANDROID-SEC-001 | high | security | no | **PendingIntent mutability.** Every PendingIntent says whether it can be changed. Without a flag it throws on Android 12 or later, and a mutable one can be hijacked. |
+| ANDROID-SEC-002 | medium | security | no | **Unsafe transport and storage settings.** The app does not switch off transport security or open its files to other apps. |
+| ANDROID-GRADLE-001 | low | configuration | no | **Outdated build configuration.** Gradle files do not use plugins, repositories and options that current tools removed. |
+| ANDROID-COMPOSE-002 | medium | performance | no | **Compose state, effects and recomposition.** Composables are side-effect free, hoist their state and stay cheap to recompose. Check for state created without remember, rememberSaveable missing for input that must survive recreation, side effects outside LaunchedEffect or DisposableEffect, effect keys that miss a value the effect uses, state read too high in the tree (prefer lambda modifiers for animations and scroll), lazy lists without stable keys, and a ViewModel passed down to child composables. |
+| ANDROID-PLATFORM-002 | high | maintainability | no | **Behavior of the targeted Android version.** The change works with the behavior that the target SDK of this project turns on. Read platform_context in the context bundle and check only the points listed there for this target SDK, such as window insets and edge to edge, predictive back, foreground service types, notification and media permissions, and layouts on large screens. Do not report a version requirement that platform_context does not list. |
+| ANDROID-NAV-001 | medium | maintainability | no | **Navigation keys and back stack.** Navigation is type safe, survives process death and has one owner. Check that routes and Navigation 3 keys are @Serializable and carry ids rather than whole objects, that every key has an entry, that the back stack is saved (rememberNavBackStack), that removing the last entry is handled, that view models are scoped to their entry, and that a feature module does not depend on the implementation module of another feature. |
 
 ### iOS
 
@@ -555,6 +577,16 @@ naming:
 | IOS-NAMING-002 | low | naming | no | **Type naming.** Classes, structs, enums, protocols and actors use PascalCase. |
 | IOS-NAMING-003 | high | naming | no | **Inconsistent rename.** A renamed Swift file must keep satisfying the naming rules its previous name satisfied. |
 | IOS-MEMORY-001 | high | performance | no | **Retain cycles and actor isolation.** Closures capturing self must not create retain cycles; UI updates must run on the MainActor. Check escaping closures and Combine sinks that capture self strongly while stored on self, delegates not declared weak, Task blocks updating UI off the MainActor, and AnyCancellable sets never cleared. |
+| IOS-NAMING-004 | medium | naming | no | **Required component suffix.** Files whose main type has a known role (view model, view controller, repository...) end with the approved suffix for that role. |
+| IOS-STRUCT-001 | medium | structure | no | **Component placement.** Types live in the folders or modules approved for their role. |
+| IOS-ARCH-001 | high | architecture | no | **Forbidden layer dependency.** Imports of frameworks and local modules respect the approved architecture dependency restrictions. |
+| IOS-CONCURRENCY-001 | high | performance | no | **Blocking the main thread.** Code does not wait synchronously for the main queue. |
+| IOS-CONCURRENCY-002 | low | maintainability | no | **Switched-off data race checks.** Types and variables that opt out of data race checking explain how they are protected. |
+| IOS-PLATFORM-001 | low | maintainability | no | **Removed and replaced platform APIs.** Code does not use UIKit and SwiftUI APIs that current SDKs deprecated and that behave wrongly with several windows or scenes. |
+| IOS-PLATFORM-002 | low | configuration | no | **Design compatibility key.** The app does not depend on UIDesignRequiresCompatibility to keep its old appearance. |
+| IOS-SEC-001 | high | security | no | **Unsafe transport and credential storage.** The app does not switch off App Transport Security or keep credentials outside the Keychain. |
+| IOS-SWIFTUI-001 | medium | performance | no | **SwiftUI state ownership.** Views own, pass and observe state with the property wrapper that fits the model. With ObservableObject: the owner uses @StateObject and others @ObservedObject. With @Observable: the owner uses @State, others a plain property, @Bindable or @Environment(Type.self). Check for models created again in body or init, work in body that belongs in task, task(id:) without the value it depends on, unstable ForEach ids, and NavigationStack paths that hold whole models instead of ids. |
+| IOS-PLATFORM-003 | high | maintainability | no | **Behavior of the SDK and Swift settings.** The change works with the deployment target, Swift version and concurrency settings of this project. Read platform_context in the context bundle and check only the points listed there, such as missing availability checks for the deployment target, values that cross actors without being Sendable, default MainActor isolation, and the scene life cycle. Do not report a version requirement that platform_context does not list. |
 
 ## Appendix: review checklists
 
@@ -660,10 +692,15 @@ naming:
   static fields.
 - **Permissions and background work:** runtime permission checks missing, foreground-service and
   WorkManager constraints, exported components without permissions.
-- **Compose:** state not hoisted/remembered, side effects outside `LaunchedEffect`, unstable
-  parameters causing recomposition storms. **XML UI:** nested weights, missing content
+- **Compose:** state not hoisted or remembered, `rememberSaveable` missing for user input, side effects
+  outside `LaunchedEffect`, effect keys that miss a value, lazy lists without keys, state read too high
+  in the tree, window insets not applied, layouts that only fit one window size. **XML UI:** nested weights, missing content
   descriptions.
-- **Networking:** Retrofit/OkHttp clients created per call, missing timeouts, interceptors
+- **Navigation:** routes or Navigation 3 keys that are not `@Serializable` or carry whole objects, keys
+  without an entry, a back stack that is not saved, view models not scoped to their entry.
+- **Kotlin Multiplatform:** platform APIs in `commonMain`, `expect` without an `actual`.
+- **Storage:** Room schema changes without a migration, queries on the main thread, DataStore created twice.
+- **Networking:** Retrofit, OkHttp or Ktor clients created per call, missing timeouts, interceptors
   logging bodies with tokens in release builds.
 - **Dependency injection:** Hilt/Koin scope mismatches (activity-scoped object in singleton).
 
@@ -672,13 +709,18 @@ naming:
 **Look for (only what your focus covers):**
 - **Concurrency:** UI updated off the `MainActor`, `Task {}` capturing `self` strongly in
   long-lived objects, missing cancellation, data races on shared mutable state, `DispatchQueue.main.sync`
-  deadlocks.
+  deadlocks, non-`Sendable` values that cross actors, `@unchecked Sendable` or `nonisolated(unsafe)` without
+  a lock, actor state assumed unchanged after an `await`, heavy work on a type that is `MainActor` by default.
 - **Memory:** closures stored on `self` capturing `self` strongly, delegates not `weak`, Combine
   `sink` stored without `[weak self]`, `AnyCancellable` sets never cleared, `NotificationCenter`
   observers never removed.
 - **UIKit lifecycle:** work in `viewDidLoad` that depends on layout, observers added in
   `viewWillAppear` but not removed. **SwiftUI:** `@StateObject` vs `@ObservedObject` misuse,
-  heavy work in `body`, state mutated during view updates.
+  `@Observable` models not owned by `@State` or bound without `@Bindable`, heavy work in `body`, state
+  mutated during view updates, `.task` that should be `.task(id:)`, navigation paths that hold whole models.
+- **SwiftData and Core Data:** models or contexts used across actors, model changes without a migration plan,
+  fetches in `body`.
+- **Availability:** newer APIs without `#available` for the deployment target.
 - **Networking:** `URLSession` tasks not cancelled, missing status-code handling, ATS exceptions.
 - **Security:** tokens in `UserDefaults` instead of Keychain, missing Keychain accessibility class.
 - **Error handling:** `try!`/`as!` on external data, errors swallowed by `try?` where the user

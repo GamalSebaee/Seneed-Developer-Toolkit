@@ -1,12 +1,15 @@
 # iOS example
 
-Native iOS support in 0.2.0 is **partial**: detection (`.xcodeproj`, Swift Package Manager),
-naming (including `Type+Category.swift`), inconsistent renames, classification and optional
-SwiftLint. Swift imports are modules, so path-based layer rules do not apply yet.
+Two small projects to try Seneed on:
 
-A minimal SwiftUI project is in [tests/fixtures/ios_app](../../tests/fixtures/ios_app):
+| Project | Shows |
+|---|---|
+| [ios_modern](../../tests/fixtures/ios_modern) | XcodeGen, local Swift packages, Observation, value-based navigation, an own API client |
+| [ios_app](../../tests/fixtures/ios_app) | A small SwiftUI app with an Xcode project |
 
 ```bash
-cp -r tests/fixtures/ios_app /tmp/shop-ios && cd /tmp/shop-ios && git init -q && git add -A && git commit -qm init
+cp -r tests/fixtures/ios_modern /tmp/store && cd /tmp/store && git init -q && git add -A && git commit -qm init
 node /path/to/plugins/seneed/scripts/seneed.mjs init --dry-run
 ```
+
+[What Seneed reads in iOS projects](../../docs/engineering-packs.md#native-android-and-ios-in-detail)

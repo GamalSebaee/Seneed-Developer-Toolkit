@@ -1,9 +1,9 @@
 // Android UI facts: resource files (colors, dimens, styles, layouts, navigation graphs), Jetpack
 // Compose code, activities and fragments. Partial: layouts and navigation built at run time are not seen.
-import { stripCLike } from '../../../../core/utilities/source.mjs';
-import { UiFacts, Source, addTo, constructed, describeStyle, dimensionKind, fromArgb, fromResourceHex, normalizeRoute, numberOf, unquote } from '../../../../core/utilities/ui.mjs';
+import { stripCLike, typeHeader } from '../../../../core/utilities/source.mjs';
+import { UiFacts, Source, addTo, constructed, describeStyle, dimensionKind, fromArgb, fromResourceHex, normalizeRoute, numberOf, rgba, unquote } from '../../../../core/utilities/ui.mjs';
 
-const ELEMENTS = new Set('Scaffold TopAppBar CenterAlignedTopAppBar LargeTopAppBar BottomAppBar NavigationBar NavigationRail TabRow LazyColumn LazyRow LazyVerticalGrid HorizontalPager Card ElevatedCard OutlinedCard ListItem TextField OutlinedTextField BasicTextField SearchBar Button OutlinedButton TextButton FilledTonalButton ElevatedButton IconButton FloatingActionButton ExtendedFloatingActionButton Checkbox RadioButton Switch Slider DropdownMenu AlertDialog ModalBottomSheet Snackbar Image AsyncImage Icon CircularProgressIndicator LinearProgressIndicator HorizontalDivider Divider AssistChip FilterChip Badge AndroidView'.split(' '));
+const ELEMENTS = new Set('Scaffold TopAppBar CenterAlignedTopAppBar LargeTopAppBar BottomAppBar NavigationBar NavigationRail TabRow LazyColumn LazyRow LazyVerticalGrid HorizontalPager Card ElevatedCard OutlinedCard ListItem TextField OutlinedTextField BasicTextField SearchBar Button OutlinedButton TextButton FilledTonalButton ElevatedButton IconButton FloatingActionButton ExtendedFloatingActionButton Checkbox RadioButton Switch Slider DropdownMenu AlertDialog ModalBottomSheet Snackbar Image AsyncImage Icon CircularProgressIndicator LinearProgressIndicator HorizontalDivider Divider AssistChip FilterChip InputChip SuggestionChip Badge AndroidView MediumTopAppBar MediumFlexibleTopAppBar LargeFlexibleTopAppBar SecureTextField OutlinedSecureTextField ExposedDropdownMenuBox DatePicker DatePickerDialog TimePicker ButtonGroup SplitButtonLayout FloatingActionButtonMenu HorizontalFloatingToolbar VerticalFloatingToolbar LoadingIndicator ContainedLoadingIndicator LinearWavyProgressIndicator CircularWavyProgressIndicator ShortNavigationBar WideNavigationRail NavigationSuiteScaffold ListDetailPaneScaffold NavigableListDetailPaneScaffold SupportingPaneScaffold NavigableSupportingPaneScaffold ModalNavigationDrawer PermanentNavigationDrawer PrimaryTabRow SecondaryTabRow SingleChoiceSegmentedButtonRow MultiChoiceSegmentedButtonRow PullToRefreshBox SwipeToDismissBox HorizontalMultiBrowseCarousel HorizontalUncontainedCarousel LazyVerticalStaggeredGrid LazyHorizontalGrid VerticalPager FlowRow FlowColumn BottomSheetScaffold RichTooltip SubcomposeAsyncImage GlideImage CameraXViewfinder Canvas'.split(' '));
 const LAYOUT_ONLY = /^(?:LinearLayout|RelativeLayout|FrameLayout|ConstraintLayout|CoordinatorLayout|merge|include|data|layout|variable|import|requestFocus|fragment|FragmentContainerView|Space|Guideline|Barrier|Group)$/;
 const THEME_COLOR = /\bMaterialTheme\s*\.\s*(colorScheme|colors|typography)\s*\.\s*(\w+)/;
 
@@ -23,15 +23,73 @@ export function extractAndroidUi(ctx, files) {
   });
   for (const src of sources) collectCompose(src, facts);
   linkNamedValues(sources, facts);
-  const hosts = sources.flatMap((src) => collectTypes(src, facts, { consts, strings, graph }));
+  const links = navigationHelpers(sources);
+  const hosts = sources.flatMap((src) => collectTypes(src, facts, { consts, strings, graph, links }));
   // A navigate() call inside a route's block belongs to the screen that the block shows.
   for (const h of hosts) {
     const type = h.targets.map((t) => facts.types.find((x) => x.name === t)).find(Boolean);
     if (type) h.navigation(type);
   }
+  // ordersScreen(onOpen = navController::navigateToDetails): the arguments belong to the screens it registers.
+  for (const src of sources) {
+    for (const [name, targets] of links.builders) {
+      src.each(new RegExp(`(?<![\\w.]|fun )${name}\\s*\\(`), (m, index, open) => {
+        const type = facts.types.find((x) => targets.includes(x.name));
+        if (type) src.navigation(type, src.span(open));
+      });
+    }
+  }
+  unwrapRoutes(facts);
   readManifest(ctx, files, facts);
-  facts.image_files = files.filter((f) => /\/res\/(?:drawable|mipmap)[^/]*\/[^/]+\.(?:png|jpe?g|webp|xml|gif)$/.test(f)).map((f) => f.split('/').pop().replace(/(?:\.9)?\.\w+$/, '')).filter((n, i, all) => all.indexOf(n) === i);
+  facts.image_files = files.filter((f) => /\/(?:res|composeResources)\/(?:drawable|mipmap)[^/]*\/[^/]+\.(?:png|jpe?g|webp|xml|gif)$/.test(f)).map((f) => f.split('/').pop().replace(/(?:\.9)?\.\w+$/, '')).filter((n, i, all) => all.indexOf(n) === i);
   return facts;
+}
+
+const lastName = (text) => text.split('.').pop();
+const RECEIVER = 'NavController|NavHostController|NavBackStack|SnapshotStateList|MutableList|Navigator|AppNavigator';
+const BUILDER = 'NavGraphBuilder|EntryProviderScope|EntryProviderBuilder';
+
+/**
+ * Navigation is often wrapped: `fun NavController.navigateToOrders() = navigate(OrdersRoute)` opens a screen and
+ * `fun NavGraphBuilder.ordersScreen(...) { composable<OrdersRoute> { ... } }` registers one.
+ */
+function navigationHelpers(sources) {
+  const opens = new Map();
+  const builders = new Map();
+  for (const src of sources) {
+    src.each(new RegExp(`\\bfun\\s+(?:<[^>]*>\\s*)?(${RECEIVER}|${BUILDER})(?:<[^>(]*>)?\\s*\\.\\s*(\\w+)\\s*\\(`), (m, index, open) => {
+      const params = src.span(open);
+      const after = src.code.slice(params.end + 1).match(/^\s*(?::\s*\w+\s*)?([{=])/);
+      if (!after) return;
+      const at = params.end + after[0].length;
+      const range = after[1] === '{' ? src.span(at) : { start: at + 1, end: at + 1 + Math.max(0, src.code.slice(at + 1).search(/\n\s*\n|\n\}|$/)) };
+      if (new RegExp(`^(?:${BUILDER})$`).test(m[1])) {
+        builders.set(m[2], []);
+        src.builders = [...(src.builders ?? []), { name: m[2], ...range }];
+        return;
+      }
+      const body = src.code.slice(range.start, range.end);
+      const key = body.match(/(?<!\w)(?:navigate|add|push|goTo)\s*(?:<[^()]*>)?\s*\(\s*(?:\w+\s*=\s*)?([A-Z][\w.]*)/)?.[1];
+      if (key) opens.set(m[2], lastName(key));
+    });
+  }
+  return { opens, builders };
+}
+
+/** OrdersRoute { OrdersScreen(...) }: a route to a small wrapper is a route to the screen inside it. */
+function unwrapRoutes(facts) {
+  const named = (n) => /(Screen|Page)$/.test(n);
+  for (const r of facts.routes) {
+    r.targets = r.targets.map((name) => {
+      const type = facts.types.find((t) => t.name === name);
+      if (!type || type.kind !== 'composable' || named(name)) return name;
+      const inner = type.calls.filter((c) => named(c) && facts.types.some((t) => t.name === c));
+      if (inner.length !== 1) return name;
+      const screen = facts.types.find((t) => t.name === inner[0]);
+      for (const o of type.opens.splice(0)) screen.opens.push(o);
+      return screen.name;
+    });
+  }
 }
 
 // ---------------------------------------------------------------- resources
@@ -39,9 +97,9 @@ const attrs = (text) => Object.fromEntries([...text.matchAll(/([\w:]+)\s*=\s*"([
 const xmlSource = (rel, text) => new Source(rel, text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' ')), text);
 
 function readValues(ctx, files, facts, strings) {
-  const values = files.filter((f) => /\/res\/values[^/]*\/[^/]+\.xml$/.test(f));
+  const values = files.filter((f) => /\/(?:res|composeResources)\/values[^/]*\/[^/]+\.xml$/.test(f));
   for (const rel of values) {
-    const folder = rel.match(/\/res\/values([^/]*)\//)[1];
+    const folder = rel.match(/\/(?:res|composeResources)\/values([^/]*)\//)[1];
     const src = xmlSource(rel, ctx.read(rel) ?? '');
     const theme = folder.includes('night') ? { theme: 'dark' } : {};
     if (!folder) for (const m of src.code.matchAll(/<string\s+[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g)) strings.set(m[1], m[2].trim());
@@ -89,7 +147,7 @@ function readValues(ctx, files, facts, strings) {
   for (const t of facts.tokens) if (t.reference) facts.use('color', { token: t.reference }, null, { file: t.file, line: t.line });
 
   const families = new Map();
-  for (const f of files.filter((x) => /\/res\/font\/[^/]+\.(?:ttf|otf)$/.test(x))) {
+  for (const f of files.filter((x) => /\/(?:res|composeResources)\/font\/[^/]+\.(?:ttf|otf)$/.test(x))) {
     const [, family, weight] = f.split('/').pop().match(/^(.+?)(?:[_-](thin|extralight|light|regular|medium|semibold|bold|extrabold|black|italic))*\.\w+$/);
     if (!families.has(family)) families.set(family, { files: [], weights: [], at: { file: f, line: null } });
     families.get(family).files.push(f);
@@ -174,14 +232,14 @@ function describeFile(src, consts) {
     const open = rest.search(/[{}]|\n\s*\n/);
     const has = open >= 0 && rest[open] === '{';
     const range = has ? src.span(index + m[0].length + open) : null;
-    src.blocks.push({ kind: 'class', name: m[1], header: rest.slice(0, open < 0 ? 300 : open), index, start: range?.start ?? index, end: range?.end ?? index });
+    src.blocks.push({ kind: 'class', name: m[1], supertypes: typeHeader(src.code, index + m[0].length, { language: src.rel.endsWith('.java') ? 'java' : 'kotlin' }).supertypes, header: rest.slice(0, open < 0 ? 300 : open), index, start: range?.start ?? index, end: range?.end ?? index });
     // object Orders : Screen("orders") is read later as Screen.Orders.route
     const route = src.raw.slice(index + m[0].length).match(/^\s*:\s*\w+\s*\(\s*(?:route\s*=\s*)?"([^"\n]*)"/);
     if (route) for (const outer of ['', ...src.blocks.filter((b) => b.start < index && b.end > index).map((b) => `${b.name}.`)]) consts.set(`${outer}${m[1]}.route`, route[1]);
   });
   src.each(/@Composable\b/, (m, index) => {
-    const f = src.code.slice(index, index + 600).match(/^@Composable(?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:private|internal|public)\s+)?fun\s+(?:<[^>]*>\s*)?(?:\w+\.)?([A-Z]\w*)\s*\(/);
-    if (!f || /@Preview/.test(src.code.slice(Math.max(0, index - 120), index + f[0].length).split(/\}\s*/).pop())) return;
+    const f = src.code.slice(index, index + 600).match(/^@Composable(?:\s*@\w+(?:\((?:[^()]|\([^()]*\))*\))?)*\s*(?:(?:private|internal|public|override|actual|inline)\s+)*fun\s+(?:<[^>]*>\s*)?(?:\w+\.)?([A-Z]\w*)\s*\(/);
+    if (!f || /@\w*Preview/.test(src.code.slice(Math.max(0, index - 120), index + f[0].length).split(/\}\s*/).pop())) return;
     const params = src.span(index + f[0].length - 1);
     const after = src.code.slice(params.end + 1).match(/^\s*(?::\s*\w+\s*)?([{=])/);
     if (!after) return;
@@ -221,7 +279,7 @@ function parseTextStyle(src, open) {
 function collectCompose(src, facts) {
   const themes = [];
   const inTheme = (i) => themes.some((r) => i >= r.start && i < r.end);
-  const COLOR = /(?<![\w.])Color\s*\(\s*0x([0-9A-Fa-f]{8})\s*\)|(?<![\w.])Color\.(Black|White|Red|Green|Blue|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta)\b/;
+  const COLOR = /(?<![\w.])Color\s*\(\s*(?:color\s*=\s*)?0x([0-9A-Fa-f]{8})\s*\)|(?<![\w.])Color\.(Black|White|Red|Green|Blue|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta)\b/;
   const NAMES = { Black: '#000000', White: '#FFFFFF', Red: '#FF0000', Green: '#00FF00', Blue: '#0000FF', Gray: '#888888', LightGray: '#CCCCCC', DarkGray: '#444444', Yellow: '#FFFF00', Cyan: '#00FFFF', Magenta: '#FF00FF' };
   const valueOf = (m) => (m[1] ? { value: fromArgb(m[1]) } : { value: NAMES[m[2]], label: `Color.${m[2]}` });
 
@@ -252,6 +310,20 @@ function collectCompose(src, facts) {
     if (name) facts.token('color', name, c.value, src.at(index));
     else facts.use('color', c, src.ownerAt(index), src.at(index));
   });
+  // Color(red = 0xB3, green = 0x26, blue = 0x1E) and Color(0.7f, 0.1f, 0.1f)
+  src.each(/(?<![\w.])Color\s*\(/, (m, index, open) => {
+    const range = src.span(open);
+    const by = src.named(range, '=');
+    const list = by.red ? [by.red, by.green, by.blue, by.alpha] : src.args(range, '=').filter((a) => !a.name);
+    if (list.length < 3 || inTheme(index)) return;
+    const float = list.some((a) => a && /[.f]/.test(a.text) && !/^0x/i.test(a.text));
+    const [r, g, b, a] = list.map((x) => (!x ? undefined : /^0x[\da-f]+$/i.test(x.text) ? parseInt(x.text, 16) : /^[\d.]+f?$/.test(x.text) ? parseFloat(x.text) * (float ? 255 : 1) : NaN));
+    if ([r, g, b].some((v) => v === undefined || Number.isNaN(v))) return;
+    const value = rgba(r, g, b, a === undefined || Number.isNaN(a) ? 1 : a / 255);
+    const name = src.nameAt(index);
+    if (name) facts.token('color', name, value, src.at(index));
+    else facts.use('color', { value }, src.ownerAt(index), src.at(index));
+  });
   src.each(/(?<![\w.])(?:TextStyle|Text)\s*\(/, (m, index, open) => {
     if (inTheme(index)) return;
     const details = parseTextStyle(src, open);
@@ -274,7 +346,7 @@ function collectCompose(src, facts) {
     if (kind) facts.token(kind, name, Number(m[2]), src.at(index));
   });
   src.each(/(?<![\w.])Icons(?:\.\w+)*\.([A-Z]\w*)\.(\w+)/, (m, index) => facts.icons.push({ name: m[0], owner: src.ownerAt(index), ...src.at(index) }));
-  src.each(/\bR\.(color|drawable|mipmap|style|dimen|font)\.(\w+)/, (m, index) => {
+  src.each(/\b(?:R|Res)\.(color|drawable|mipmap|style|dimen|font)\.(\w+)/, (m, index) => {
     const at = src.at(index);
     const owner = src.ownerAt(index);
     const token = `@${m[1]}/${m[2]}`;
@@ -299,12 +371,15 @@ function linkNamedValues(sources, facts) {
   }
 }
 
-function collectTypes(src, facts, { consts, strings, graph }) {
+function collectTypes(src, facts, { consts, strings, graph, links }) {
   const routeOf = (expr) => {
     const text = String(expr ?? '').trim();
     const literal = unquote(text);
     if (literal !== null) return normalizeRoute(literal.replace(/\$\{([\w.]+)\}/g, (all, key) => consts.get(key) ?? all));
-    return consts.has(text) ? normalizeRoute(consts.get(text)) : null;
+    if (consts.has(text)) return normalizeRoute(consts.get(text));
+    // Type-safe routes and navigation keys: OrderDetails(id), Orders, Orders::class
+    const key = text.match(/^(?:route\s*=\s*)?([A-Z][\w.]*)\s*(?:\(|::class|$)/)?.[1];
+    return key && !/^[A-Z_\d]+$/.test(lastName(key)) && !/\.[a-z]\w*$/.test(key) ? lastName(key) : null;
   };
   const navigation = (type, range) => {
     const at = (index) => src.at(index).line;
@@ -320,15 +395,24 @@ function collectTypes(src, facts, { consts, strings, graph }) {
       const route = routeOf(first.text);
       type.opens.push(route === null ? { how: 'push', unresolved: first.text.slice(0, 80), line: at(index) } : { how: 'push', route, line: at(index) });
     }, range);
+    // Navigation 3 and other back stacks the app owns: backStack.add(CartKey), backStack += CartKey
+    src.each(/\b(\w*(?:[sS]tack|[nN]avigator|[nN]avController))\s*(?:\.\s*(?:add|push|goTo|replaceAll|replace)\s*\(\s*|\+=\s*)([A-Z][\w.]*)/, (m, index) => type.opens.push({ how: 'push', route: lastName(m[2]), line: at(index) }), range);
+    src.each(/(?:\.|::)\s*(\w+)/, (m, index) => {
+      const route = links.opens.get(m[1]);
+      if (route) type.opens.push({ how: 'push', route, line: at(index) });
+    }, range);
     src.each(/\bIntent\s*\([^()]*?,\s*(\w+)(?:::class\.java|\.class)/, (m, index) => type.opens.push({ how: 'push', targets: [m[1]], line: at(index) }), range);
     src.each(/\.(?:replace|add)\s*\(\s*[\w.]+\s*,\s*([A-Z]\w*)/, (m, index) => type.opens.push({ how: 'push', targets: [m[1]], line: at(index) }), range);
     src.each(/(?<![\w.])([A-Z]\w*(?:Dialog|Sheet|Fragment))\s*\([^()]*\)\s*\.show\s*\(/, (m, index) => type.opens.push({ how: /Sheet/.test(m[1]) ? 'sheet' : 'dialog', targets: [m[1]], line: at(index) }), range);
   };
 
+  src.navigation = navigation;
+
   // NavHost: composable("orders") { OrdersScreen(onOpen = { nav.navigate("orders/$id") }) }
   const hosts = [];
-  src.each(/(?<![\w.])(?:composable|dialog|bottomSheet)\s*(?:<\s*([\w.]+)\s*>)?\s*[({]/, (m, index, open) => {
-    let route = m[1] ?? null;
+  src.each(/(?<![\w.])(?:composable|dialog|bottomSheet|entry)\s*(?:<\s*([\w.]+)\s*>)?\s*[({]/, (m, index, open) => {
+    let route = m[1] ? lastName(m[1]) : null;
+    if (!route && m[0].startsWith('entry') && !/\b(?:entryProvider|EntryProviderScope|EntryProviderBuilder)\b/.test(src.code)) return;
     let range = src.span(open);
     if (src.code[open] === '(') {
       const args = src.args(range, '=');
@@ -345,6 +429,23 @@ function collectTypes(src, facts, { consts, strings, graph }) {
     if (!targets.length) return;
     facts.routes.push({ route, targets, ...src.at(index) });
     hosts.push({ targets, ...range });
+    const builder = src.builders?.find((b) => index >= b.start && index < b.end);
+    if (builder) links.builders.get(builder.name).push(...targets);
+  });
+  // entryProvider = { key -> when (key) { is OrdersKey -> NavEntry(key) { OrdersScreen() } } }
+  src.each(/\b(?:is\s+)?([A-Z][\w.]*)\s*->\s*NavEntry\s*\(/, (m, index, open) => {
+    const args = src.span(open);
+    const brace = src.code.slice(args.end + 1).match(/^\s*\{/);
+    if (!brace) return;
+    const range = src.span(args.end + brace[0].length);
+    const targets = constructed(src, range);
+    if (!targets.length) return;
+    facts.routes.push({ route: lastName(m[1]), targets, ...src.at(index) });
+    hosts.push({ targets, ...range });
+  });
+  src.each(/(?<![\w.])rememberNavBackStack\s*\(/, (m, index, open) => {
+    const key = src.args(src.span(open), '=').map((a) => routeOf(a.text)).filter(Boolean)[0];
+    if (key) facts.start.push({ route: key, targets: [], ...src.at(index) });
   });
   src.each(/(?<![\w.])NavHost\s*\(/, (m, index, open) => {
     const start = src.named(src.span(open), '=').startDestination;
@@ -353,8 +454,8 @@ function collectTypes(src, facts, { consts, strings, graph }) {
 
   for (const b of src.blocks) {
     const at = src.at(b.index);
-    const isActivity = b.kind === 'class' && /[:\s]\s*(?:extends\s+)?\w*Activity\b/.test(b.header);
-    const isFragment = b.kind === 'class' && /[:\s]\s*(?:extends\s+)?\w*Fragment\b/.test(b.header);
+    const isActivity = b.kind === 'class' && b.supertypes.some((s) => /Activity$/.test(s));
+    const isFragment = b.kind === 'class' && b.supertypes.some((s) => /(?:Fragment|FragmentDialog)$/.test(s));
     if (b.kind !== 'composable' && !isActivity && !isFragment) continue;
     const dialog = /DialogFragment|BottomSheet/.test(b.header);
     const type = facts.type({ name: b.name, kind: b.kind === 'composable' ? 'composable' : isActivity ? 'activity' : 'fragment', ...at });
@@ -368,7 +469,7 @@ function collectTypes(src, facts, { consts, strings, graph }) {
     const scope = src.code.slice(b.index, b.end);
     for (const m of scope.matchAll(/\bR\.layout\.(\w+)/g)) addTo(type.calls, layoutType(m[1]));
     for (const m of scope.matchAll(/\b([A-Z]\w*)Binding\s*(?:\.inflate|\.bind|::inflate|::bind)/g)) addTo(type.calls, layoutType(m[1].replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()));
-    for (const m of src.raw.slice(b.start, b.end).matchAll(/\bText\s*\(\s*(?:text\s*=\s*)?"((?:[^"\\\n]|\\.)+)"|\bR\.string\.(\w+)/g)) addTo(type.texts, m[1] ?? strings.get(m[2]), 40);
+    for (const m of src.raw.slice(b.start, b.end).matchAll(/\bText\s*\(\s*(?:text\s*=\s*)?"((?:[^"\\\n]|\\.)+)"|\b(?:R|Res)\.string\.(\w+)/g)) addTo(type.texts, m[1] ?? strings.get(m[2]), 40);
     if (!hosts.some((h) => h.start >= b.start && h.end <= b.end)) navigation(type, b);
     else {
       // The host shows its screens through routes; it does not contain them.

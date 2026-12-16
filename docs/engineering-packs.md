@@ -46,8 +46,27 @@ supported, so the core never needs technology-specific conditions.
 | Technology | Detection | Conventions | Review rules | Static tools | Docs | API | UI |
 |---|---|---|---|---|---|---|---|
 | Flutter | ✅ apps, packages, workspaces, embedded hosts | ✅ naming, suffixes, placement, layers | ✅ 9 deterministic + AI guidance | dart format, dart analyze | ✅ | ✅ Dio, Retrofit, http | ✅ themes, named values, go_router, GetX, auto_route, named routes |
-| Android | ✅ Gradle modules | 🟡 naming, layers | 🟡 naming, resources, renames, layers | ktlint (Gradle tools never auto-run) | 🟡 | 🟡 Retrofit (Kotlin, Java) | 🟡 Compose, XML resources and layouts, navigation graphs, intents |
-| iOS | ✅ xcodeproj, SwiftPM | 🟡 naming | 🟡 naming, renames | SwiftLint (xcodebuild never auto-run) | 🟡 | 🟡 URLSession, Alamofire, Moya / endpoint enums | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+| Android | ✅ Gradle modules, version catalogs, Kotlin Multiplatform | ✅ naming, suffixes, placement, layers | ✅ 14 deterministic + AI guidance for your SDK levels | ktlint (Gradle tools never auto-run) | ✅ | 🟡 Retrofit, Ktor, OkHttp | 🟡 Compose, XML, Navigation 2 and 3, intents |
+| iOS | ✅ Xcode, workspaces, SwiftPM, XcodeGen, Tuist, CocoaPods libraries | ✅ naming, suffixes, placement, layers and modules | ✅ 11 deterministic + AI guidance for your Swift settings | SwiftLint (xcodebuild never auto-run) | ✅ | 🟡 URLSession, Alamofire, Moya, your own API client | 🟡 SwiftUI, UIKit, asset catalogs, storyboards |
+
+### Native Android and iOS in detail
+
+| | Android | iOS |
+|---|---|---|
+| **Versions read** | compile, target and min SDK, Android Gradle plugin, Kotlin, Compose BOM | deployment target, Swift version, strict concurrency, default actor isolation |
+| **Features** | `feature/orders/api` + `impl` modules, `features/` packages, or folders with screens | `Features/`, `OrdersFeature` packages, or folders with screens |
+| **Screens** | activities, fragments, composables | SwiftUI views, view controllers |
+| **Navigation** | Navigation Compose (text and type-safe routes), Navigation 3, navigation graphs, intents | `NavigationStack` with values, `NavigationLink`, tabs, sheets, storyboards, UIKit |
+| **API calls** | Retrofit, Ktor (also `@Resource`), OkHttp | URLSession, Alamofire, Moya, `api.get("/orders")`, `Endpoint(path:)` values and types |
+| **Data models** | kotlinx.serialization, Moshi, Gson, generic envelopes | `Codable`, generic envelopes |
+
+**Reviews follow the versions your project uses.** The AI reviewer gets your SDK levels and settings, and only the
+platform changes that apply to them, for example predictive back from target SDK 36.
+
+**Layer rules are measured.** Seneed proposes a layer rule only when your code already follows it.
+
+**Not read:** Apollo GraphQL calls, Objective-C, navigation inside a Composable Architecture reducer, and URLs
+that several helper classes build together. Seneed says so in `notes` or `unresolved` where it can detect it.
 
 UI extraction does not read interfaces built at run time, navigation inside a Bloc, ViewModel or
 coordinator, Objective-C, or design packages outside the project.

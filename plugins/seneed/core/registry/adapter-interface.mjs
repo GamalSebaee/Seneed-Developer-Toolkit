@@ -36,6 +36,8 @@ export const ADAPTER_METHODS = {
   documentationFacts: { requiredFor: 'documentation', doc: '(ctx, component) => { prerequisites, commands, environment, debugging, notes }' },
   ownsFile: { requiredFor: 'code_review', doc: '(relPath, component) => boolean: file belongs to this technology' },
   extractImports: { requiredFor: null, doc: '(content, relPath, ctx) => [{ line, raw, target, external }]' },
+  namesDirectory: { requiredFor: null, doc: '(dir) => false when the directory naming rule does not apply to this directory' },
+  linksByType: { requiredFor: null, doc: 'true when files use each other without importing a file (Kotlin, Swift): documents link them by type name' },
   classifyFile: { requiredFor: null, doc: '(content, relPath) => { declarations: [{ name, kind, line, extends }], roles: [] }' },
 };
 

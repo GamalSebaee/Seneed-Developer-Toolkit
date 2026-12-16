@@ -11,6 +11,8 @@ import { findSecrets, redact, SENSITIVE_FILE_GLOBS } from '../../../core/utiliti
 import { matchAny } from '../../../core/utilities/glob.mjs';
 import { getPath } from '../../../core/configuration/config.mjs';
 import { parseYaml, sha256 } from '../../../core/utilities/fs.mjs';
+import { stripCLike, lineAt } from '../../../core/utilities/source.mjs';
+import { balanced } from '../../../core/utilities/calls.mjs';
 import { YAML } from '../../../scripts/vendor/deps.mjs';
 
 const NEW_STATUSES = new Set(['added', 'untracked', 'renamed', 'copied']);
@@ -39,10 +41,11 @@ function fileBase(relPath, state) {
 
 function nameSatisfies(relPath, style, state) {
   const { file } = splitFileName(relPath);
-  if (file.startsWith('.')) return true;
+  if (file.startsWith('.') || matchAny(state.options.ignore_files, relPath)) return true;
   const base = fileBase(relPath, state);
   const parts = state.options.allow_plus_extension ? base.split('+') : [base];
-  return parts.every((p) => satisfiesCase(p, style));
+  // Type+Category: the category may also start in lower case (String+trimmed.swift).
+  return parts.every((p, i) => satisfiesCase(p, style) || (i > 0 && satisfiesCase(p, 'camelCase')));
 }
 
 function suggestName(relPath, style, state) {
@@ -57,6 +60,10 @@ const ROLE_WORDS = new Set(['screen', 'page', 'view', 'repo', 'repository', 'dat
 function expectedRoleName(declaration, relPath, suffix) {
   const { dir } = splitFileName(relPath);
   const stem = suffix.replace(/\.[^.]+$/, '');
+  if (/^[A-Z]/.test(suffix)) {
+    const name = declaration ?? splitFileName(relPath).base;
+    return `${dir ? dir + '/' : ''}${name.endsWith(stem) ? name : name.replace(/(?:Page|Screen|View|VC|VM|Repo|Model)$/, '') + stem}${suffix.slice(stem.length)}`;
+  }
   let snake = toCase(declaration ?? splitFileName(relPath).base, 'snake_case');
   if (snake.endsWith(stem)) return `${dir ? dir + '/' : ''}${snake}${suffix.slice(stem.length)}`;
   const words = snake.split('_');
@@ -66,7 +73,7 @@ function expectedRoleName(declaration, relPath, suffix) {
 }
 
 function endsWithSuffix(relPath, suffix) {
-  const normalized = relPath.replace(/_impl(\.[^./]+)$/, '$1');
+  const normalized = relPath.replace(/(?:_impl|Impl)(\.[^./]+)$/, '$1');
   return relPath.endsWith(suffix) || normalized.endsWith(suffix);
 }
 
@@ -118,7 +125,7 @@ export const BUILTIN_CHECKERS = {
           const dir = prefix ? `${prefix}/${seg}` : seg;
           prefix = dir;
           if (seg === 'res' || seg.startsWith('.')) break; // Android resource qualifiers and dot-dirs follow their own rules
-          if (seen.has(dir) || satisfiesCase(seg, style)) continue;
+          if (seen.has(dir) || satisfiesCase(seg, style) || env.adapter(f.technology)?.namesDirectory?.(dir) === false) continue;
           seen.add(dir);
           const existed = env.baseHasDir(dir);
           out.push({
@@ -228,14 +235,14 @@ export const BUILTIN_CHECKERS = {
 
   rename_consistency: {
     description: 'A rename must not break naming rules the old name satisfied.',
-    run({ files, env }) {
+    run({ state, files, env }) {
       const out = [];
       for (const f of files) {
         if (f.change.status !== 'renamed' || !f.change.old_path) continue;
         const std = env.standardsFor(f.technology);
         const style = std.naming?.files;
         const problems = [];
-        if (style && nameSatisfies(f.change.old_path, style, { options: {} }) && !nameSatisfies(f.path, style, { options: {} })) {
+        if (style && nameSatisfies(f.change.old_path, style, state) && !nameSatisfies(f.path, style, state)) {
           problems.push(`the new name is not ${style}`);
         }
         const forbidden = std.naming?.forbidden_suffixes ?? [];
@@ -277,8 +284,10 @@ export const BUILTIN_CHECKERS = {
         for (const imp of imports) {
           for (const fd of forbidden) {
             if (!srcLayers.includes(fd.from)) continue;
-            const external = /[:/]/.test(fd.to) && !arch.layers?.[fd.to];
-            const hit = external ? imp.raw.startsWith(fd.to) : !imp.external && layersOf(imp.target, arch.layers).includes(fd.to);
+            // "package:flutter/" and "android." are prefixes; "module:SwiftUI" names one module.
+            const external = /[:/]|\.$/.test(fd.to) && !arch.layers?.[fd.to];
+            const module = fd.to.match(/^module:(.+)$/)?.[1];
+            const hit = module ? imp.raw.split('.')[0] === module : external ? imp.raw.startsWith(fd.to) : !imp.external && layersOf(imp.target, arch.layers).includes(fd.to);
             if (!hit) continue;
             out.push({
               file: f.path,
@@ -319,6 +328,46 @@ export const BUILTIN_CHECKERS = {
           suggested_fix: `Move the file into a folder matching ${allowed[0]}.`,
           introduced_by_change: introducedForPath(f.change),
         });
+      }
+      return out;
+    },
+  },
+
+  code_pattern: {
+    description: 'Code does not use calls or settings listed by the rule (configuration.patterns).',
+    run({ state, files, env }) {
+      const out = [];
+      for (const f of files) {
+        if (matchAny(state.options.exclude, f.path)) continue;
+        const text = env.content(f.path);
+        if (text == null || text.includes('\0')) continue;
+        const base = f.change.status === 'unchanged' ? null : env.baseContent(f.path) ?? '';
+        const views = patternViews(f.path, text);
+        for (const p of state.options.patterns ?? []) {
+          if (p.files && !matchAny(p.files, f.path)) continue;
+          const code = p.strings ? views.strings : views.code;
+          if ((p.only_if && !new RegExp(p.only_if).test(views.strings)) || (p.unless && new RegExp(p.unless).test(views.strings))) continue;
+          for (const m of code.matchAll(new RegExp(p.regex, 'g'))) {
+            // unless_args: the call ending the match is fine when its arguments match.
+            if (p.unless_args && new RegExp(p.unless_args).test(balanced(views.strings, m.index + m[0].length - 1).inner)) continue;
+            // unless_before: a check just above, such as a test of SDK_INT, makes the call correct.
+            if (p.unless_before && new RegExp(p.unless_before).test(views.code.slice(Math.max(0, m.index - 600), m.index))) continue;
+            const line = lineAt(code, m.index + (m[0].length - m[0].trimStart().length));
+            const source = lineText(text, line);
+            out.push({
+              ...(p.kind ? { kind: p.kind } : {}),
+              file: f.path,
+              line,
+              title: p.title,
+              description: p.description,
+              expected: p.expected ?? p.fix,
+              actual: m[0].trim().split('\n')[0].slice(0, 120),
+              evidence: source.trim().slice(0, 300),
+              suggested_fix: p.fix,
+              introduced_by_change: base == null ? null : !base.includes(source),
+            });
+          }
+        }
       }
       return out;
     },
@@ -469,6 +518,16 @@ export const BUILTIN_CHECKERS = {
   // Handled by the engine through adapter.runStaticChecks().
   tool: { description: 'External static tool, run through the technology adapter.', run: () => [] },
 };
+
+/** { code: comments and strings blanked, strings: only comments blanked }. Line numbers do not change. */
+function patternViews(relPath, text) {
+  if (/\.(kts?|java|gradle|swift|mm?|h)$/.test(relPath)) {
+    const options = { charLiterals: !/\.swift$/.test(relPath) };
+    return { code: stripCLike(text, options), strings: stripCLike(text, { ...options, keepStrings: true }) };
+  }
+  const xml = text.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+  return { code: xml, strings: xml };
+}
 
 function parseError(relPath, text) {
   if (/\.ya?ml$/.test(relPath)) {

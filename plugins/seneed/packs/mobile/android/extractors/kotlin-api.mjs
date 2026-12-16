@@ -1,9 +1,10 @@
 // Kotlin / Java API extraction for Android: Retrofit interfaces (Kotlin and
 // Java), Gson / Moshi / kotlinx.serialization data classes, Java POJOs and
-// enums. Partial by design: OkHttp and Ktor calls built by hand are detected
-// and reported, not modelled.
+// enums. Ktor and OkHttp calls come from kotlin-http.mjs. Partial by design: URLs built by
+// helper classes are reported, not modelled.
 import { stripCLike, lineAt } from '../../../../core/utilities/source.mjs';
 import { balanced, splitTopLevel } from '../../../../core/utilities/calls.mjs';
+import { extractHttpCalls } from './kotlin-http.mjs';
 
 const PRIMS = {
   String: 'string', CharSequence: 'string', Char: 'string', char: 'string',
@@ -13,9 +14,9 @@ const PRIMS = {
   Any: null, Object: null, JsonElement: null, JsonObject: 'object',
 };
 const DATES = new Set(['Instant', 'Date', 'LocalDateTime', 'OffsetDateTime', 'ZonedDateTime', 'LocalDate']);
-const WRAPPERS = /^(?:Response|Call|Single|Maybe|Observable|Flowable|Flow|Deferred|Result|LiveData|retrofit2\.Response|retrofit2\.Call)<(.+)>$/;
-const LIST = /^(?:List|MutableList|ArrayList|Set|MutableSet|Collection|Iterable|Array|java\.util\.List)<(.+)>$/;
-const NO_BODY = new Set(['Unit', 'Void', 'void', 'ResponseBody', 'Completable', 'okhttp3.ResponseBody', 'Nothing']);
+const WRAPPERS = /^(?:Response|HttpResponse|Call|ApolloResponse|Single|Maybe|Observable|Flowable|Flow|Deferred|Result|LiveData|retrofit2\.Response|retrofit2\.Call)<(.+)>$/;
+const LIST = /^(?:List|ImmutableList|PersistentList|MutableList|ArrayList|Set|MutableSet|Collection|Iterable|Array|java\.util\.List)<(.+)>$/;
+const NO_BODY = new Set(['Unit', 'Void', 'void', 'ResponseBody', 'HttpResponse', 'ByteArray', 'Completable', 'okhttp3.ResponseBody', 'Nothing']);
 const PAGE_PARAM = /^(page|offset|cursor|limit|per_page|page_size|pageSize|perPage)$/;
 
 const clean = (t) => (t ?? '').replace(/\s+/g, '').replace(/^(?:in|out)/, '');
@@ -26,7 +27,7 @@ export function unwrapKotlinType(t) {
   for (let i = 0; i < 4; i++) {
     const m = s.match(WRAPPERS);
     if (!m) break;
-    s = splitTopLevel(m[1])[0].replace(/\?$/, '');
+    s = splitGenerics(m[1])[0].replace(/\?$/, '');
   }
   const arr = s.match(/^(\w+)\[\]$/);
   if (arr) return { type: arr[1], list: true };
@@ -141,8 +142,10 @@ const jsonNameOf = (annotations) => annotations.match(/@(?:field:|param:|get:)?(
 export function extractKotlinModels(files, enums = collectEnums(files)) {
   const models = {};
   for (const { path, code } of files) {
-    for (const m of code.matchAll(/((?:@[\w.]+(?:\([^)]*\))?\s*)*)(?:(?:public|internal|private)\s+)?data\s+class\s+(\w+)\s*(?:<[^>]*>)?\s*\(/g)) {
-      const name = m[2];
+    for (const m of code.matchAll(/((?:@[\w.]+(?:\([^)]*\))?\s*)*)(?:(?:public|internal|private|final|open)\s+)*(data\s+)?class\s+(\w+)\s*(?:<([^>]*)>)?\s*\(/g)) {
+      if (!m[2] && !/@(?:Serializable|JsonClass)\b/.test(m[1])) continue;
+      const name = m[3];
+      const generics = (m[4] ?? '').split(',').map((g) => g.trim().replace(/^(?:out|in)\s+/, '').split(':')[0].trim()).filter(Boolean);
       const { inner } = balanced(code, m.index + m[0].length - 1);
       const fields = [];
       for (const p of splitTopLevel(inner)) {
@@ -150,10 +153,10 @@ export function extractKotlinModels(files, enums = collectEnums(files)) {
         if (!pm) continue;
         const [, ann, fname, type, def] = pm;
         const schema = kotlinTypeToSchema(type, enums);
-        fields.push({ name: fname, json_name: jsonNameOf(ann) ?? fname, ...schema, nullable: Boolean(schema.nullable), required: !schema.nullable && !def });
+        fields.push({ name: fname, json_name: jsonNameOf(ann) ?? fname, ...(generics.length ? { kotlin_type: type } : {}), ...schema, nullable: Boolean(schema.nullable), required: !schema.nullable && !def });
       }
       const serialization = /@Serializable\b/.test(m[1]) ? 'kotlinx.serialization' : /@JsonClass\b/.test(m[1]) || /@Json\(/.test(inner) ? 'moshi' : /@SerializedName\(/.test(inner) ? 'gson' : 'data class';
-      models[name] = { name, fields, source: { file: path, line: lineAt(code, m.index + m[1].length) }, serialization, unresolved: fields.filter((f) => f.type == null).map((f) => `type of ${f.name}`) };
+      models[name] = { name, fields, source: { file: path, line: lineAt(code, m.index + m[1].length) }, serialization, ...(generics.length ? { generics } : {}), unresolved: fields.filter((f) => f.type == null).map((f) => `type of ${f.name}`) };
     }
     if (!path.endsWith('.java')) continue;
     for (const m of code.matchAll(/\bclass\s+(\w+)[^{]*\{/g)) {
@@ -168,6 +171,53 @@ export function extractKotlinModels(files, enums = collectEnums(files)) {
     }
   }
   return models;
+}
+
+/**
+ * The model a request or response type stands for. `ApiResponse<OrderDto>` becomes its own model
+ * (ApiResponseOfOrderDto) with the type filled in; an unknown wrapper such as NetworkResult<OrderDto> is opened.
+ */
+function modelNamer(models, enums) {
+  const name = (type) => {
+    const u = unwrapKotlinType(type);
+    if (!u.type || NO_BODY.has(u.type) || u.type in PRIMS || DATES.has(u.type) || /^(?:Map|MutableMap|HashMap)</.test(u.type)) return null;
+    const g = u.type.match(/^([\w.]+)<(.+)>$/);
+    if (!g) return u.list ? `List<${u.type}>` : u.type;
+    const template = models[g[1]];
+    const args = splitGenerics(g[2]);
+    if (!template?.generics) return name(args[0]);
+    const label = `${g[1]}Of${args.map((a) => a.replace(/\?/g, '').replace(LIST, '$1List').replace(/\W/g, '')).join('')}`;
+    if (!models[label]) {
+      const made = { ...template, name: label };
+      delete made.generics;
+      models[label] = made;
+      made.fields = template.fields.map(({ kotlin_type: type, ...f }) => {
+        const filled = template.generics.reduce((t, p, i) => t.replace(new RegExp(`\\b${p}\\b`, 'g'), args[i] ?? 'Any'), clean(type));
+        const { ref, items, format, enum: values, ...rest } = f;
+        const nullable = f.nullable || filled.endsWith('?');
+        // Nested generics (Page<OrderDto> inside ApiResponse) get their own model too.
+        const inner = name(filled);
+        const schema = kotlinTypeToSchema(filled, enums);
+        if (schema.ref && inner) schema.ref = inner.replace(/^List<(.+)>$/, '$1');
+        return { ...rest, ...schema, nullable };
+      });
+    }
+    return u.list ? `List<${label}>` : label;
+  };
+  return name;
+}
+
+/** Splits `A<B, C>, D` at the commas outside angle brackets. */
+function splitGenerics(text) {
+  const out = [''];
+  let depth = 0;
+  for (const c of text) {
+    if (c === '<') depth++;
+    if (c === '>') depth--;
+    if (c === ',' && depth === 0) out.push('');
+    else out[out.length - 1] += c;
+  }
+  return out;
 }
 
 const HTTP_ANN = /@(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s*\(\s*(?:value\s*=\s*)?([^)]*?)\s*\)|@HTTP\s*\(([^)]*)\)/g;
@@ -191,6 +241,7 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
   const lookup = (n) => constants.get(n) ?? null;
   const enums = collectEnums(src);
   const models = extractKotlinModels(src, enums);
+  const modelOf = modelNamer(models, enums);
   const endpoints = [];
   const baseUrls = [];
   const notes = [];
@@ -208,7 +259,6 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
         if (!v.unresolved.length && /^https?:/.test(v.value)) baseUrls.push({ name: 'baseUrl', value: v.value, environment: null, source: { file: path, line: lineAt(code, m.index) } });
       }
     }
-    if (/\bHttpClient\s*\(|\bRequest\.Builder\s*\(\)/.test(code) && !/@(GET|POST|PUT|PATCH|DELETE)\(/.test(code)) notes.push(`${path}: Ktor/OkHttp requests built by hand are not extracted yet; review this file manually.`);
     if (!/@(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|HTTP)\s*\(/.test(code)) continue;
 
     const owner = (i) => [...code.slice(0, i).matchAll(/\binterface\s+(\w+)/g)].at(-1)?.[1] ?? null;
@@ -234,7 +284,7 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
       const openAt = m.index + m[0].length + sig.index + sig[0].length - 1;
       const { inner, end } = balanced(code, openAt);
       const fname = kt ? kt[1] : jv[2];
-      const retType = kt ? (code.slice(end).match(/^\s*:\s*([^\n{=;]+)/)?.[1] ?? 'Unit') : jv[1].replace(/@[\w.]+(\([^)]*\))?/g, '').trim().split(/\s+/).pop();
+      const retType = kt ? (code.slice(end).match(/^\s*:\s*([^\n{}=;]+)/)?.[1] ?? 'Unit') : jv[1].replace(/@[\w.]+(\([^)]*\))?/g, '').trim().split(/\s+/).pop();
       const between = scope.slice(0, sig.index);
       const formEncoded = /@FormUrlEncoded/.test(between) || /@FormUrlEncoded/.test(code.slice(Math.max(0, m.index - 200), m.index));
       const multipart = /@Multipart/.test(between) || /@Multipart/.test(code.slice(Math.max(0, m.index - 200), m.index));
@@ -275,7 +325,7 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
             break;
           case 'Body': {
             const u = unwrapKotlinType(pa.type);
-            requestModel = u.type in PRIMS ? null : u.list ? `List<${u.type}>` : u.type;
+            requestModel = modelOf(pa.type);
             if (u.type === 'RequestBody') {
               requestModel = null;
               unresolved.push('raw RequestBody');
@@ -301,8 +351,7 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
         requestModel = name;
       }
       if (hasBodyFlag && !requestModel) unresolved.push('request body');
-      const rt = unwrapKotlinType(retType);
-      const responseModel = rt.type && !NO_BODY.has(rt.type) ? (rt.type in PRIMS ? null : rt.list ? `List<${rt.type}>` : rt.type) : null;
+      const responseModel = modelOf(retType);
       const line = lineAt(code, m.index);
       const iface = owner(m.index);
       const id = `${method}:${p}`;
@@ -334,6 +383,56 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
         client: 'retrofit',
       });
     }
+  }
+
+  const http = extractHttpCalls(src, { lookup, evaluate: evalKotlinString });
+  notes.push(...http.notes);
+  baseUrls.push(...http.bases);
+  auth ??= http.auth;
+  for (const c of http.calls) {
+    const abs = c.url.value.match(/^(https?:\/\/[^/]+)(\/.*)?$/);
+    const [pathOnly, qs] = (abs ? abs[2] ?? '/' : c.url.value).split('?');
+    const p = `/${pathOnly.replace(/^\/+/, '')}`;
+    const params = [];
+    const typeOf = (from) => (from ? kotlinTypeToSchema(c.fn.params[from].type, enums) : { type: null });
+    const query = (name, schema, required) => params.some((x) => x.name === name && x.in === 'query') || params.push({ name, in: 'query', required, type: schema.type === 'object' ? 'string' : schema.type });
+    for (const f of c.fields) if (!p.includes(`{${f.name}}`)) query(f.name, kotlinTypeToSchema(f.type, enums), !f.optional);
+    for (const kv of (qs ?? '').split('&').filter(Boolean)) {
+      const [name, value] = kv.split('=');
+      const from = value?.match(/^\{(\w+)\}$/)?.[1];
+      query(name, typeOf(c.fn.params[from] ? from : null), c.fn.params[from] ? !c.fn.params[from].optional : null);
+    }
+    for (const q of c.query) query(q.name, typeOf(q.from), q.from ? !c.fn.params[q.from].optional : null);
+    for (const name of [...p.matchAll(/\{(\w+)\}/g)].map((x) => x[1])) params.push({ name, in: 'path', required: true, type: c.fn.params[name] ? typeOf(name).type ?? 'string' : 'string' });
+    const requestModel = c.body ? modelOf(c.body) : null;
+    const unresolved = [...c.url.unresolved.filter((u) => !/^\w+$/.test(u)).map((u) => `path expression ${u}`), ...(c.hasBody && !requestModel ? ['request body'] : []), ...c.unresolved];
+    const id = `${c.method}:${p}`;
+    const existing = endpoints.find((e) => e.id === id);
+    if (existing) {
+      existing.related.call_sites.push(`${c.file}:${c.line}`);
+      continue;
+    }
+    const pageParams = params.filter((x) => x.in === 'query' && PAGE_PARAM.test(x.name));
+    endpoints.push({
+      id,
+      feature: c.feature ?? null,
+      method: c.method,
+      path: p,
+      base_url: abs?.[1] ?? null,
+      summary: c.fn.name,
+      tags: c.feature ? [c.feature] : [],
+      parameters: params,
+      request_model: requestModel,
+      response_model: c.response ? modelOf(c.response) : null,
+      error_models: [],
+      authentication: c.auth ?? null,
+      pagination: pageParams.length ? { style: pageParams.some((x) => x.name === 'cursor') ? 'cursor' : 'page', parameters: pageParams.map((x) => x.name) } : null,
+      source: { file: c.file, line: c.line },
+      related: { client: [`${c.file}#${c.fn.name}`], call_sites: [`${c.file}:${c.line}`] },
+      confidence: unresolved.some((u) => u.startsWith('path')) ? 'low' : unresolved.length ? 'medium' : 'high',
+      unresolved,
+      client: c.client,
+    });
   }
 
   // Base URLs declared per build type / flavor: buildConfigField("String", "API_BASE_URL", "\"https://...\"").
@@ -372,7 +471,7 @@ export function extractKotlinApi(files, { gradle = [] } = {}) {
   const seen = new Set();
   return {
     endpoints,
-    models: Object.fromEntries([...used].map((k) => [k, models[k]])),
+    models: Object.fromEntries([...used].map((k) => [k, { ...models[k], fields: models[k].fields.map(({ kotlin_type: _, ...f }) => f), generics: undefined }])),
     base_urls: kept.filter((b) => (seen.has(b.value + b.environment) ? false : seen.add(b.value + b.environment))),
     authentication: auth,
     notes: [...new Set(notes)],

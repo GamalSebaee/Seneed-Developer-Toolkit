@@ -36,6 +36,16 @@ Count; do not guess. For each item keep the numbers ("8 of 8 screen files end wi
   | `event`, `state` | has a name ending with `Event` / `State`, and is not a widget's `State` |
   | `repository`, `datasource`, `usecase`, `model`, `entity`, `service` | has a name ending with that word. `...Impl` counts as the same role |
 
+  For Android, use the supertype or annotation first, then the name: `viewmodel` (`ViewModel`,
+  `@HiltViewModel`), `activity`, `fragment`, `dao` (`@Dao`), `worker`, `screen` (a `@Composable` whose name ends
+  with `Screen` or `Page`), `repository`, `datasource`, `usecase`. Suffixes look like `ViewModel.kt`.
+
+  For iOS: `view_controller`, `screen` (a `View` whose name ends with `Screen` or `Page`), `viewmodel` (the name
+  ends with `ViewModel`, or an `@Observable` class whose name ends with `Model` or `Store`), `reducer`
+  (`@Reducer`), `coordinator`, `repository`, `datasource`, `usecase`. Suffixes look like `ViewModel.swift`.
+- **Native projects**: a feature can be a Gradle module (`feature/orders/impl`) or a Swift package
+  (`Packages/OrdersFeature`). Read SDK levels from the Gradle files and `gradle/libs.versions.toml`, or from the
+  Xcode project, `project.yml` or `Package.swift`.
 - **Placement**: a folder pattern that at least 80% of a role's files share.
 - **Layers**: folders such as `presentation`, `domain`, `data`, `datasources`, and which layer imports
   which.
