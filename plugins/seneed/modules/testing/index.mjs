@@ -7,15 +7,24 @@ import { makeProjectContext, detectComponents } from '../../core/project/project
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { resolveOutput } from '../../core/project/output.mjs';
 import { listDirs, exists, readJson } from '../../core/utilities/fs.mjs';
+import { AskDeveloper, chooseStem, dayOf } from '../../core/project/dated.mjs';
+import { box, readBoxes } from '../../core/project/ticks.mjs';
+import { list, plural, renderPeopleReport, text as plain } from '../../core/project/people-report.mjs';
+import { route } from '../../core/registry/commands.mjs';
+import { detectReviewTarget } from '../../core/git/detect.mjs';
+import { resolveChangeSet } from '../../core/git/changes.mjs';
+import { exportRevision, repoPrefix, repoRoot, revParse } from '../../core/git/git.mjs';
+import { reportFolder } from '../review/report-store.mjs';
 import { closest } from '../../core/utilities/naming.mjs';
-import { KNOWLEDGE_DIR, nowIso } from '../../core/utilities/toolkit.mjs';
+import { KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
 import { parseKnowledge } from '../documentation/facts.mjs';
 import { syncProject } from '../project-intelligence/scan.mjs';
 import { buildUi } from '../ui/index.mjs';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-const FILE = 'test-gaps.md';
+const SUFFIX = '-report.md';
 const PRIORITY = {
   high: ['usecase', 'viewmodel', 'bloc', 'cubit', 'notifier', 'reducer', 'repository', 'presenter', 'service', 'guard', 'middleware'],
   medium: ['screen', 'view_controller', 'controller', 'datasource', 'api', 'dao', 'worker', 'activity', 'fragment'],
@@ -140,11 +149,72 @@ export async function findGaps({ projectRoot, registry, op }) {
 
 const order = (a, b) => (a.priority === b.priority ? 0 : a.priority === 'high' ? -1 : 1) || b.methods.length - a.methods.length || a.source.localeCompare(b.source);
 
-export async function testCommand({ projectRoot, registry, op, operation, params, flags }) {
+const badTarget = (message) => Object.assign(new Error(`${message} Example: /seneed:test changes pr 42`), { code: 'E_ARGS' });
+const CHANGE_SCOPES = ['auto', 'local', 'staged', 'branch', 'pr', 'compare', 'commit', 'last', 'since'];
+
+/**
+ * The files of a pull request or branch, found like /seneed:review finds them. `target` uses the same words:
+ * "pr 42", "branch feature/login against dev", "local". Empty means: find it.
+ */
+function changesOf({ projectRoot, config, target, prRunner }) {
+  const asked = route('review', [target || 'auto']);
+  if (asked.status !== 'ok') throw badTarget(asked.message);
+  if (asked.filters.length || !CHANGE_SCOPES.includes(asked.operation)) throw badTarget(`"${target}" is not a pull request or branch.`);
+  let scope = { type: asked.operation, ...asked.params };
+  let detected = null;
+  let notes = [];
+  if (scope.type === 'auto') {
+    const found = detectReviewTarget(projectRoot, { config, prRunner });
+    if (found.choice) throw new AskDeveloper({ ...found.choice, message: found.choice.message.replace('should be reviewed?', 'do you want the missing tests of?'), options: found.choice.options.map((o) => ({ ...o, arguments: `changes ${o.arguments}` })) });
+    ({ scope, detected, notes } = found);
+  }
+  if (scope.type === 'branch' && !scope.base) scope.base = config.git.base_branch;
+  if (['branch', 'pr'].includes(scope.type)) scope.default_base = config.git.base_branch;
+  const set = resolveChangeSet(projectRoot, scope, { prRunner, remote: config.git.remote ?? 'origin' });
+  // Some notes name the review command, which does not help here.
+  notes = [...notes, ...set.limitations].map((n) => n.replace(/ Run \/seneed:review to review them\.|: use "review local" to review them/g, ''));
+  return { set, detected, notes, folder: reportFolder(projectRoot, set) };
+}
+
+/** Finds the gaps in the code of the change. A branch that is not checked out is read from a temporary copy. */
+async function gapsOfChange({ projectRoot, registry, op, set }) {
+  const g = repoRoot(projectRoot);
+  const head = set.revisions.head;
+  if (!head || head === revParse(g, 'HEAD')) return findGaps({ projectRoot, registry, op });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seneed-tests-'));
+  try {
+    const files = await op.step('Read the branch without checking it out', async () => exportRevision(g, head, dir));
+    return await findGaps({ projectRoot: path.join(files, repoPrefix(projectRoot) ?? ''), registry, op });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const fileOf = (c) => c.source.replace(/:\d+$/, '');
+const classKey = (c) => `class:${fileOf(c)}/${c.name}`;
+const ruleKey = (r) => `rule:${r.id}`;
+
+/** What changed since the report before this one. A ticked point without a test is open again. */
+function progress(res, boxes, date) {
+  if (!boxes.size) return null;
+  const points = [...[...res.without_tests, ...res.partly_tested].map((c) => [classKey(c), c.name]), ...res.rules_without_tests.map((x) => [ruleKey(x), x.id])];
+  const now = readBoxes(points.map(([key, text]) => box({ key, text })).join('\n'));
+  const old = boxes.entries();
+  return {
+    date,
+    solved: old.filter(([k]) => !now.has(k)).map(([, b]) => b.text.replace(/^Test written: /, '')),
+    added: points.filter(([k]) => !boxes.has(k)).map(([, name]) => name),
+    found_again: old.filter(([k, b]) => b.checked && now.has(k)).map(([k]) => now.get(k).text),
+  };
+}
+
+export async function testCommand({ projectRoot, registry, op, operation, params, flags, prRunner }) {
   const { config } = loadConfig(fsReader(projectRoot));
-  const out = operation === 'report' ? resolveOutput({ projectRoot, config, kind: 'tests', flags }) : null;
-  out?.assertWritable([FILE]);
-  const g = await findGaps({ projectRoot, registry, op });
+  const out = operation === 'report' || operation === 'changes' ? resolveOutput({ projectRoot, config, kind: 'tests', flags }) : null;
+  const change = operation === 'changes' ? changesOf({ projectRoot, config, target: params.target, prRunner }) : null;
+  const folder = change?.folder ?? 'whole-project';
+  const name = out && chooseStem({ dir: out.abs(folder), rel: out.rel(folder), prefix: 'TEST', suffix: SUFFIX, what: `the missing tests of ${folder}`, flags });
+  const g = change ? await gapsOfChange({ projectRoot, registry, op, set: change.set }) : await findGaps({ projectRoot, registry, op });
   if (!g) return { status: 'skipped', message: 'No supported app was found in this project.' };
   let classes = g.classes;
   if (operation === 'feature') {
@@ -153,50 +223,109 @@ export async function testCommand({ projectRoot, registry, op, operation, params
     if (!wanted) return { status: 'not_found', message: `No feature named "${params.name}" with code to test.`, suggestion: closest(params.name, ids), features: ids };
     classes = classes.filter((c) => c.feature === wanted);
   }
+  if (change) {
+    const files = new Set(change.set.files.filter((f) => f.status !== 'deleted').map((f) => f.path));
+    classes = classes.filter((c) => files.has(fileOf(c)));
+  }
   const missing = classes.filter((c) => !c.tests.length).sort(order);
   const partial = classes.filter((c) => c.tests.length && c.not_mentioned.length).sort(order);
-  const rules = operation === 'feature' ? [] : g.rules.filter((r) => !r.tests.length);
+  const rules = operation === 'feature' || change ? [] : g.rules.filter((r) => !r.tests.length);
+  const about = change
+    ? ['Only classes and screens in the changed files are listed. Business rules are checked for the whole project: /seneed:test report.', ...change.notes]
+    : g.rules.length
+      ? ['A rule counts as tested when a test names its id, for example ORD-001.']
+      : ['No business rules are documented, so they could not be checked. Write them in .seneed/context/business.md as "- **ORD-001**: ...".'];
   const res = {
     status: 'completed',
+    ...(change ? { scope: change.set.scope, scope_details: { ...change.set.details, ...(change.detected ? { detected: change.detected } : {}) }, changed_files: change.set.files.length } : {}),
     summary: { checked: classes.length, without_tests: missing.length, partly_tested: partial.length, high_priority: missing.filter((c) => c.priority === 'high').length, rules: g.rules.length, rules_without_tests: g.rules.filter((r) => !r.tests.length).length, test_files: g.test_files },
     frameworks: g.frameworks,
     without_tests: missing,
     partly_tested: partial.map((c) => ({ name: c.name, role: c.role, source: c.source, tests: c.tests, not_mentioned: c.not_mentioned })),
     rules_without_tests: rules.map(({ plan, tests, ...r }) => r),
-    notes: ['A class counts as tested when a test file names it. Use the coverage tool of your platform to measure executed lines.', ...(g.rules.length ? [] : ['No business rules are documented, so they could not be checked. Write them in .seneed/context/business.md as "- **ORD-001**: ...".']), ...(g.rules.length ? ['A rule counts as tested when a test names its id, for example ORD-001.'] : [])],
+    notes: ['A class counts as tested when a test file names it. Use the coverage tool of your platform to measure executed lines.', ...about],
   };
-  if (operation === 'report') {
-    const text = gapsMarkdown(res);
-    out.write(FILE, text, op);
-    out.remember([FILE]);
-    return { ...res, file: out.rel(FILE) };
+  if (out) {
+    const boxes = readBoxes(name.previous ? fs.readFileSync(out.abs(`${folder}/${name.previous}${SUFFIX}`), 'utf8') : '');
+    res.since = progress(res, boxes, name.previous && dayOf(name.previous));
+    res.file = out.write(`${folder}/${name.stem}${SUFFIX}`, gapsMarkdown(res, dayOf(name.stem)), op);
   }
+  if (operation === 'report') return res;
   return { ...res, without_tests: missing.slice(0, 40), more: Math.max(0, missing.length - 40) };
 }
 
-function gapsMarkdown(r) {
+const changeTitle = (d) => (d.pr ? `pull request #${d.pr.number}, \`${d.pr.head_ref}\` → \`${d.pr.base_ref}\`` : d.branch ? `\`${d.branch}\` → \`${d.base_branch}\`` : d.to ? `\`${d.from}\` → \`${d.to}\`` : d.commit ? `commit \`${d.commit.slice(0, 7)}\`` : 'your uncommitted changes');
+
+function gapsMarkdown(r, date) {
   const s = r.summary;
-  const L = ['# Missing tests', '', `_Generated by Seneed DevKit (\`/seneed:test report\`) on ${nowIso().slice(0, 10)}. Run it again after adding tests._`, '', `${s.without_tests} of ${s.checked} classes and screens have no test, ${s.high_priority} of them with logic that matters most. ${s.partly_tested} are partly tested.`, ''];
-  if (r.rules_without_tests.length) L.push('## Business rules without a test', '', ...r.rules_without_tests.map((x) => `- [ ] **${x.id}** ${x.text}`), '');
-  for (const [p, title] of [['high', 'First: logic'], ['medium', 'Then: screens and data']]) {
-    const list = r.without_tests.filter((c) => c.priority === p);
-    if (!list.length) continue;
-    L.push(`## ${title}`, '');
-    for (const c of list) L.push(`### ${c.name}`, '', `- [ ] ${c.role.replace(/_/g, ' ')} in \`${c.source}\`${c.feature ? `, feature ${c.feature}` : ''}`, ...(c.suggested_file ? [`- **Write in:** \`${c.suggested_file}\``] : []), ...(c.methods.length ? [`- **Functions:** ${c.methods.map((m) => `\`${m}\``).join(', ')}`] : []), `- **Cover:** ${c.cases.join('; ')}`, '');
-  }
-  if (r.partly_tested.length) L.push('## Partly tested', '', '| Class | Functions no test names | Tests |', '|---|---|---|', ...r.partly_tested.map((c) => `| ${c.name} | ${c.not_mentioned.map((m) => `\`${m}\``).join(', ')} | ${c.tests.map((t) => `\`${t}\``).join(', ')} |`), '');
-  L.push('## How this was measured', '', ...r.notes.map((n) => `- ${n}`), '');
-  return L.join('\n');
+  const high = r.without_tests.filter((c) => c.priority === 'high');
+  const medium = r.without_tests.filter((c) => c.priority === 'medium');
+  const tested = s.checked - s.without_tests;
+  const percent = s.checked ? Math.round((tested / s.checked) * 100) : 100;
+  const first = high.length + r.rules_without_tests.length;
+  const open = first + medium.length + r.partly_tested.length;
+  const decision = first
+    ? `⛔ Write ${plural(first, 'important test')} first`
+    : open
+      ? `⚠️ The important code is named in tests. ${plural(open, 'point')} left`
+      : s.checked ? '✅ Every class and screen is named in a test' : '✅ Nothing here needs a test of its own';
+  const base = (file) => `\`${file.split('/').pop()}\``;
+  const tick = (key, label, kind) => ({ key, kind, label: `Test written: ${plain(label)}` });
+  const issues = [
+    ...r.rules_without_tests.map((x) => ({ priority: 'must', title: `Business rule ${x.id}`, where: x.source ? base(x.source) : 'Approved plan', problem: `No test names this rule: ${x.text}`, why: 'A later change could break the rule and nobody would notice.', solution: `Write a test that has ${x.id} in its name.`, tick: tick(ruleKey(x), x.id, 'rule') })),
+    ...[...high, ...medium].map((c) => ({
+      priority: c.priority === 'high' ? 'must' : 'should',
+      title: `${c.name} (${c.role.replace(/_/g, ' ')})`,
+      where: base(c.source),
+      solution: `Cover: ${c.cases.join('; ')}`,
+      extra: [`- **Code:** \`${c.source}\`${c.feature ? `, feature ${c.feature}` : ''}`, ...(c.suggested_file ? [`- **Write in:** \`${c.suggested_file}\``] : []), ...(c.methods.length ? [`- **Functions:** ${c.methods.map((m) => `\`${m}\``).join(', ')}`] : [])],
+      tick: tick(classKey(c), c.name, c.priority),
+    })),
+    ...r.partly_tested.map((c) => ({ priority: 'optional', title: `${c.name}: partly tested`, where: base(c.source), solution: `Also test: ${c.not_mentioned.join(', ')}`, extra: [`- **Tests today:** ${c.tests.map((t) => `\`${t}\``).join(', ')}`], tick: tick(classKey(c), c.name, 'partly') })),
+  ];
+  const line = (names, label) => (names.length ? [`- ${label}: ${list(names.map(plain))}`] : []);
+  const since = !r.since ? [] : [
+    `**Since the last report (${r.since.date}):** ${r.since.solved.length} solved, ${r.since.added.length} new.`,
+    '',
+    ...line(r.since.solved, '✅ Now tested, or removed from the code'),
+    ...line(r.since.added, '🆕 New'),
+    ...line(r.since.found_again, '⚠️ Ticked before, but no test was found, so the box is empty again'),
+  ];
+  const steps = [];
+  if (first) steps.push(`**Write the ${plural(first, 'test')} marked 🔴.** Start with up to five.`);
+  if (medium.length) steps.push(`**Then the ${plural(medium.length, 'test')} marked 🟡.**`);
+  if (r.partly_tested.length) steps.push(`Complete the ${plural(r.partly_tested.length, 'class', 'classes')} marked 🔵 when you change ${r.partly_tested.length === 1 ? 'it' : 'them'}.`);
+  if (open) steps.push('**Run the report again.** It shows the progress.');
+  const bar = '█'.repeat(Math.round(percent / 10)).padEnd(10, '░');
+  const d = r.scope_details;
+  return renderPeopleReport({
+    title: d ? `Missing tests: ${changeTitle(d)}` : 'Missing tests: the whole project',
+    command: d ? '/seneed:test changes' : '/seneed:test report',
+    date,
+    decision,
+    summary: [
+      s.checked ? `**${tested} of ${plural(s.checked, 'class or screen', 'classes and screens')} named in a test** \`${bar}\` ${percent}%` : `${plural(r.changed_files ?? 0, 'changed file')}, none with a class or screen that needs a test.`,
+      ...(d?.detected ? [`*Branches ${d.detected.confirmed ? 'chosen' : 'detected, not confirmed'}:* ${plain(d.detected.reason)}`] : []),
+    ],
+    counts: [['🔴 First', first], ['🟡 Next', medium.length], ['🔵 Partly tested', r.partly_tested.length], ['✅ Tested', tested - r.partly_tested.length]],
+    since,
+    issues,
+    steps,
+    notes: r.notes,
+    labels: { must: 'First', should: 'Next', optional: 'Partly tested' },
+  });
 }
 
 export function testText(operation, res) {
   if (res.status === 'skipped') return `test: ${res.message}`;
   if (res.status === 'not_found') return [res.message, res.suggestion ? `Did you mean: ${res.suggestion}` : '', `Features: ${res.features.join(', ') || 'none'}`].filter(Boolean).join('\n');
   const s = res.summary;
-  const L = [`${s.without_tests} of ${s.checked} classes and screens have no test (${s.high_priority} high priority); ${s.partly_tested} partly tested; ${s.test_files} test file(s)`];
+  const d = res.scope_details;
+  const L = [...(d ? [`Changed files of ${changeTitle(d).replace(/`/g, '').replace('→', '->')}.${d.detected ? ` ${d.detected.reason}` : ''}`] : []), `${s.without_tests} of ${s.checked} classes and screens have no test (${s.high_priority} high priority); ${s.partly_tested} partly tested; ${s.test_files} test file(s)`];
   for (const r of res.rules_without_tests) L.push(`  rule ${r.id}: ${r.text}`);
   for (const c of res.without_tests.slice(0, 25)) L.push(`  ${c.priority.toUpperCase().padEnd(7)} ${c.name.padEnd(30)} ${c.source}${c.suggested_file ? `\n          write in ${c.suggested_file}` : ''}`);
   if (res.without_tests.length > 25 || res.more) L.push(`  ... more: /seneed:test report`);
+  if (res.since) L.push(`since ${res.since.date}: ${res.since.solved.length} solved, ${res.since.added.length} new`);
   if (res.file) L.push(`Report: ${res.file}`);
   for (const n of res.notes) L.push(`note: ${n}`);
   return L.join('\n');

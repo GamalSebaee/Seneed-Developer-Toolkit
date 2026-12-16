@@ -20,6 +20,7 @@ import { COMMANDS } from '../../core/registry/commands.mjs';
 import { loadFeatures, indexStatus } from '../project-intelligence/scan.mjs';
 import { selectAgents } from './agents.mjs';
 import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
+import { canAsk, existingReportChoice } from '../../core/project/dated.mjs';
 import { finalizeReport, writeReport } from './report.mjs';
 import { reportFolder, todaysReview, newReviewId, reportPaths } from './report-store.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
@@ -208,9 +209,6 @@ export function numberFindings(findings) {
   return findings;
 }
 
-/** Nobody can answer in a pipeline: there, an earlier report is always kept. */
-const canAsk = (flags) => !flags['fail-on'] && !/^(1|true)$/i.test(process.env.CI ?? '');
-
 /** The id of this review, or a question when a review of the same thing was already saved today. */
 function chooseReviewId(projectRoot, changeSet, flags) {
   const folder = reportFolder(projectRoot, changeSet);
@@ -219,19 +217,7 @@ function chooseReviewId(projectRoot, changeSet, flags) {
   if (flags.replace) return { id: today, replaced: true };
   if (flags['new-version'] || !canAsk(flags)) return { id: newReviewId(projectRoot, folder) };
   const file = reportPaths(today).human;
-  return {
-    choice: {
-      kind: 'existing_report',
-      message: `You already reviewed ${folder} today. Replace that report, or keep it and make a new version?`,
-      existing: file,
-      options: [
-        { label: 'Make a new version', detail: 'Keeps the old report. The new file name also has the time.', flag: 'new-version' },
-        { label: 'Replace the report', detail: `Overwrites ${path.posix.basename(file)}, with its .md and .json.`, flag: 'replace' },
-      ],
-      more: 0,
-      notes: [],
-    },
-  };
+  return { choice: existingReportChoice({ message: `You already reviewed ${folder} today. Replace that report, or keep it and make a new version?`, file, replaceDetail: `Overwrites ${path.posix.basename(file)}, with its .md and .json.` }) };
 }
 
 /** Projects set up earlier have review.default_scope: local. Say so when that leaves commits of the branch out. */

@@ -208,7 +208,7 @@ feature-login/
   REV-20261217-report.md
 ```
 
-When you review the same thing again on the same day, Seneed asks: **replace** the report, or make a **new version** with
+When you review the same thing again on the same day, Seneed asks (`test`, `release` and `api` do the same): **replace** the report, or make a **new version** with
 the time in its name. To answer in advance, add `--replace` or `--new-version`. Pipelines and git hooks always make a new version.
 
 **You don't need to name branches.** The branch you are on never decides the target, and Seneed never switches or merges:
@@ -266,7 +266,8 @@ sends requests to your API.
 
 - **Needs first:** an app that calls an API. To compare versions, import the backend's file.
 - **Type:** `/seneed:api swagger`, or *"Create a Swagger page for this app with Seneed"*.
-- **You get:** files in `docs/api/`. Reports of comparisons are in `.seneed/reports/api/`.
+- **You get:** files in `docs/api/`. Comparisons write a report for people in `.seneed/reports/api/`, in a file that ends in
+  `-report.md`: what breaks, which screens, what to do, and questions for the backend team.
 
 | Example | What it does |
 |---|---|
@@ -330,7 +331,8 @@ What happens:
    names exist.
 2. **It asks you** about what is missing: users, scope, business rules, screens, API, errors, security,
    release and acceptance criteria. It doesn't guess: you must confirm every assumption.
-3. **You read the full details.** Approve them, or say what to change. Each change makes a new version.
+3. **You read the details.** They start with a one-page summary: the goal, what is left out, and the answers that you did not
+   give yourself, to check first. Approve them, or say what to change. Each change makes a new version.
 4. **It writes the final plan:** tasks in order, the files to create or change, the tests, and when each task
    is done. For mobile and backend together, each task says which part it belongs to.
 
@@ -354,13 +356,19 @@ screens, and the business rules you documented.
 
 - **Needs first:** a supported project. Write your business rules in `.seneed/context/business.md` to check them too.
 - **Type:** `/seneed:test`, or *"Which tests are missing?"*.
-- **You get:** a list with the most important first, and the file where each test belongs.
+- **You get:** a list with the most important first, and the file where each test belongs. Reports also show the progress since
+  the last one.
 
 | Example | What it does |
 |---|---|
 | `/seneed:test` | Lists what has no test |
+| `/seneed:test changes` | Only your pull request or branch. Seneed finds it by itself, like `/seneed:review` |
+| `/seneed:test changes pr 42` | Only that pull request |
 | `/seneed:test feature orders` | Only one feature |
-| `/seneed:test report` | Writes the list with check boxes in `docs/tests/` |
+| `/seneed:test report` | The whole project, with check boxes |
+
+**Where the reports are:** `docs/tests/whole-project/TEST-20261216-report.md`, or a folder for the pull request or branch. A
+ticked test that still does not exist gets its empty box back.
 
 **Good to know:** a class counts as tested when a test names it. To see which lines run, use the coverage tool of your
 platform. Your agent asks before it runs tests, and never guesses what a business rule expects.
@@ -372,7 +380,7 @@ breaks, and puts the work in order, ready to implement.
 
 - **Needs first:** a mobile app.
 - **Type:** `/seneed:upgrade`, or *"Plan the upgrade to target SDK 37"*.
-- **You get:** a plan in `docs/plans/` with each task, its files and lines, how to test it, when it is done, and the official
+- **You get:** a plan in `docs/plans/` with a summary (size, risk, what to decide), each task, its files and lines, how to test it, when it is done, and the official
   page it comes from.
 
 | Example | What it does |
@@ -384,7 +392,8 @@ breaks, and puts the work in order, ready to implement.
 | `/seneed:upgrade plan flutter 3.50` | Flutter |
 
 **Good to know:** Seneed has notes for the most common changes, not all of them. For newer versions and for your libraries,
-your agent reads the official notes and adds tasks with their source. When you are ready, say *"Execute this plan, one
+your agent reads the official notes and adds tasks with their source. You can tick what is done and write the plan again: your
+ticks stay. When you are ready, say *"Execute this plan, one
 task at a time"*.
 
 ## release
@@ -394,12 +403,15 @@ settings, secrets and missing translations.
 
 - **Needs first:** a mobile app.
 - **Type:** `/seneed:release`, or *"Is the app ready to publish?"*.
-- **You get:** problems to fix, warnings, and what only you can confirm, such as the data safety form.
+- **You get:** a decision, problems to fix, warnings, what only you can confirm, such as the data safety form, and next steps.
 
 | Example | What it does |
 |---|---|
 | `/seneed:release` | Shows the result |
-| `/seneed:release report` | Writes a checklist in `docs/release/` |
+| `/seneed:release report` | Writes a report with check boxes in `docs/release/<version>/` |
+
+**Your ticks stay.** Run the report again after the fixes: it keeps what you ticked for this app version, shows what was solved
+and what is new, and empties the box of a problem that is still in the code. A new app version starts with empty boxes.
 
 **Good to know:** it reads your code. It does not build, sign or upload the app, and it can't promise that a store accepts
 it.

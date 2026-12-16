@@ -37,8 +37,8 @@ void main() {
     assert.ok(cli(dir, ['test', 'feature', 'orders']).json.without_tests.every((c) => c.feature === 'orders'));
     assert.equal(cli(dir, ['test', 'feature', 'order']).json.suggestion, 'orders');
     const report = cli(dir, ['test', 'report', '--output', 'quality']);
-    assert.equal(report.json.file, 'quality/test-gaps.md');
-    assert.match(read(dir, 'quality/test-gaps.md'), /- \[ \] \*\*ORD-002\*\*/);
+    assert.match(report.json.file, /^quality\/whole-project\/TEST-\d{8}-report\.md$/);
+    assert.match(read(dir, report.json.file), /- \[ \] Test written: ORD-002 <!-- seneed:rule:ORD-002/);
   } finally {
     cleanup(dir);
   }
@@ -167,7 +167,7 @@ test('release: problems, warnings and points to confirm, for every platform', ()
     assert.deepEqual(a['Project:key-files'].places, ['app/upload.jks']);
     const out = cli(android, ['release', 'report']);
     assert.equal(out.json.ready, false);
-    assert.doesNotMatch(out.stdout + read(android, 'docs/release/release-check.md'), /hunter22/, 'a password is never shown');
+    assert.doesNotMatch(out.stdout + read(android, out.json.file), /hunter22/, 'a password is never shown');
 
     write(ios, 'Store/Info.plist', '<plist><dict><key>NSCameraUsageDescription</key><string></string></dict></plist>');
     write(ios, 'Store/Use.swift', 'import AVFoundation\nlet d = AVCaptureDevice.default(for: .video)\nlet c = CNContactStore()\nlet u = UserDefaults.standard\n');

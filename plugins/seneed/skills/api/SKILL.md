@@ -40,6 +40,9 @@ This applies to `openapi`, `swagger`, `postman` and `changelog`.
    `reference` only, then continue with their answer. Never add `--force` yourself: it replaces
    the approved baseline (the old one is archived).
 3. Run: `$SENEED api <arguments> --json`.
+   On `status: "choice_needed"`, show `message` and the `options` as a short numbered list, let the developer pick, and run
+   the command again with the `arguments` of that option. Never pick for them. Add `--replace` or `--new-version` yourself
+   only when the developer already said what to do with the report of today.
 4. Report briefly, by operation (do not paste whole files):
    - `scan`: endpoint count, models, base URLs, authentication, and every endpoint with
      `unresolved` items or `low` confidence. Say plainly that this is **observed client usage**,
@@ -56,7 +59,8 @@ This applies to `openapi`, `swagger`, `postman` and `changelog`.
      and endpoints with no tests.
    - `changelog`: the files written and the summary line.
    - `validate`: each file and its errors. Exit code 2 means a file is invalid.
-   Always give the report path (`reports.markdown` or `files`).
+   Give the path of the report for people (`reports.human`, or `files` for `changelog`). It has the decision, the screens
+   each change reaches, the questions for the backend team and the next steps. `reports.markdown` has every detail.
 5. Sources for `diff`, `breaking`, `impact` and `changelog` (default: baseline vs the latest
    imported version, else baseline vs source, else the last snapshot vs source): `source`,
    `baseline`, `latest`, a contract name, a file path, `rev:<git-ref>`, `snapshot:<name>`.

@@ -28,6 +28,8 @@ Otherwise do not ask. If the command stops because the place is outside the proj
 only after a clear yes run it again with `--allow-outside` or `--overwrite`.
 2. Read `${CLAUDE_PLUGIN_ROOT}/modules/upgrade/workflows/plan-upgrade.md` and follow it.
 
+3. The plan is safe to write again: boxes the developer ticked stay ticked when the point did not change (`progress`).
+
 ## Rules
 
 - Every change in the plan has an official source. Never add one from memory.

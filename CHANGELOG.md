@@ -11,6 +11,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
   Projects that already have `review.default_scope: local` keep it until you change it.
 - A review report for people, `REV-<date>-report.md`: decision, summary, every issue with its impact and solution, questions to
   discuss and next steps. The `.json` and `.md` reports stay.
+- `/seneed:release report` and `/seneed:test report`: decision first, progress since the last report, ticks that stay, next steps,
+  and one file a day. Release reports have a folder for each app version. They replace `release-check.md` and `test-gaps.md`.
+- `/seneed:test changes`: the missing tests of a pull request or branch, found by itself and read without checking it out.
+- `/seneed:api diff|breaking|impact|backend` also write a report for people: what breaks, which screens, what to do and what to
+  ask the backend team. Report names have a date in place of random letters.
+- `/seneed:upgrade plan`: a summary with size, risk and decisions. Writing the plan again keeps your ticks.
+- `/seneed:plan`: the details start with a one-page summary for the person who approves, and the final plan with its own.
 - Review reports have a folder for each pull request, branch or commit: `pr-42/REV-20261216-report.md`. A second review on the
   same day asks whether to replace the report or make a new version with the time in its name (`--replace`, `--new-version`).
   The `latest.*` copies are gone: use `seneed report latest`, or `seneed report pr-42` for the newest one of a folder.

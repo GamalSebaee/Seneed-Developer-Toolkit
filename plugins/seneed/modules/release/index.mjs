@@ -5,14 +5,17 @@
 import { makeProjectContext, detectComponents } from '../../core/project/project.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { resolveOutput } from '../../core/project/output.mjs';
+import { chooseStem, dayOf } from '../../core/project/dated.mjs';
+import { box, hashOf, readBoxes } from '../../core/project/ticks.mjs';
+import { list, plural, renderPeopleReport, text as plain } from '../../core/project/people-report.mjs';
 import { findSecrets, redact, SENSITIVE_FILE_GLOBS } from '../../core/utilities/redact.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
 import { repoRoot, repoPrefix, lsTree, hasHead } from '../../core/git/git.mjs';
 import { lineAt } from '../../core/utilities/source.mjs';
-import { nowIso } from '../../core/utilities/toolkit.mjs';
+import fs from 'node:fs';
 import { translationGroups, translationGaps } from '../../core/utilities/translations.mjs';
 
-const FILE = 'release-check.md';
+const SUFFIX = '-report.md';
 const SKIP = ['**/build/**', '**/node_modules/**', '**/Pods/**', '**/DerivedData/**', '**/.dart_tool/**', '**/.build/**', '.seneed/**', 'docs/**', '**/*.g.dart', '**/*.freezed.dart'];
 const PLAY = { target: 36, source: 'https://developer.android.com/google/play/requirements/target-sdk', since: '31 August 2026' };
 const APPLE = { deployment: 13, source: 'https://developer.apple.com/news/upcoming-requirements/' };
@@ -248,10 +251,55 @@ async function runChecks({ projectRoot, registry }) {
 
 const RANK = { problem: 0, warning: 1, manual: 2, ok: 3 };
 
+/** The version of each app, without its build number: 1.4.0 */
+async function appVersions({ projectRoot, registry }) {
+  const ctx = makeProjectContext(projectRoot);
+  const { components } = await detectComponents(registry, ctx);
+  const out = [];
+  for (const c of components.filter((x) => ['flutter', 'android', 'ios'].includes(x.technology) && x.role !== 'package')) {
+    const files = ctx.files.filter((f) => (c.root === '.' || f.startsWith(`${c.root}/`)) && !matchAny(SKIP, f));
+    const first = (names, re) => files.filter((f) => names.test(f)).map((f) => (ctx.read(f) ?? '').match(re)?.[1]).find(Boolean) ?? null;
+    const version =
+      c.technology === 'flutter' ? first(/(^|\/)pubspec\.yaml$/, /^version:\s*["']?([\w.-]+)/m)
+      : c.technology === 'android' ? first(/\.gradle(\.kts)?$/, /\bversionName\s*(?:=\s*|\s+)["']([\w.-]+)["']/)
+      : first(/\.pbxproj$|\.xcconfig$|(^|\/)project\.ya?ml$/, /\bMARKETING_VERSION["']?\s*[:=]\s*["']?(\d[\w.-]*)/) ?? first(/Info\.plist$/, /<key>CFBundleShortVersionString<\/key>\s*<string>(\d[\w.-]*)<\/string>/);
+    if (version) out.push({ platform: { flutter: 'Flutter', android: 'Android', ios: 'iOS' }[c.technology], version, host: c.role === 'embedded_host' });
+  }
+  return out.sort((a, b) => Number(a.host) - Number(b.host));
+}
+
+const keyOf = (c) => `${c.platform}:${c.id}`;
+/** Changes when the point itself changes, so an old tick is not kept for something new. Line numbers do not count. */
+const hash = (c) => hashOf(c.title, c.detail, c.count, [...new Set(c.places.map((p) => p.replace(/:\d+$/, '')))].sort());
+
+/** Ticks of the report before this one. A problem that is found again was not fixed, whatever its box says. */
+function applyTicks(checks, boxes) {
+  const since = { fixed: [], added: [], found_again: [], changed: [], kept: 0 };
+  for (const c of checks) {
+    const old = boxes.get(keyOf(c));
+    c.confirmed = false;
+    if (c.status === 'ok') continue;
+    if (!old) since.added.push(`${c.platform}: ${c.title}`);
+    if (!old?.checked) continue;
+    if (c.status === 'problem') since.found_again.push(`${c.platform}: ${c.title}`);
+    else if (old.hash === hash(c)) {
+      c.confirmed = true;
+      since.kept++;
+    } else since.changed.push(`${c.platform}: ${c.title}`);
+  }
+  const open = readBoxes(checks.filter((c) => c.status !== 'ok').map((c) => box({ key: keyOf(c), text: '' })).join('\n'));
+  for (const [key, b] of boxes.entries()) if (!open.has(key) && b.kind !== 'manual') since.fixed.push(b.text.replace(/^(?:Fixed|Looked at): /, ''));
+  return since;
+}
+
 export async function releaseCommand({ projectRoot, registry, op, operation, flags }) {
   const { config } = loadConfig(fsReader(projectRoot));
+  const versions = await appVersions({ projectRoot, registry });
+  const version = versions[0]?.version ?? null;
+  // Confirmed for 1.4.0 does not mean confirmed for 1.5.0: each version has its own folder and its own ticks.
+  const folder = version?.replace(/^\.+/, '') || 'no-version';
   const out = operation === 'report' ? resolveOutput({ projectRoot, config, kind: 'release', flags }) : null;
-  out?.assertWritable([FILE]);
+  const name = out && chooseStem({ dir: out.abs(folder), rel: out.rel(folder), prefix: 'REL', suffix: SUFFIX, what: version ? `version ${version}` : 'this app', flags });
   const found = await op.step('Check the project before a release', async (detail) => {
     const r = await runChecks({ projectRoot, registry });
     if (r) detail(`${r.checks.length} check(s)`);
@@ -262,34 +310,76 @@ export async function releaseCommand({ projectRoot, registry, op, operation, fla
   const count = (s) => checks.filter((x) => x.status === s).length;
   const res = {
     status: 'completed',
+    version,
+    versions: versions.map(({ host, ...v }) => v),
     ready: count('problem') === 0,
     summary: { problems: count('problem'), warnings: count('warning'), to_confirm: count('manual'), ok: count('ok') },
     checks,
     notes: ['Seneed read the source only. It did not build, sign or upload the app, and it cannot see your store pages.', 'Store rules change: follow the linked pages for the current ones.'],
   };
-  if (operation === 'report') {
-    out.write(FILE, releaseMarkdown(res), op);
-    out.remember([FILE]);
-    res.file = out.rel(FILE);
+  if (out) {
+    const boxes = readBoxes(name.previous ? fs.readFileSync(out.abs(`${folder}/${name.previous}${SUFFIX}`), 'utf8') : '');
+    const since = applyTicks(checks, boxes);
+    res.since = boxes.size ? { date: dayOf(name.previous), ...since } : null;
+    res.summary.confirmed = checks.filter((c) => c.confirmed).length;
+    res.file = out.write(`${folder}/${name.stem}${SUFFIX}`, releaseMarkdown(res, dayOf(name.stem)), op);
   }
   return res;
 }
 
-function releaseMarkdown(r) {
-  const s = r.summary;
-  const L = ['# Release check', '', `_Generated by Seneed DevKit (\`/seneed:release report\`) on ${nowIso().slice(0, 10)}._`, '', r.ready ? `No blocking problem was found. ${s.warnings} warning(s), and ${s.to_confirm} point(s) that only you can confirm.` : `**${s.problems} problem(s) to fix before the release.** ${s.warnings} warning(s), and ${s.to_confirm} point(s) that only you can confirm.`, ''];
-  for (const [status, title] of [['problem', 'Fix before the release'], ['warning', 'Look at these'], ['manual', 'Confirm yourself'], ['ok', 'Checked and fine']]) {
-    const list = r.checks.filter((c) => c.status === status);
-    if (!list.length) continue;
-    L.push(`## ${title}`, '');
-    for (const c of list) {
-      L.push(status === 'ok' ? `- ${c.platform}: ${c.title}` : `- [ ] **${c.platform}: ${c.title}.**${c.detail ? ` ${c.detail}` : ''}${c.fix ? ` _Fix:_ ${c.fix}` : ''}${c.source ? ` ([source](${c.source}))` : ''}`);
-      if (status !== 'ok') L.push(...c.places.slice(0, 8).map((p) => `  - \`${p}\``), ...(c.count > 8 ? [`  - and ${c.count - 8} more`] : []));
-    }
-    L.push('');
-  }
-  L.push('## Notes', '', ...r.notes.map((n) => `- ${n}`), '');
-  return L.join('\n');
+function releaseMarkdown(r, date) {
+  const of = (s) => r.checks.filter((c) => c.status === s);
+  const [problems, warnings, manual, ok] = [of('problem'), of('warning'), of('manual'), of('ok')];
+  const look = warnings.filter((c) => !c.confirmed);
+  const confirm = manual.filter((c) => !c.confirmed);
+  const s = r.since;
+  const decision = problems.length
+    ? `⛔ Not ready: fix ${plural(problems.length, 'problem')} first`
+    : look.length || confirm.length
+      ? `⚠️ Almost ready: ${[look.length ? `look at ${plural(look.length, 'point')}` : null, confirm.length ? `confirm ${plural(confirm.length, 'point')}` : null].filter(Boolean).join(' and ')}`
+      : '✅ Nothing is left to do in this check';
+  const line = (names, label) => (names.length ? [`- ${label}: ${list(names.map(plain))}`] : []);
+  const since = !s ? [] : [
+    `**Since the last check (${s.date}):** ${s.fixed.length} solved, ${s.added.length} new, ${s.kept} of your ticks kept.`,
+    '',
+    ...line(s.fixed, '✅ Solved'),
+    ...line(s.added, '🆕 New'),
+    ...line(s.found_again, '⚠️ Ticked before, but still there, so the box is empty again'),
+    ...line(s.changed, '🔁 Changed since you ticked it, so please look again'),
+  ];
+  const title = (c) => plain(`${c.platform}: ${c.title}`);
+  const issues = [...problems, ...warnings].map((c) => ({
+    priority: c.status === 'problem' ? 'must' : 'should',
+    title: `${c.platform}: ${c.title}`,
+    where: c.places.length ? `\`${c.places[0].split('/').pop()}\`${c.count > 1 ? ` and ${c.count - 1} more` : ''}` : c.area,
+    why: c.detail,
+    solution: c.fix,
+    extra: c.source ? [`- **Source:** ${c.source}`] : [],
+    places: c.places,
+    tick: { key: keyOf(c), hash: hash(c), kind: c.status, checked: c.confirmed, label: `${c.status === 'problem' ? 'Fixed' : 'Looked at'}: ${title(c)}` },
+  }));
+  const steps = [];
+  if (problems.length) steps.push(`**Fix** the ${plural(problems.length, 'problem')} marked 🔴.`);
+  if (look.length) steps.push(`**Look at** the ${plural(look.length, 'point')} marked 🟡, and tick what is fine as it is.`);
+  if (confirm.length) steps.push(`**Confirm** ${plural(confirm.length, 'point')} with the person who manages the store account, and tick them.`);
+  steps.push(steps.length ? '**Run the check again.** Your ticks stay.' : 'Test the release build on a real phone, then publish.');
+  return renderPeopleReport({
+    title: `Release check${r.version ? `: version ${r.version}` : ''}`,
+    command: '/seneed:release report',
+    date,
+    decision,
+    decisionNote: 'This is about the code only. The stores and your team make the final decision.',
+    summary: r.versions.length > 1 ? [`Versions in this project: ${r.versions.map((v) => `${v.platform} ${v.version}`).join(', ')}.`] : r.version ? [] : ['The version of the app could not be read from the project.'],
+    counts: [['🔴 Must fix', problems.length], ['🟡 Look at', look.length], ['👤 Only you can confirm', confirm.length], ['✅ Done', ok.length + r.checks.filter((c) => c.confirmed).length]],
+    since,
+    issues,
+    sections: [
+      { title: '👤 Confirm yourself', lines: manual.flatMap((c) => [box({ key: keyOf(c), hash: hash(c), kind: 'manual', checked: c.confirmed, text: `**${title(c)}.**${c.detail ? ` ${plain(c.detail)}` : ''}${c.fix ? ` _What to do:_ ${plain(c.fix)}` : ''}${c.source ? ` ([source](${c.source}))` : ''}` }), ...c.places.slice(0, 5).map((p) => `  - \`${p}\``)]) },
+      { title: 'Checked and fine', lines: ok.map((c) => `- ${title(c)}`) },
+    ],
+    steps,
+    notes: r.notes,
+  });
 }
 
 export function releaseText(res) {
@@ -297,6 +387,7 @@ export function releaseText(res) {
   const s = res.summary;
   const L = [`${res.ready ? 'No blocking problem found' : `${s.problems} problem(s) to fix before the release`}; ${s.warnings} warning(s), ${s.to_confirm} to confirm, ${s.ok} fine`];
   for (const c of res.checks.filter((x) => x.status !== 'ok')) L.push(`  ${{ problem: 'FIX', warning: 'LOOK', manual: 'CONFIRM' }[c.status].padEnd(8)} ${c.platform}: ${c.title}${c.places.length ? `  ${c.places[0]}${c.count > 1 ? ` and ${c.count - 1} more` : ''}` : ''}`);
+  if (res.since) L.push(`since ${res.since.date}: ${res.since.fixed.length} solved, ${res.since.added.length} new, ${res.since.found_again.length} ticked but still there`);
   if (res.file) L.push(`Report: ${res.file}`);
   for (const n of res.notes) L.push(`note: ${n}`);
   return L.join('\n');

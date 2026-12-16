@@ -112,9 +112,9 @@ Explained with examples in [api-guide.md](api-guide.md).
 | `swagger` | | `<output.api>/`: `openapi.json`, `index.html`, `assets/`, `environments.json`, `README.md` |
 | `postman` | | `<output.api>/postman_collection.json`, `postman_environment.json` |
 | `import` | `<file> --as baseline\|new_version\|proposed\|reference [--name <n>] [--force]` | `.seneed/api/contracts/<name>.json`, `registry.json`, `.seneed/api/imports/<time>-<file>` |
-| `diff`, `breaking`, `impact` | `[from] [to]` | `.seneed/reports/api/API-*.md` and `.json` |
-| `changelog` | `[from] [to]` | `<output.api>/changelog/<date>-<id>.md` and `.json` |
-| `backend` | `[folder]` | `.seneed/reports/api/API-BACKEND-*.md` and `.json` |
+| `diff`, `breaking`, `impact` | `[from] [to]` | `.seneed/reports/api/<from>-to-<to>/API-*-<date>-report.md` (for people), `.md` and `.json` |
+| `changelog` | `[from] [to]` | `<output.api>/changelog/<from>-to-<to>/API-CHANGES-<date>.md` and `.json` |
+| `backend` | `[folder]` | `.seneed/reports/api/backend-<name>/API-BACKEND-<date>-report.md`, `.md` and `.json` |
 | `graphql` | | `.seneed/index/graphql.json` |
 | `validate` | `[file]` | nothing (exit code 2 when a file is invalid) |
 
@@ -161,25 +161,34 @@ Every detail records where it comes from: the developer, an attached file, exist
 unconfirmed assumption. The state is in `.seneed/plans/<name>/plan.json` (commit it). The documents are
 in `<output.plans>/<name>/`. Input formats are in `modules/planning/workflows/plan-feature.md`.
 
-## /seneed:test `[scan | feature <name> | report]`
+## /seneed:test `[scan | changes [<target>] | feature <name> | report]`
 
 Classes with logic, screens and documented rules (`- **ORD-001**: ...` in `.seneed/context/`, and the rules of approved
-plans) that no test file names. `report` writes `<output.tests>/test-gaps.md`. A name in a comment does not count.
+plans) that no test file names. `report` writes
+`<output.tests>/whole-project/TEST-<date>-report.md`. `changes` lists only the changed files of a pull request or branch and writes
+its report in a folder for it. The target has the same words as `/seneed:review` (`pr 42`, `branch a against b`, `local`); without
+one it is found. A branch that is not checked out is read from a temporary copy. A name in a comment does not count.
 
 ## /seneed:upgrade `[check | plan <target> [version]]`
 
 Targets: `target-sdk`, `agp`, `kotlin`, `ios-sdk`, `swift`, `flutter`. `plan` writes
 `<output.plans>/upgrade-<target>-<version>/plan.md` and changes nothing else. `--input <tasks.json>` adds tasks found in official
-notes: each needs a link in its description, and files that exist. The notes are in `packs/mobile/<technology>/upgrades.yaml`.
+notes: each needs a link in its description, and files that exist. Writing the plan again keeps the ticks of points that did not
+change; other edits are never replaced without `--overwrite`. The notes are in `packs/mobile/<technology>/upgrades.yaml`.
 
 ## /seneed:release `[check | report]`
 
 Each check is a `problem`, a `warning`, `manual` (only a person can confirm) or `ok`. `report` writes
-`<output.release>/release-check.md`. Values of secrets are never shown.
+`<output.release>/<version>/REL-<date>-report.md`, with the ticks of the report before it for the same version. Values of secrets are never shown.
+
+## Reports by day
+
+`review`, `test`, `release` and the comparisons of `api` name their reports by day. When a report of the same thing from today
+exists, the result is `choice_needed`: run it again with `--replace` or `--new-version`. In CI a new version is made.
 
 ## Save locations
 
-`docs`, `api openapi|swagger|postman|changelog`, `ui report`, `plan new`, `test report`, `upgrade plan` and `release report` accept:
+`docs`, `api openapi|swagger|postman|changelog`, `ui report`, `plan new`, `test report|changes`, `upgrade plan` and `release report` accept:
 
 | Option | Meaning |
 |---|---|

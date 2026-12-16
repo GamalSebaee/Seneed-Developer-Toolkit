@@ -7,6 +7,7 @@ import path from 'node:path';
 import { makeProjectContext, detectComponents } from '../../core/project/project.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { resolveOutput } from '../../core/project/output.mjs';
+import { box, hashOf, readBoxes } from '../../core/project/ticks.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 import { exists, readYaml } from '../../core/utilities/fs.mjs';
 import { matchAny } from '../../core/utilities/glob.mjs';
@@ -164,7 +165,7 @@ export async function upgradeCommand({ projectRoot, registry, op, operation, par
   const { config } = loadConfig(fsReader(projectRoot));
   const folder = resolveOutput({ projectRoot, config, kind: 'plans', flags });
   const name = flags.output === undefined ? `upgrade-${target.id}-${to}/${FILE}` : FILE;
-  folder.assertWritable([name]);
+  folder.assertWritable([name], { ticks: true });
   const built = await op.step('Find what the new version changes', async (detail) => {
     const b = buildTasks({ ctx, target, to });
     detail(`${b.counts.code_changes} change(s) in code, ${b.counts.checks} to check, ${b.counts.places} place(s)`);
@@ -185,31 +186,72 @@ export async function upgradeCommand({ projectRoot, registry, op, operation, par
     'The search finds common patterns. Libraries may need changes that are not visible in your code.',
     ...risks,
   ];
-  const file = folder.write(name, planMarkdown({ target, to, tasks, built, notes }), op);
-  folder.remember([name]);
-  return { status: 'completed', target: target.id, name: target.name, from: target.current, to, needs_research: beyond, reference: target.reference, ...built.counts, versions: built.steps, tasks: tasks.map((t, i) => ({ number: i + 1, id: t.id, title: t.title, files: t.files.length, depends_on: t.depends_on ?? [] })), not_affected: built.clear, notes, file };
+  // The same plan, written again: what is already done stays done, as long as the point is the same.
+  const before = readBoxes(exists(folder.abs(name)) ? fs.readFileSync(folder.abs(name), 'utf8') : '');
+  const plan = planMarkdown({ target, to, tasks, built, notes, before });
+  const file = folder.write(name, plan.text, op);
+  folder.remember([name], { ticks: true });
+  return { status: 'completed', target: target.id, name: target.name, from: target.current, to, needs_research: beyond, reference: target.reference, ...built.counts, versions: built.steps, tasks: tasks.map((t, i) => ({ number: i + 1, id: t.id, title: t.title, files: t.files.length, depends_on: t.depends_on ?? [] })), not_affected: built.clear, notes, progress: plan.progress, file };
 }
 
 const clean = (s) => String(s ?? '').replace(/\s*\n\s*/g, ' ').replace(/<!--|-->/g, '');
 const cell = (s) => clean(s).replace(/\|/g, '\\|');
 
-function planMarkdown({ target, to, tasks, built, notes }) {
+/** Size and risk come from what was counted in the code. They are no estimate of time. */
+function sizeOf({ target, tasks, built }) {
+  const { places, checks, code_changes: code } = built.counts;
+  const size = places > 30 || tasks.length > 10 ? 'Large' : places > 8 || tasks.length > 6 ? 'Medium' : 'Small';
+  const unknown = target.current === null;
+  const risk = unknown || built.steps.length > 3 || checks > 4 ? 'High' : checks || code > 2 ? 'Medium' : 'Low';
+  const why = [unknown ? 'the current version is unknown' : `${built.steps.length} version step(s) with notes`, `${checks} point(s) that only a person can check`];
+  return { size, risk, why: why.join(', ') };
+}
+
+function planMarkdown({ target, to, tasks, built, notes, before }) {
   const number = new Map(tasks.map((t, i) => [t.id, i + 1]));
+  const progress = { kept: 0, tasks_done: 0, tasks: tasks.length, reopened: 0 };
+  const used = new Set();
+  const mark = (t, kind, text) => {
+    const key = `${t.id}:${kind}:${hashOf(text)}`;
+    used.add(key);
+    const checked = Boolean(before.get(key)?.checked);
+    if (checked) progress.kept++;
+    return box({ key, kind, checked, text: clean(text) });
+  };
+  const boxes = new Map(tasks.map((t) => [t.id, { tests: (t.tests ?? []).map((x) => mark(t, 'test', x)), done: t.done_when.map((x) => mark(t, 'done', x)) }]));
+  const finished = (t) => [...boxes.get(t.id).tests, ...boxes.get(t.id).done].every((x) => x.startsWith('- [x]'));
+  progress.tasks_done = tasks.filter(finished).length;
+  progress.reopened = before.entries().filter(([k, b]) => b.checked && !used.has(k)).length;
+  const { size, risk, why } = sizeOf({ target, tasks, built });
+  const decide = [
+    ...(target.current === null ? [`Which version of ${target.name} do you use today? Seneed could not read it.`] : []),
+    ...tasks.filter((t) => t.id.startsWith('check-')).map((t) => `${clean(t.title).replace(/^Check: /, '')}: who checks it? (task ${number.get(t.id)})`),
+  ];
+  const next = tasks.find((t) => !finished(t));
   const L = [
     `# Upgrade ${target.name} to ${to}`,
     '',
     `_Plan written by Seneed DevKit (\`/seneed:upgrade\`) on ${nowIso().slice(0, 10)}. Nothing in the project was changed._`,
     '',
-    `From **${target.current ?? 'unknown'}** to **${to}**: ${built.counts.code_changes} change(s) in code, ${built.counts.checks} thing(s) to check.`,
+    '## Summary',
+    '',
+    '| From | To | Size | Risk | Places in code | To check by a person |',
+    '|:---:|:---:|:---:|:---:|:---:|:---:|',
+    `| ${target.current ?? 'unknown'} | ${to} | ${size} | ${risk} | ${built.counts.places} | ${built.counts.checks} |`,
+    '',
+    `_Size and risk come from what was counted: ${why}. They do not say how long it takes._`,
+    '',
+    `**Progress:** ${progress.tasks_done} of ${tasks.length} tasks done.${next ? ` Next: ${number.get(next.id)}. ${clean(next.title)}.` : ' The upgrade is finished.'}${progress.reopened ? ` ${progress.reopened} ticked point(s) changed or are no longer needed, so their ticks were removed.` : ''}`,
+    ...(decide.length ? ['', '### To decide before you start', '', ...decide.map((x) => `- ${x}`)] : []),
     ...(target.store_note ? ['', `> ${target.store_note}`] : []),
     '',
     '## How to execute this plan',
     '',
     'Do the tasks in order, with one commit for each. A task is finished when its "Done when" list is true. If something does not match the code, stop and ask: do not guess.',
     '',
-    '| # | Task | After | Files |',
-    '|---|---|---|---|',
-    ...tasks.map((t, i) => `| ${i + 1} | ${cell(t.title)} | ${(t.depends_on ?? []).map((d) => number.get(d)).join(', ')} | ${t.files.length || ''} |`),
+    '| # | Task | After | Files | Done |',
+    '|---|---|---|---|:---:|',
+    ...tasks.map((t, i) => `| ${i + 1} | ${cell(t.title)} | ${(t.depends_on ?? []).map((d) => number.get(d)).join(', ')} | ${t.files.length || ''} | ${finished(t) ? '✅' : ''} |`),
     '',
   ];
   tasks.forEach((t, i) => {
@@ -218,17 +260,17 @@ function planMarkdown({ target, to, tasks, built, notes }) {
     if (places.length) {
       L.push('**Places**', '', ...places.slice(0, 30).map((h) => `- \`${h.file}:${h.line}\`: \`${clean(h.text).replace(/`/g, "'")}\``), ...(places.length > 30 ? [`- and ${places.length - 30} more in: ${t.files.map((f) => `\`${f.path}\``).join(', ')}`] : []), '');
     } else if (t.files.length) L.push('**Files**', '', ...t.files.map((f) => `- ${f.action} \`${clean(f.path)}\`${f.note ? `: ${clean(f.note)}` : ''}`), '');
-    if (t.tests?.length) L.push('**Tests**', '', ...t.tests.map((x) => `- [ ] ${clean(x)}`), '');
-    L.push('**Done when**', '', ...t.done_when.map((x) => `- [ ] ${clean(x)}`), '');
+    if (t.tests?.length) L.push('**Tests**', '', ...boxes.get(t.id).tests, '');
+    L.push('**Done when**', '', ...boxes.get(t.id).done, '');
   });
   if (built.clear.length) L.push('## Not affected', '', ...built.clear.map((c) => `- ${c.version}: ${clean(c.title)} (${c.reason})`), '');
   L.push('## Notes', '', ...notes.map((n) => `- ${clean(n)}`), '');
-  return L.join('\n');
+  return { text: L.join('\n'), progress };
 }
 
 export function upgradeText(operation, res) {
   const rows = (res.targets ?? []).map((t) => `  ${t.target.padEnd(12)} ${String(t.current ?? 'unknown').padEnd(10)} ${t.can_upgrade ? `-> ${t.latest_known}` : "nothing newer in Seneed's notes"}`);
   if (res.status !== 'completed') return [res.message, res.suggestion ? `Did you mean: ${res.suggestion}` : '', ...rows].filter(Boolean).join('\n');
   if (operation === 'check') return ['Versions in this project:', ...rows, ...res.targets.filter((t) => t.store).map((t) => `note: ${t.store}`), `note: ${res.note}`, 'Write a plan: /seneed:upgrade plan <target> [version]'].join('\n');
-  return [`${res.name} ${res.from ?? 'unknown'} -> ${res.to}: ${res.code_changes} change(s) in code, ${res.checks} to check`, ...res.tasks.map((t) => `  ${t.number}. ${t.title}${t.files ? ` (${t.files} file(s))` : ''}`), ...res.notes.map((n) => `note: ${n}`), `Plan: ${res.file} (nothing in the project was changed)`].join('\n');
+  return [`${res.name} ${res.from ?? 'unknown'} -> ${res.to}: ${res.code_changes} change(s) in code, ${res.checks} to check`, ...res.tasks.map((t) => `  ${t.number}. ${t.title}${t.files ? ` (${t.files} file(s))` : ''}`), ...(res.progress.kept ? [`progress: ${res.progress.tasks_done} of ${res.progress.tasks} tasks done, ${res.progress.kept} tick(s) kept`] : []), ...res.notes.map((n) => `note: ${n}`), `Plan: ${res.file} (nothing in the project was changed)`].join('\n');
 }

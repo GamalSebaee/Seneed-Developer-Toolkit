@@ -298,6 +298,16 @@ function reviewText(s) {
   return lines.join('\n');
 }
 
+// ---------------------------------------------------------------- questions for the developer
+/** Several answers are possible. Every option has the arguments that run the same command with that answer. */
+function printChoice(choice, r) {
+  const extra = [...(r.filters ?? []), ...Object.entries(r.flags).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`))].join(' ');
+  const given = rest.map((a) => (/\s/.test(a) && rest.length > 1 ? `"${a}"` : a)).join(' ');
+  const options = choice.options.map(({ flag, ...o }) => ({ ...o, arguments: (flag ? [given, `--${flag}`] : [o.arguments, extra]).filter(Boolean).join(' ') }));
+  const list = options.map((o, i) => `  ${i + 1}. ${o.label}${o.detail ? `\n     ${o.detail}` : ''}\n     seneed ${r.group} ${o.arguments}`);
+  print({ status: 'choice_needed', ...choice, options }, [choice.message, ...list, ...(choice.more ? [`  ... ${choice.more} more. Name one: pr <number>, or branch <name>`] : []), ...choice.notes.map((n) => `  note: ${n}`)].join('\n'));
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   const projectRoot = g.project;
@@ -630,11 +640,7 @@ async function main() {
       const { runReview } = await import('../modules/review/engine.mjs');
       const { report, contextBundle, choice } = await runReview({ projectRoot, registry: reg, route: r, op });
       if (choice) {
-        const extra = [...r.filters, ...Object.entries(r.flags).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`))].join(' ');
-        const given = rest.map((a) => (/\s/.test(a) && rest.length > 1 ? `"${a}"` : a)).join(' ');
-        const options = choice.options.map(({ flag, ...o }) => ({ ...o, arguments: (flag ? [given, `--${flag}`] : [o.arguments, extra]).filter(Boolean).join(' ') }));
-        const list = options.map((o, i) => `  ${i + 1}. ${o.label}${o.detail ? `\n     ${o.detail}` : ''}\n     seneed review ${o.arguments}`);
-        print({ status: 'choice_needed', ...choice, options }, [choice.message, ...list, ...(choice.more ? [`  ... ${choice.more} more. Name one: review pr <number>, or review branch <name>`] : []), ...choice.notes.map((n) => `  note: ${n}`)].join('\n'));
+        printChoice(choice, r);
         // Nothing was reviewed: a CI gate must not pass.
         return r.flags['fail-on'] ? 2 : 0;
       }
@@ -645,6 +651,7 @@ async function main() {
       return 0;
     }
   } catch (e) {
+    if (e.choice) return printChoice(e.choice, r), 0;
     op.error(e.message);
     const execution = op.finish('failed');
     const failedStep = execution.steps.find((s) => s.status === 'failed');
@@ -700,7 +707,7 @@ function apiText(op, res) {
       const list = op === 'breaking' ? res.breaking : op === 'diff' ? res.changes : [];
       for (const c of list) L.push(`  ${c.id} ${c.classification.padEnd(21)} ${(c.endpoint ?? '').padEnd(34)} ${c.kind}${c.field ? ' ' + c.field : ''}`);
       if (op === 'impact') for (const r of res.impact) L.push(`  ${r.endpoint}: ${r.client_usage ? `${r.confirmed.length} file(s), features ${r.features.join(', ') || '-'}` : 'not used by the client'}`);
-      L.push(`Report: ${res.reports?.markdown ?? res.files?.join(', ')}`);
+      L.push(...(res.reports ? [`Report to read: ${res.reports.human}`, `Full details: ${res.reports.markdown}`] : [`Report: ${res.files.join(', ')}`]));
       break;
     }
     case 'backend': {
@@ -711,7 +718,7 @@ function apiText(op, res) {
       if (res.not_used.length) L.push(`not used by the app: ${res.not_used.length} endpoint(s)`);
       if (res.assumed_prefix) L.push(`note: the paths match when the app's base URL ends with ${res.assumed_prefix}`);
       for (const n of res.notes) L.push(`note: ${n}`);
-      L.push(`Report: ${res.reports.markdown}`);
+      L.push(`Report to read: ${res.reports.human}`, `Full details: ${res.reports.markdown}`);
       break;
     }
     case 'graphql':

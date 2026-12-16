@@ -162,12 +162,13 @@ export const COMMANDS = {
     summary: 'Find classes, screens and business rules without tests, and prepare the missing tests.',
     operations: {
       scan: { summary: 'What has no test yet, the most important first (default).', status: 'available' },
+      changes: { summary: 'The missing tests of your pull request or branch, found by itself: test changes, test changes pr 42', status: 'available', savesFiles: true, rest: 'target' },
       feature: { summary: 'The same for one feature: test feature orders', status: 'available', args: ['name'] },
-      report: { summary: 'Write the list as a document with check boxes in docs/tests.', status: 'available', savesFiles: true },
+      report: { summary: 'Write a report with check boxes, the progress and the next steps in docs/tests.', status: 'available', savesFiles: true },
     },
     defaultOperation: 'scan',
     flags: [...LOCATION_FLAGS],
-    examples: ['/seneed:test', '/seneed:test feature orders', '/seneed:test report'],
+    examples: ['/seneed:test', '/seneed:test changes', '/seneed:test feature orders', '/seneed:test report'],
   },
   upgrade: {
     summary: 'Plan an upgrade (target SDK, Gradle plugin, Kotlin, iOS SDK, Swift, Flutter). Changes nothing.',
@@ -183,7 +184,7 @@ export const COMMANDS = {
     summary: 'Check the app before it is published: store rules, permissions, privacy, signing, leftovers.',
     operations: {
       check: { summary: 'Problems to fix, warnings, and what only you can confirm (default).', status: 'available' },
-      report: { summary: 'Write the result as a checklist in docs/release.', status: 'available', savesFiles: true },
+      report: { summary: 'Write a report with the decision, check boxes and the next steps in docs/release, for each version.', status: 'available', savesFiles: true },
     },
     defaultOperation: 'check',
     flags: [...LOCATION_FLAGS],
@@ -257,7 +258,6 @@ function expandReview(tokens) {
 function routeReview(given, flags) {
   const tokens = expandReview(given);
   const spec = COMMANDS.review;
-  if (flags.replace && flags['new-version']) return error('review', 'Use --replace or --new-version, not both.');
   // A mistyped severity must not turn a CI gate into one that always passes.
   for (const k of ['fail-on', 'min-severity']) {
     if (flags[k] !== undefined && !SEVERITIES.includes(flags[k])) return error('review', `--${k} must be one of: ${SEVERITIES.join(', ')}${flags[k] === true ? '' : ` (got "${flags[k]}")`}.`);
@@ -356,7 +356,7 @@ function routeOperations(group, tokens, flags) {
     if (rest[required.length + i] !== undefined) params[a] = rest[required.length + i];
   });
   // A name or sentence may be typed without quotes: plan new cancel order
-  if (def.rest) params[def.rest] = rest.slice(required.length - 1).join(' ');
+  if (def.rest) params[def.rest] = rest.slice(Math.max(0, required.length - 1)).join(' ');
   const extra = def.rest ? [] : rest.slice(required.length + (def.optionalArgs?.length ?? 0));
   if (extra.length) return error(group, `Unexpected extra arguments for "/seneed:${group} ${op}": ${extra.join(' ')}`);
   if (!c.savesFiles && !def.savesFiles && (flags.output !== undefined || flags['save-default'])) {
@@ -382,6 +382,7 @@ export function route(group, args) {
     return error(group, `Unknown command "/seneed:${group}".`, s ? `/seneed:${s}` : '/seneed:help');
   }
   const { flags, rest } = splitFlags(tokenize(args));
+  if (flags.replace && flags['new-version']) return error(group, 'Use --replace or --new-version, not both.');
   if (group === 'review') return routeReview(rest, flags);
   return routeOperations(group, rest, flags);
 }

@@ -2,6 +2,7 @@
 // branch names or paths from untrusted PR data cannot inject shell syntax.
 // Nothing here checks out, switches branches, stages, commits or pushes.
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -14,7 +15,7 @@ export class GitError extends Error {
   }
 }
 
-export function runGit(cwd, args, { allowFail = false, maxBuffer = 256 * 1024 * 1024 } = {}) {
+export function runGit(cwd, args, { allowFail = false, maxBuffer = 256 * 1024 * 1024, env } = {}) {
   try {
     return execFileSync('git', ['-c', 'core.quotepath=off', ...args], {
       cwd,
@@ -22,12 +23,24 @@ export function runGit(cwd, args, { allowFail = false, maxBuffer = 256 * 1024 * 
       maxBuffer,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      ...(env ? { env: { ...process.env, ...env } } : {}),
     });
   } catch (e) {
     if (allowFail) return null;
     const stderr = String(e.stderr ?? '').trim();
     throw new GitError(`git ${args.join(' ')} failed: ${stderr || e.message}`, stderr);
   }
+}
+
+/**
+ * Writes the files of a commit into an empty folder outside the repository, so another branch can be read without
+ * checking it out. A separate index is used: yours, your branches and your files do not change. Links become text.
+ */
+export function exportRevision(cwd, sha, dir) {
+  const env = { GIT_INDEX_FILE: path.join(dir, '.seneed-index') };
+  runGit(cwd, ['read-tree', sha], { env });
+  runGit(cwd, ['-c', 'core.symlinks=false', 'checkout-index', '--all', '--force', `--prefix=${dir.replace(/\\/g, '/')}/files/`], { env });
+  return path.join(dir, 'files');
 }
 
 export function isGitAvailable() {

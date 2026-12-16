@@ -4,16 +4,14 @@
 //   .seneed/reports/reviews/pr-42/REV-20261216-140530-report.md   a new version, with its time
 //
 // A review id is "<folder>.<file>", for example pr-42.REV-20261216. Ids without a dot are from before the folders.
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { currentBranch, hasHead, repoRoot, revParse } from '../../core/git/git.mjs';
+import { slug, stamp } from '../../core/project/dated.mjs';
 import { KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
 
 export const REPORT_DIR = `${KNOWLEDGE_DIR}/reports/reviews`;
 const ID = /^[\w-]+(\.[\w-]+)?$/;
-const WINDOWS_DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
-const two = (n) => String(n).padStart(2, '0');
 
 const base = (id) => {
   if (!ID.test(id)) throw Object.assign(new Error(`Invalid report id "${id}".`), { code: 'E_ARGS' });
@@ -24,13 +22,6 @@ const base = (id) => {
 export function reportPaths(id) {
   const b = base(id);
   return { json: `${b}.json`, markdown: `${b}.md`, human: `${b}-report.md` };
-}
-
-/** feature/login -> feature-login. A name that cannot be kept readable gets a short code, so two never share a folder. */
-function slug(name) {
-  const s = String(name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  if (s && s.length <= 40 && !/[^\x20-\x7e]/.test(name) && !WINDOWS_DEVICE.test(s)) return s;
-  return [s.slice(0, 40).replace(/-+$/, '') || 'branch', createHash('sha1').update(String(name)).digest('hex').slice(0, 6)].join('-');
 }
 
 /** The folder of a review: what was reviewed, in a name people recognise. */
@@ -46,11 +37,6 @@ export function reportFolder(projectRoot, { scope, details = {} }) {
   const branch = g ? currentBranch(g) : null;
   if (branch) return slug(branch);
   return g && hasHead(g) ? `commit-${revParse(g, 'HEAD').slice(0, 7)}` : 'other';
-}
-
-/** The day and time where the developer is: "today" must mean their day. */
-function stamp(now = new Date()) {
-  return { day: `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}`, time: `${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}` };
 }
 
 const jsonFiles = (dir) => {

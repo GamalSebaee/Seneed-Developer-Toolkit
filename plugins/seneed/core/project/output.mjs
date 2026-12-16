@@ -11,6 +11,7 @@ import path from 'node:path';
 import { exists, isDir, sha256, writeInside } from '../utilities/fs.mjs';
 import { isInside, normalizeRelative, relativeTo, toPosix } from '../utilities/paths.mjs';
 import { KNOWLEDGE_DIR } from '../utilities/toolkit.mjs';
+import { untick } from './ticks.mjs';
 
 const WRITTEN = `${KNOWLEDGE_DIR}/index/outputs.json`;
 const FILE_LIKE = /\.(md|markdown|html?|json|ya?ml|txt|pdf|docx?)$/i;
@@ -78,8 +79,9 @@ export class OutputFolder {
   /**
    * Refuses to replace files Seneed did not write, or that were edited since. Call it with every
    * file name before writing the first one, so a refusal never leaves half of the files replaced.
+   * With `ticks`, ticked check boxes are not an edit: the caller writes them again.
    */
-  assertWritable(files) {
+  assertWritable(files, { ticks = false } = {}) {
     if (this.overwrite) return;
     const written = readWritten(this.projectRoot);
     const blocked = files.filter((f) => {
@@ -87,7 +89,7 @@ export class OutputFolder {
       const text = fs.readFileSync(this.abs(f), 'utf8');
       const known = written[this.rel(f)];
       // Without a local record (fresh clone), Seneed's own files name Seneed in their text.
-      return known ? known !== textHash(text) : !/seneed/i.test(text);
+      return known ? known !== textHash(ticks ? untick(text) : text) : !/seneed/i.test(text);
     });
     if (blocked.length) {
       throw outputError(`These files already exist and were not written by Seneed, or were edited since: ${blocked.map((f) => this.rel(f)).join(', ')}. Choose another location, or run again with --overwrite once the developer agrees to replace them.`, 'E_EXISTS');
@@ -102,9 +104,12 @@ export class OutputFolder {
   }
 
   /** Remembers what was written, so later runs can tell Seneed's files from the developer's. */
-  remember(files) {
+  remember(files, { ticks = false } = {}) {
     const all = readWritten(this.projectRoot);
-    for (const f of files) all[this.rel(f)] = textHash(fs.readFileSync(this.abs(f), 'utf8'));
+    for (const f of files) {
+      const text = fs.readFileSync(this.abs(f), 'utf8');
+      all[this.rel(f)] = textHash(ticks ? untick(text) : text);
+    }
     writeInside(this.projectRoot, WRITTEN, JSON.stringify({ schema_version: 1, files: all }, null, 2) + '\n');
   }
 }

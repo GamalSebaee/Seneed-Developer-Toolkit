@@ -58,7 +58,7 @@ Postman scripts are never executed; credentials in headers and auth blocks are r
 | `diff` | Every change, classified ⛔ breaking, ⚠️ potentially breaking, ✅ non-breaking, ℹ️ informational or ❓ unknown |
 | `breaking` | Breaking and potentially breaking changes only, each with evidence, affected models and feature, and the **required client action**. Possible renames are listed as questions, never assumed |
 | `impact` | For each affected endpoint, the files to update (data source, model, repository, state management, screens, tests), **confirmed** through import chains or **inferred** from the feature, and endpoints with no tests |
-| `changelog` | A *What's New* document in `docs/api/changelog/` (Markdown and JSON): added, removed and modified endpoints, request and response changes, affected features, required actions, migration advice and open questions |
+| `changelog` | A *What's New* document in `docs/api/changelog/<from>-to-<to>/` (Markdown and JSON): added, removed and modified endpoints, request and response changes, affected features, required actions, migration advice and open questions |
 
 Classifications take into account what the app actually reads: removing a response field the app parses is **breaking**, removing one it never reads is **non-breaking**.
 
@@ -80,7 +80,8 @@ breaking 6 | potentially breaking 3 | non-breaking 2 | informational 1 | unknown
   CHG-007 breaking              GET /api/v1/orders                 type_changed [].total_amount
   CHG-008 breaking              POST /api/v1/orders                field_added channel
   ...
-Report: .seneed/reports/api/API-BREAKING-20261214-143847-pnhc.md
+Report to read: .seneed/reports/api/baseline-to-latest/API-BREAKING-20261214-report.md
+Full details: .seneed/reports/api/baseline-to-latest/API-BREAKING-20261214.md
 ```
 
 Then `/seneed:api impact` lists `order_model.dart`, `order_remote_data_source.dart`, `order_repository_impl.dart` and the screens that use them, and `/seneed:api changelog` writes the release note for the team.

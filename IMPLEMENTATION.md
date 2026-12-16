@@ -62,7 +62,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 164 automated tests (unit 36, integration 118, regression 10), a deterministic review
+- Tests: 170 automated tests (unit 36, integration 124, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks

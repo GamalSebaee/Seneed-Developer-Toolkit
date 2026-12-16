@@ -5,7 +5,9 @@ import { makeProjectContext, detectComponents } from '../../core/project/project
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { writeInside, readJson, exists, parseYaml, sha256 } from '../../core/utilities/fs.mjs';
 import { resolveOutput } from '../../core/project/output.mjs';
-import { KNOWLEDGE_DIR, nowIso, toolkitVersion, PLUGIN_ROOT, makeId } from '../../core/utilities/toolkit.mjs';
+import { chooseStem, dayOf, slug } from '../../core/project/dated.mjs';
+import { backendReport, changesReport } from './human.mjs';
+import { KNOWLEDGE_DIR, nowIso, toolkitVersion, PLUGIN_ROOT } from '../../core/utilities/toolkit.mjs';
 import { repoRoot, repoPrefix, lsTree, showFile, revParse, headSha } from '../../core/git/git.mjs';
 import { redact } from '../../core/utilities/redact.mjs';
 import { loadFeatures, syncProject } from '../project-intelligence/scan.mjs';
@@ -380,21 +382,54 @@ function changesTable(changes) {
   return ['| ID | Endpoint | Change | Before | After | Classification |', '|---|---|---|---|---|---|', ...changes.map((c) => `| ${c.id} | ${c.endpoint ? `\`${c.endpoint}\`` : ''} | ${c.kind.replace(/_/g, ' ')}${c.side ? ` (${c.side})` : ''}${c.field ? ` \`${c.field}\`` : ''} | ${c.before ?? ''} | ${c.after ?? ''} | ${CLS_LABEL[c.classification]} |`)].join('\n');
 }
 
-function writeReports(projectRoot, name, json, md, op) {
-  const id = makeId(name);
-  writeJson(projectRoot, `${REPORTS}/${id}.json`, json, op);
-  writeInside(projectRoot, `${REPORTS}/${id}.md`, md);
-  op.output(`${REPORTS}/${id}.md`);
-  return { json: `${REPORTS}/${id}.json`, markdown: `${REPORTS}/${id}.md` };
+/** source, snapshot:3aa61017c40a-e91e4a91, backend/v2.yaml -> part of a folder name */
+const sourceName = (spec) => (spec.startsWith('snapshot:') ? 'last-snapshot' : spec);
+
+/**
+ * What is compared, and where its report goes: one folder for each pair of sources. Asks before the comparison runs
+ * when today's report is already there.
+ */
+async function prepareComparison(args, prefix) {
+  const { projectRoot, from, to, flags = {} } = args;
+  const pair = from && to ? [from, to] : from ? [from, 'source'] : await defaultSources({ projectRoot });
+  const folder = slug(pair.map(sourceName).join(' to '), 'comparison');
+  return { ...args, from: pair[0], to: pair[1], place: reportPlace({ projectRoot, folder, prefix, what: pair.join(' -> '), flags }) };
 }
 
-export async function diffCommand(args) {
+function reportPlace({ projectRoot, folder, prefix, what, flags }) {
+  const dir = `${REPORTS}/${folder}`;
+  const { stem } = chooseStem({ dir: path.join(projectRoot, dir), rel: dir, prefix, suffix: '-report.md', what, flags });
+  return { base: `${dir}/${stem}`, stem, date: dayOf(stem), technical: `[${stem}.md](${stem}.md)` };
+}
+
+function writeReports(projectRoot, place, { json, md, human }, op) {
+  const files = { json: `${place.base}.json`, markdown: `${place.base}.md`, human: `${place.base}-report.md` };
+  writeJson(projectRoot, files.json, json, op);
+  writeInside(projectRoot, files.markdown, md);
+  writeInside(projectRoot, files.human, human);
+  op.output(files.markdown);
+  op.output(files.human);
+  return files;
+}
+
+/** Which files and screens each change reaches. Null when this project is the API itself, not an app that calls it. */
+async function impactOf(args, d) {
+  const client = loadIndexOrNull(args.projectRoot) ?? (await scanApi(args));
+  if (client.direction === 'exposed') return null;
+  const graph = await args.op.step('Build dependency graph', async () => buildGraph(args));
+  return analyzeImpact({ graph, client, changes: d.changes });
+}
+
+export async function diffCommand(given) {
+  const args = await prepareComparison(given, 'API-DIFF');
   const d = await compare(args);
   const md = [`# API diff`, '', `**From:** ${d.from}  \n**To:** ${d.to}`, '', `Breaking ${d.summary.breaking} · Potentially breaking ${d.summary.potentially_breaking} · Non-breaking ${d.summary.non_breaking} · Informational ${d.summary.informational} · Unknown ${d.summary.unknown}`, '', `Endpoints added ${d.summary.endpoints_added}, removed ${d.summary.endpoints_removed}, modified ${d.summary.endpoints_modified}.${d.client_usage_considered ? ' Response compatibility considers the fields the app actually reads.' : ''}`, '', changesTable(d.changes), ''].join('\n');
-  return { ...d, reports: writeReports(args.projectRoot, 'API-DIFF', d, md, args.op) };
+  const human = changesReport({ title: 'API comparison', command: '/seneed:api diff', date: args.place.date, d, impact: await impactOf(args, d), technical: args.place.technical });
+  return { ...d, reports: writeReports(args.projectRoot, args.place, { json: d, md, human }, args.op) };
 }
 
-export async function breakingCommand(args) {
+export async function breakingCommand(given) {
+  const args = await prepareComparison(given, 'API-BREAKING');
   const d = await compare(args);
   const relevant = d.changes.filter((c) => ['breaking', 'potentially_breaking', 'unknown'].includes(c.classification));
   const hints = d.changes.filter((c) => c.kind === 'possible_rename_hint');
@@ -407,10 +442,12 @@ export async function breakingCommand(args) {
     ...relevant.map((c) => [`## ${c.id} · ${CLS_LABEL[c.classification]} · \`${c.endpoint ?? ''}\``, '', `- **Change:** ${c.kind.replace(/_/g, ' ')}${c.side ? ` (${c.side})` : ''}${c.field ? ` \`${c.field}\`` : ''}`, `- **Previous:** ${c.before ?? 'n/a'}`, `- **New:** ${c.after ?? 'n/a'}`, `- **Evidence:** ${c.evidence}`, c.models?.filter(Boolean).length ? `- **Affected models:** ${[...new Set(c.models.filter(Boolean))].join(', ')}` : '', c.feature ? `- **Affected feature:** ${c.feature}` : '', c.client_usage ? `- **Client usage:** ${c.client_usage}` : '', `- **Required action:** ${c.migration}`, ''].filter(Boolean).join('\n')),
     hints.length ? `## Possible renames (not assumed)\n\n${hints.map((h) => `- \`${h.endpoint}\`: ${h.evidence}`).join('\n')}\n` : '',
   ].join('\n');
-  return { from: d.from, to: d.to, summary: d.summary, breaking: relevant, rename_hints: hints, reports: writeReports(args.projectRoot, 'API-BREAKING', { ...d, changes: relevant }, md, args.op) };
+  const human = changesReport({ title: 'Breaking API changes', command: '/seneed:api breaking', date: args.place.date, d, impact: await impactOf(args, d), technical: args.place.technical });
+  return { from: d.from, to: d.to, summary: d.summary, breaking: relevant, rename_hints: hints, reports: writeReports(args.projectRoot, args.place, { json: { ...d, changes: relevant }, md, human }, args.op) };
 }
 
-export async function impactCommand(args) {
+export async function impactCommand(given) {
+  const args = await prepareComparison(given, 'API-IMPACT');
   const d = await compare(args);
   const client = loadIndexOrNull(args.projectRoot) ?? (await scanApi(args));
   const graph = await args.op.step('Build dependency graph', async () => buildGraph(args));
@@ -434,12 +471,17 @@ export async function impactCommand(args) {
       '',
     ].join('\n')),
   ].join('\n');
-  return { from: d.from, to: d.to, summary: d.summary, impact: results, reports: writeReports(args.projectRoot, 'API-IMPACT', { diff: d, impact: results }, md, args.op) };
+  const human = changesReport({ title: 'What the API changes mean for the app', command: '/seneed:api impact', date: args.place.date, d, impact: client.direction === 'exposed' ? null : results, technical: args.place.technical });
+  return { from: d.from, to: d.to, summary: d.summary, impact: results, reports: writeReports(args.projectRoot, args.place, { json: { diff: d, impact: results }, md, human }, args.op) };
 }
 
-export async function changelogCommand(args) {
-  const { config } = loadConfig(fsReader(args.projectRoot));
-  resolveOutput({ projectRoot: args.projectRoot, config, kind: 'api', flags: args.flags }); // refuse a bad location before comparing
+export async function changelogCommand(given) {
+  const { config } = loadConfig(fsReader(given.projectRoot));
+  const target = resolveOutput({ projectRoot: given.projectRoot, config, kind: 'api', flags: given.flags }); // refuse a bad location before comparing
+  const pair = given.from && given.to ? [given.from, given.to] : given.from ? [given.from, 'source'] : await defaultSources(given);
+  const folder = `changelog/${slug(pair.map(sourceName).join(' to '), 'comparison')}`;
+  const { stem, replaced } = chooseStem({ dir: target.abs(folder), rel: target.rel(folder), prefix: 'API-CHANGES', suffix: '.md', what: pair.join(' -> '), flags: given.flags ?? {} });
+  const args = { ...given, from: pair[0], to: pair[1], flags: { ...given.flags, ...(replaced ? { overwrite: true } : {}) } };
   const d = await compare(args);
   const group = (kinds) => d.changes.filter((c) => kinds.includes(c.kind));
   const added = group(['endpoint_added']);
@@ -454,6 +496,8 @@ export async function changelogCommand(args) {
     `# What's new in the API`,
     '',
     `**Previous version:** ${d.from}  \n**New version:** ${d.to}  \n**Generated:** ${nowIso()} by Seneed DevKit`,
+    '',
+    `> ## ${d.summary.breaking ? `⛔ ${d.summary.breaking} breaking change(s): update the app first` : d.summary.potentially_breaking ? `⚠️ ${d.summary.potentially_breaking} change(s) may break the app` : questions.length ? `⚠️ ${questions.length} open question(s)` : '✅ No breaking change was found'}`,
     '',
     '## Summary',
     '',
@@ -500,8 +544,7 @@ export async function changelogCommand(args) {
     questions.length ? questions.map((c) => `- \`${c.endpoint ?? ''}\` ${c.field ?? ''}: ${c.evidence}`).join('\n') : '_None._',
     '',
   ].join('\n');
-  const slug = `${nowIso().slice(0, 10)}-${makeId('CL').slice(-4)}`;
-  const names = [`changelog/${slug}.md`, `changelog/${slug}.json`];
+  const names = [`${folder}/${stem}.md`, `${folder}/${stem}.json`];
   const out = apiOutput(args.projectRoot, config, args.flags, names);
   out.write(names[0], md, args.op);
   const json = { from: d.from, to: d.to, generated_at: nowIso(), summary: d.summary, added: added.map((c) => c.endpoint), removed: removed.map((c) => c.endpoint), modified: modifiedEps, request_changes: req, response_changes: res, breaking, affected_features: features, actions: breaking.map((c) => ({ endpoint: c.endpoint, action: c.migration })), questions };
@@ -547,7 +590,8 @@ async function backendIndex({ projectRoot, registry, folder = null }) {
   return { index };
 }
 
-export async function backendCommand({ projectRoot, registry, op, folder }) {
+export async function backendCommand({ projectRoot, registry, op, folder, flags = {} }) {
+  const place = reportPlace({ projectRoot, folder: `backend-${slug(folder ? path.basename(path.resolve(projectRoot, folder)) : 'of this project', 'server')}`, prefix: 'API-BACKEND', what: 'the app against this backend', flags });
   const { matchBackend, backendMarkdown } = await import('./backend.mjs');
   const server = await op.step('Read the backend', async (detail) => {
     const b = await backendIndex({ projectRoot, registry, folder });
@@ -559,7 +603,8 @@ export async function backendCommand({ projectRoot, registry, op, folder }) {
   if (!client.endpoints.length) return { status: 'skipped', message: 'No API calls were found in the app, so there is nothing to compare.' };
   const result = await op.step('Compare the app with the backend', async () => matchBackend(client, server));
   const label = folder ? path.basename(path.resolve(projectRoot, folder)) : server.metadata.components.join(', ');
-  return { status: 'completed', backend: label, ...result, notes: [...new Set([...server.metadata.notes, ...client.metadata.notes])], reports: writeReports(projectRoot, 'API-BACKEND', { backend: label, ...result }, backendMarkdown(label, result), op) };
+  const notes = [...new Set([...server.metadata.notes, ...client.metadata.notes])];
+  return { status: 'completed', backend: label, ...result, notes, reports: writeReports(projectRoot, place, { json: { backend: label, ...result }, md: backendMarkdown(label, result), human: backendReport({ label, date: place.date, r: result, notes, technical: place.technical }) }, op) };
 }
 
 export async function graphqlCommand({ projectRoot, registry, op }) {

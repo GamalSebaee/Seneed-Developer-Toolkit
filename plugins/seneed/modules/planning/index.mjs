@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 import { OutputFolder, resolveOutput, textHash } from '../../core/project/output.mjs';
+import { untick } from '../../core/project/ticks.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 import { exists, isDir, listDirs, readJson, writeInside } from '../../core/utilities/fs.mjs';
 import { isInside, normalizeRelative, relativeTo } from '../../core/utilities/paths.mjs';
@@ -70,18 +71,26 @@ function save(projectRoot, plan, event) {
 
 const folderOf = (projectRoot, plan, overwrite) => new OutputFolder({ projectRoot, base: plan.output.folder, outside: plan.output.outside, overwrite });
 
+/** What is in a document of the plan now, or nothing. */
+function documentText(projectRoot, plan, which) {
+  const file = folderOf(projectRoot, plan).abs(plan.output.files[which]);
+  return exists(file) ? fs.readFileSync(file, 'utf8') : '';
+}
+
 /** Writes a document, unless the developer edited the version Seneed wrote before. */
 function writeDocument(projectRoot, plan, which, text, { op, overwrite }) {
   const folder = folderOf(projectRoot, plan, overwrite);
   const file = plan.output.files[which];
   const previous = plan.documents[which];
   if (exists(folder.abs(file)) && !overwrite) {
-    const current = textHash(fs.readFileSync(folder.abs(file), 'utf8'));
+    const text = fs.readFileSync(folder.abs(file), 'utf8');
+    // Ticking what is done in the final plan is not an edit.
+    const current = textHash(which === 'plan' ? untick(text) : text);
     if (!previous) refuse(`${folder.rel(file)} already exists and was not written by this plan. Run again with --overwrite once the developer agrees to replace it.`, { code: 'E_EXISTS' });
     if (current !== previous.hash) refuse(`${folder.rel(file)} was edited by hand. Read the edits, record them with "plan update", then run again with --overwrite to replace the file.`, { code: 'E_EDITED' });
   }
   folder.write(file, text, op);
-  plan.documents[which] = { file: folder.rel(file), hash: textHash(text), version: plan.version };
+  plan.documents[which] = { file: folder.rel(file), hash: textHash(which === 'plan' ? untick(text) : text), version: plan.version };
   return folder.rel(file);
 }
 
@@ -340,7 +349,7 @@ function finalize({ projectRoot, op, params, flags }) {
   const { errors, warnings, ordered } = checkTasks(projectRoot, plan, data.tasks);
   if (errors.length) refuse(`The tasks are not ready:\n  - ${errors.join('\n  - ')}`, { errors });
   plan.tasks = { items: JSON.parse(redact(JSON.stringify(ordered))), risks: (data.risks ?? []).map(redact), warnings };
-  const file = writeDocument(projectRoot, plan, 'plan', planMarkdown(plan, TOPICS), { op, overwrite: Boolean(flags.overwrite) });
+  const file = writeDocument(projectRoot, plan, 'plan', planMarkdown(plan, TOPICS, documentText(projectRoot, plan, 'plan')), { op, overwrite: Boolean(flags.overwrite) });
   plan.state = 'ready';
   save(projectRoot, plan, { event: 'plan_written', version: plan.version });
   return { status: 'completed', ...summary(plan), plan_file: file, tasks: ordered.map((t) => ({ id: t.id, title: t.title, files: t.files.length, depends_on: t.depends_on ?? [] })), warnings };

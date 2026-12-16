@@ -34,6 +34,6 @@ Implementing the plan is a separate request from the developer.
    ```
 
    Without `depends_on`, a task comes after the version change.
-4. Show the developer: from and to, how many places change, the order of the tasks, what only a person can check, and
+4. Show the developer: from and to, the size and risk from the summary, what they must decide first, how many places change, the order of the tasks, what only a person can check, and
    where the plan is. Say clearly that nothing was changed. They can start with *"Execute this plan, one task at a
    time"*.

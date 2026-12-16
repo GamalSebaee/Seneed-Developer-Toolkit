@@ -61,7 +61,7 @@ const COMMANDS = {
   api: {
     description: 'Seneed API intelligence: scan, OpenAPI, Swagger explorer, Postman, import, diff, breaking, impact, changelog, validate.',
     args: 'e.g. scan | swagger | postman | import backend/openapi.yaml as new_version | breaking | impact | changelog | backend ../server | graphql',
-    body: (a) => `Run Seneed API intelligence. Request: ${a}\n\nCall seneed_api with the matching operation and arguments. For import, the classification (baseline, new_version, proposed, reference) is required: if I did not give one, ask me. Never use force unless I ask. Summarize breaking changes with their required actions, impacted files, and report paths. Never send requests to the API.`,
+    body: (a) => `Run Seneed API intelligence. Request: ${a}\n\nCall seneed_api with the matching operation and arguments. For import, the classification (baseline, new_version, proposed, reference) is required: if I did not give one, ask me. Never use force unless I ask. Summarize breaking changes with their required actions, impacted files, questions for the backend team, and the path of the report for people (reports.human). If the status is "choice_needed", ask me and never choose. Never send requests to the API.`,
   },
   ui: {
     description: "Extract the project's UI with Seneed: colors, fonts, styles, spacing and every screen.",
@@ -70,8 +70,8 @@ const COMMANDS = {
   },
   test: {
     description: 'Find what the project does not test yet with Seneed, and write the tests you choose.',
-    args: 'scan | feature <name> | report',
-    body: (a) => `Find missing tests with Seneed. Request: ${a}\n\nCall seneed_test with the matching operation (empty request: scan). Show business rules without a test first, then classes with high priority and the suggested test file. Offer to write tests. Only for the ones I choose, call seneed_instructions with name "test-workflow" and follow it. Change test files only, and ask before you run tests.`,
+    args: 'scan | changes [pr <n>] | feature <name> | report',
+    body: (a) => `Find missing tests with Seneed. Request: ${a}\n\nCall seneed_test with the matching operation (empty request: scan; tests for my work, branch or pull request: changes). If the status is "choice_needed", ask me and never choose. Show business rules without a test first, then classes with high priority and the suggested test file. Offer to write tests. Only for the ones I choose, call seneed_instructions with name "test-workflow" and follow it. Change test files only, and ask before you run tests.`,
   },
   upgrade: {
     description: 'Plan an upgrade with Seneed (target SDK, Gradle plugin, Kotlin, iOS SDK, Swift, Flutter). Changes nothing.',
@@ -81,7 +81,7 @@ const COMMANDS = {
   release: {
     description: 'Check the app with Seneed before it is published.',
     args: 'check | report',
-    body: (a) => `Check this app before its release with Seneed. Request: ${a}\n\nCall seneed_release (empty request: check). Show problems first with place and fix, then warnings, then what only I can confirm. Never build, sign or upload the app, never print a secret, and never promise that a store will accept it.`,
+    body: (a) => `Check this app before its release with Seneed. Request: ${a}\n\nCall seneed_release (empty request: check). If the status is "choice_needed", ask me and never choose. Show problems first with place and fix, then warnings, then what only I can confirm. Never build, sign or upload the app, never print a secret, and never promise that a store will accept it.`,
   },
   plan: {
     description: 'Prepare and plan a new feature with Seneed before coding.',

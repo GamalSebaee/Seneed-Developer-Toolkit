@@ -108,8 +108,11 @@ function writeCacheJson(projectRoot, rel, value) {
 
 // Text that tells the agent what to do next, attached to results that need an AI step.
 function nextSteps(tool, json) {
-  if (tool === 'seneed_review' && json?.kind === 'existing_report') {
-    return 'NEXT: ask the user: replace the report, or make a new version? Then call seneed_review again with the same arguments and existing_report. Never choose for the user.';
+  if (json?.kind === 'existing_report') {
+    return 'NEXT: ask the user: replace the report, or make a new version? Then call the same tool again with the same arguments and existing_report. Never choose for the user.';
+  }
+  if (tool === 'seneed_test' && json?.status === 'choice_needed') {
+    return 'NEXT: show the options as a short numbered list and ask which one. Then call seneed_test again with operation "changes" and the words after "changes" as target. Never choose for the user.';
   }
   if (tool === 'seneed_review' && json?.status === 'choice_needed') {
     return 'NEXT: show the options as a short numbered list and ask which one. Then call seneed_review again with the scope, target and against from the arguments of that option. Never choose for the user.';
@@ -138,6 +141,8 @@ const LOCATION_PROPS = {
   allow_outside: { type: 'boolean', description: 'Allow a folder outside the project. Only after the user confirmed it.' },
   overwrite: { type: 'boolean', description: 'Replace existing files that Seneed did not write. Only after the user confirmed it.' },
 };
+const EXISTING = { existing_report: { type: 'string', enum: ['replace', 'new_version'], description: 'Only after the user chose: what to do with a report of the same thing from today.' } };
+const existing = (a) => [...flag('replace', a.existing_report === 'replace'), ...flag('new-version', a.existing_report === 'new_version')];
 const location = (a) => [...(str(a.save_to) ? [`--output=${a.save_to}`] : []), ...flag('save-default', a.save_as_default), ...flag('allow-outside', a.allow_outside), ...flag('overwrite', a.overwrite)];
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITES_SENEED = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -204,10 +209,10 @@ const TOOLS = [
       filters: { type: 'array', items: { type: 'string', enum: ['style', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'translations'] } },
       min_severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low', 'info'] },
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
-      existing_report: { type: 'string', enum: ['replace', 'new_version'], description: 'Only after the user chose: what to do with a report of the same thing from today.' },
+      ...EXISTING,
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('replace', a.existing_report === 'replace'), ...flag('new-version', a.existing_report === 'new_version')],
+    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...existing(a)],
   },
   {
     name: 'seneed_review_submit',
@@ -275,6 +280,7 @@ const TOOLS = [
         force: { type: 'boolean', description: 'For import as baseline: replace the approved baseline. Only when the user asks.' },
         from: { type: 'string' },
         to: { type: 'string' },
+        ...EXISTING,
         ...LOCATION_PROPS,
       },
       ['operation'],
@@ -283,10 +289,10 @@ const TOOLS = [
     args: (a) => {
       const op = a.operation;
       if (op === 'import') return ['api', 'import', a.file ?? '', ...opt('as', a.as), ...opt('name', a.name), ...flag('force', a.force)];
-      if (op === 'backend') return ['api', 'backend', ...(str(a.folder) ? [a.folder] : [])];
+      if (op === 'backend') return ['api', 'backend', ...(str(a.folder) ? [a.folder] : []), ...existing(a)];
       if (op === 'graphql') return ['api', 'graphql'];
       if (op === 'validate') return ['api', 'validate', ...(str(a.file) ? [a.file] : [])];
-      if (['diff', 'breaking', 'impact', 'changelog'].includes(op)) return ['api', op, ...(str(a.from) ? [a.from] : []), ...(str(a.to) ? [a.to] : []), ...location(a)];
+      if (['diff', 'breaking', 'impact', 'changelog'].includes(op)) return ['api', op, ...(str(a.from) ? [a.from] : []), ...(str(a.to) ? [a.to] : []), ...existing(a), ...location(a)];
       return ['api', op, ...location(a)];
     },
   },
@@ -331,10 +337,10 @@ const TOOLS = [
   },
   {
     name: 'seneed_test',
-    description: 'What the project does not test yet: classes with logic, screens and documented business rules that no test names, with the file where each test belongs. scan, feature or report. Writes no tests: to write them, after the user chose which, follow seneed_instructions("test-workflow").',
-    inputSchema: schema({ operation: { type: 'string', enum: ['scan', 'feature', 'report'] }, feature: { type: 'string', description: 'For operation "feature".' }, ...LOCATION_PROPS }, ['operation']),
+    description: 'What the project does not test yet: classes with logic, screens and documented business rules that no test names, with the file where each test belongs. scan (whole project), changes (only the files of a pull request or branch, found by itself, with a report), feature, or report (whole project, with check boxes and progress). Writes no tests: to write them, after the user chose which, follow seneed_instructions("test-workflow").',
+    inputSchema: schema({ operation: { type: 'string', enum: ['scan', 'changes', 'feature', 'report'] }, target: { type: 'string', description: 'For changes, only when the user names one: "pr 42" or "branch feature/login against dev".' }, feature: { type: 'string', description: 'For operation "feature".' }, ...EXISTING, ...LOCATION_PROPS }, ['operation']),
     annotations: WRITES_SENEED,
-    args: (a) => ['test', a.operation, ...(a.operation === 'feature' ? [a.feature ?? ''] : []), ...location(a)],
+    args: (a) => ['test', a.operation, ...(a.operation === 'feature' ? [a.feature ?? ''] : a.operation === 'changes' && str(a.target) ? a.target.trim().split(/\s+/) : []), ...existing(a), ...location(a)],
   },
   {
     name: 'seneed_upgrade',
@@ -347,9 +353,9 @@ const TOOLS = [
   {
     name: 'seneed_release',
     description: 'Check an app before it is published: store requirements, permissions, privacy manifest, signing, leftover debug settings, secrets, missing translations. check or report. Reads source only: never builds, signs or uploads.',
-    inputSchema: schema({ operation: { type: 'string', enum: ['check', 'report'] }, ...LOCATION_PROPS }, ['operation']),
+    inputSchema: schema({ operation: { type: 'string', enum: ['check', 'report'] }, ...EXISTING, ...LOCATION_PROPS }, ['operation']),
     annotations: WRITES_SENEED,
-    args: (a) => ['release', a.operation, ...location(a)],
+    args: (a) => ['release', a.operation, ...existing(a), ...location(a)],
   },
   {
     name: 'seneed_instructions',
@@ -415,7 +421,7 @@ const PROMPTS = [
   {
     name: 'seneed-test',
     description: 'Find what the project does not test yet with Seneed, and write the tests you choose.',
-    arguments: [{ name: 'args', description: 'scan | feature <name> | report', required: false }],
+    arguments: [{ name: 'args', description: 'scan | changes [pr <n>] | feature <name> | report', required: false }],
     text: (a) => `Find missing tests with Seneed: ${a.args || 'scan'}.\nCall seneed_test. Show business rules without a test first, then high priority classes. Offer to write tests, and only for the ones I choose follow seneed_instructions("test-workflow"). Ask before you run tests.`,
   },
   {
