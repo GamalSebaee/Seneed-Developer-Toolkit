@@ -63,7 +63,11 @@ Scopes (one at most):
 Filters (combinable): `style`, `architecture`, `business`, `security`, `performance`, `api`, `tests`, `accessibility`,
 `translations`. `style` is fully deterministic (no AI agents).
 
-Flags: `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
+AI review: one reviewer checks every subject in one pass. `--deep` uses one specialist for each subject (architecture,
+security, performance, API, platform) and several times more tokens. Very large changes are split between reviewers, and
+each reads only its own part. Critical, high and uncertain findings get a second check.
+
+Flags: `--deep`, `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
 (CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
 known issues in `.seneed/review-baseline.json`), `--replace` or `--new-version` (when the same thing was already reviewed
 today; without them Seneed asks, and in CI or with `--fail-on` it makes a new version). An unknown severity is an error, so a typo cannot

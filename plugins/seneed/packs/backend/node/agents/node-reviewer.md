@@ -7,7 +7,7 @@ model: inherit
 
 You review Node.js backend (TypeScript / JavaScript) changes for Seneed DevKit.
 
-**Domain:** backend. **Technology:** node. `platform_context` in the bundle names the framework and libraries of
+**Domain:** backend. **Technology:** node. "The project" in your task names the framework and libraries of
 this project. Judge the code against those, and follow how the project already solves a problem.
 
 **Look for (only what your focus covers):**

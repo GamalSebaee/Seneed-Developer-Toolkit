@@ -12,11 +12,13 @@ import { toPosix, normalizeRelative } from '../../core/utilities/paths.mjs';
 import { SEVERITY_RANK, severityAtLeast } from '../../core/utilities/toolkit.mjs';
 import { finalizeReport, writeReport } from './report.mjs';
 import { sortFindings, numberFindings } from './engine.mjs';
+import { missingReviewers, plannedReviewer } from './agents.mjs';
+import { prepareSecondCheck } from './verify.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
 
 const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-function readers(projectRoot, report) {
+export function readers(projectRoot, report) {
   const g = repoRoot(projectRoot);
   const prefix = g ? repoPrefix(projectRoot) ?? '' : '';
   const toRepo = (p) => (prefix ? `${prefix}/${p}` : p);
@@ -34,12 +36,25 @@ function readers(projectRoot, report) {
   return { read, readBase };
 }
 
-function overlaps(a, b) {
+/** Where the quoted code really is: the place nearest to the line the agent gave. Counting lines in a diff goes wrong easily. */
+function locate(lines, evidence, line) {
+  const ev = norm(evidence);
+  const n = evidence.trim().split(/\r?\n/).length;
+  let best = null;
+  for (let i = 0; i + n <= lines.length; i++) {
+    if (best && Math.abs(i + 1 - line) >= Math.abs(best.line - line)) continue;
+    if (norm(lines.slice(i, i + n).join('\n')).includes(ev)) best = { line: i + 1, end_line: i + n };
+  }
+  return best;
+}
+
+/** `gap`: how many lines apart two findings can be and still be at the same place. */
+function overlaps(a, b, gap = 2) {
   if (a.file !== b.file) return false;
   if (a.line == null || b.line == null) return a.line == null && b.line == null && a.category === b.category;
   const a2 = a.end_line ?? a.line;
   const b2 = b.end_line ?? b.line;
-  return a.line <= b2 + 2 && b.line <= a2 + 2;
+  return a.line <= b2 + gap && b.line <= a2 + gap;
 }
 
 function similarTitle(a, b) {
@@ -81,8 +96,15 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
         }
         notes.push('File is outside the review scope (related code).');
       }
-      const text = read(f.file) ?? '';
+      const source = read(f.file) ?? '';
+      // Agents see the code without its secrets, so that is also what they quote.
+      const text = f.evidence?.includes('[REDACTED]') ? redact(source) : source;
       const lines = text.split(/\r?\n/);
+      if (f.line != null && norm(f.evidence) && !norm(lines.slice(Math.max(0, f.line - 1), f.end_line ?? f.line).join('\n')).includes(norm(f.evidence))) {
+        const found = locate(lines, f.evidence, f.line);
+        if (found && found.line !== f.line) notes.push(`Line corrected from ${f.line} to ${found.line}: the quoted code is there.`);
+        Object.assign(f, found);
+      }
       if (f.line != null && (f.line < 1 || f.line > lines.length)) {
         notes.push(`Line ${f.line} is outside the file (${lines.length} lines); line removed.`);
         f.line = null;
@@ -153,7 +175,8 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       continue;
     }
     const existing = [...report.findings, ...accepted];
-    const dup = existing.find((o) => overlaps(o, f) && (o.category === f.category || similarTitle(o.title, f.title)));
+    // Next to each other is not enough: two different problems of one category can be on neighbouring lines.
+    const dup = existing.find((o) => (overlaps(o, f, 0) && o.category === f.category) || (overlaps(o, f) && similarTitle(o.title, f.title)));
     if (dup) {
       duplicates++;
       if (dup.source === 'ai' && SEVERITY_RANK[f.severity] > SEVERITY_RANK[dup.severity]) dup.severity = f.severity;
@@ -184,7 +207,7 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       technology: f.file ? inScope.get(f.file)?.technology ?? null : null,
       feature: f.feature ?? (f.file ? inScope.get(f.file)?.feature ?? null : null),
       source: 'ai',
-      agent: payload.agent,
+      agent: plannedReviewer(report.ai_review?.agents_planned ?? [], payload.agent)?.agent ?? payload.agent,
       validation: { status, notes },
     });
   }
@@ -218,17 +241,20 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
     summary.duplicates += r.duplicates;
     summary.rejected.push(...r.rejected.map((x) => ({ agent: payload.agent, ...x })));
     summary.agents.push(payload.agent);
-    if (!report.ai_review.agents_completed.includes(payload.agent)) report.ai_review.agents_completed.push(payload.agent);
+    const done = report.ai_review.agents_completed;
+    const name = plannedReviewer(report.ai_review.agents_planned, payload.agent, done)?.label ?? payload.agent;
+    if (!done.includes(name)) done.push(name);
     for (const n of payload.notes ?? []) report.ai_review.notes.push(`${payload.agent}: ${redact(n)}`);
   }
   report.summary.below_threshold = (report.summary.below_threshold ?? 0) + summary.below_threshold;
   numberFindings(sortFindings(report.findings));
-  const planned = [...new Set(report.ai_review.agents_planned.map((a) => a.agent).filter((a) => a !== 'seneed:findings-validator'))];
-  const missing = planned.filter((a) => !report.ai_review.agents_completed.includes(a) && !(a === 'general-purpose'));
+  const missing = missingReviewers(report.ai_review.agents_planned, report.ai_review.agents_completed);
   report.ai_review.status = failedAgents || summary.schema_errors.length ? 'partially_completed' : missing.length ? 'partially_completed' : 'completed';
+  report.ai_review.notes = report.ai_review.notes.filter((n) => !n.startsWith('Planned agents with no merged result'));
   if (missing.length) report.ai_review.notes.push(`Planned agents with no merged result: ${missing.join(', ')}.`);
   if (summary.rejected.length) report.ai_review.notes.push(`${summary.rejected.length} AI finding(s) rejected by validation.`);
   if (summary.duplicates) report.ai_review.notes.push(`${summary.duplicates} duplicate AI finding(s) removed.`);
+  summary.second_check = prepareSecondCheck(projectRoot, report, readers(projectRoot, report).read);
   finalizeReport(report);
   report.execution.warnings.push(...summary.schema_errors);
   report.execution.status = report.status === 'skipped' ? 'skipped' : report.status;

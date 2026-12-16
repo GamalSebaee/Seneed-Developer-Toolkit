@@ -279,7 +279,7 @@ function reviewSummary(report, contextBundle) {
     standards_changes: report.standards_changes,
     skipped_checks: report.skipped_checks.filter((c) => !/disabled/i.test(c.reason ?? '')),
     limitations: report.limitations,
-    ai_review: report.ai_review,
+    ai_review: { ...report.ai_review, agents_planned: report.ai_review.agents_planned.map(({ files, ...a }) => ({ ...a, file_count: files?.length ?? 0 })) },
     context_bundle: contextBundle,
     reports: reportPaths(report.review_id),
   };
@@ -292,6 +292,7 @@ function reviewText(s) {
   lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}${s.summary.baselined ? `, known ${s.summary.baselined}` : ''}`);
   for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
   if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
+  if (s.ai_review.status === 'pending') lines.push(`AI review: ${s.ai_review.agents_planned.filter((a) => a.brief).length} reviewer(s), at least about ${s.ai_review.estimated_tokens.toLocaleString('en-US')} tokens to read`);
   for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
   for (const l of s.limitations) lines.push(`  note: ${l}`);
   lines.push(`Report to read: ${s.reports.human}`, `Full details: ${s.reports.markdown}`);
@@ -329,7 +330,7 @@ async function main() {
 
   if (command === 'findings') {
     const [sub, ...args] = rest;
-    if (sub !== 'merge') fail('Usage: seneed findings merge --report <review-id|latest|path> --input <file> [--input <file>...]', 1);
+    if (!['merge', 'verify'].includes(sub)) fail('Usage: seneed findings merge|verify --report <review-id|latest|path> --input <file> [--input <file>...]', 1);
     let reportArg = 'latest';
     const inputs = [];
     for (let i = 0; i < args.length; i++) {
@@ -350,11 +351,23 @@ async function main() {
       }
       payloads.push(...(Array.isArray(data) ? data : [data]));
     }
+    const { mergeFindings, readers } = await import('../modules/review/merge.mjs');
+    if (sub === 'verify') {
+      const { applySecondCheck } = await import('../modules/review/verify.mjs');
+      let res;
+      try {
+        res = applySecondCheck({ projectRoot, reportFile, checks: payloads.flatMap((p) => p?.checks ?? p), readerOf: (r) => readers(projectRoot, r).read });
+      } catch (e) {
+        fail(e.message, 1);
+      }
+      const s = reviewSummary(res.report, null);
+      print({ ...s, second_check: { ...res.summary, left: res.left } }, `${reviewText(s)}\nSecond check: ${res.summary.confirmed} confirmed, ${res.summary.changed} corrected, ${res.summary.removed.length} removed.`);
+      return 0;
+    }
     const reg = await registryFor(projectRoot);
-    const { mergeFindings } = await import('../modules/review/merge.mjs');
     const { report, summary } = mergeFindings({ projectRoot, registry: reg, reportFile, inputs: payloads });
     const s = reviewSummary(report, null);
-    print({ ...s, merge: summary }, `${reviewText(s)}\nMerged: ${summary.accepted} accepted, ${summary.duplicates} duplicates, ${summary.rejected.length} rejected.`);
+    print({ ...s, merge: summary }, `${reviewText(s)}\nMerged: ${summary.accepted} accepted, ${summary.duplicates} duplicates, ${summary.rejected.length} rejected.${summary.second_check ? ` ${summary.second_check.count} need a second check: ${summary.second_check.task}` : ''}`);
     return 0;
   }
 

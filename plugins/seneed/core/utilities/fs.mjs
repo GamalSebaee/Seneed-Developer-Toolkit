@@ -62,6 +62,16 @@ export function sha256(text) {
 }
 
 /**
+ * Caches, reports and indexes never belong in git. After init, .seneed/.gitignore says so; before it, each of these
+ * folders ignores itself, so a review leaves nothing in `git status`.
+ */
+function keepOutOfGit(root, rel) {
+  const folder = rel.match(/^\.seneed\/(?:cache|reports|index)(?=\/)/)?.[0];
+  if (!folder || exists(path.join(root, '.seneed/.gitignore')) || exists(path.join(root, folder, '.gitignore'))) return;
+  fs.writeFileSync(path.join(root, folder, '.gitignore'), '*\n');
+}
+
+/**
  * Writes a file inside `root`. Refuses paths outside the root.
  * With `overwrite: false` an existing file is left untouched and `false` is returned.
  */
@@ -75,6 +85,7 @@ export function writeInside(root, absOrRel, content, { overwrite = true } = {}) 
   if (!overwrite && exists(abs)) return false;
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, content);
+  keepOutOfGit(root, relativeTo(root, abs));
   return true;
 }
 

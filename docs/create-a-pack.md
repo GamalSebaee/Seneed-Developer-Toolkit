@@ -19,7 +19,7 @@ Walkthrough based on the working example in [examples/custom-pack](../examples/c
 
 2. **Technology descriptor**: `my-pack/nestjs/technology.yaml` (adapter, languages,
    `source_extensions`, capability statuses, `rules`, optional `defaults`, `agents`,
-   `generated_files`, `tools`). The directory name must equal `id`.
+   `generated_files`, `review_skip_files`, `tools`). The directory name must equal `id`.
 
 3. **Adapter**: see [create-an-adapter.md](create-an-adapter.md).
 

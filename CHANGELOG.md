@@ -6,6 +6,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- `/seneed:review --deep`: one AI specialist for each subject, as before. It uses several times more tokens than the new default.
+- A review says how many reviewers start and how much they read at least, before they start.
+- `seneed findings verify`, and `checks` in `seneed_review_submit`: the answers of the second check.
 - `/seneed:review` finds the branches by itself (`auto`, the new default): the open pull request and its own target, whatever
   branch you are on, or your branch and its closest base. With several possible changes it shows a list to pick from.
   Projects that already have `review.default_scope: local` keep it until you change it.
@@ -61,6 +64,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
 
 ### Fixed
+- A review was "partially completed" when agents wrote their name without `seneed:`, and "completed" when only one part of a
+  large review was merged.
+- In a project that is a subfolder of its repository, the git commands for AI reviewers did not work.
+- Reviews, scans and reports before `init` no longer leave an untracked `.seneed/` folder in git.
+- Two different findings of one category on neighbouring lines are no longer merged into one.
+- A finding with a wrong line number is moved to the line of its quoted code.
 - iOS: projects without an `.xcodeproj` in git were not found, and an API client was reported as an endpoint with an
   invalid method.
 - Android: a new folder such as `commonMain`, `androidTest` or `feature-orders` is no longer a naming problem.
@@ -68,6 +77,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - Documents for native features show how files use each other.
 
 ### Changed
+- **AI reviews use far fewer tokens.** One reviewer checks every subject in one pass, where 4 to 6 read the same code before.
+  Seneed prepares the changed code in one file, so reviewers do not run git for each file. Images, lock files, binary files and
+  files that may hold secrets are checked by the rules but not read by AI. The second check covers only critical, high and
+  uncertain findings, after the program validated all of them.
 - `/seneed:review branch <name>` on the project's base branch now reviews that branch, and says so.
 - In a project with an app and a Node.js backend, the backend is now a component too. The app still gives the project its name.
 - Run `/seneed:scan` once after updating: the Android and iOS index has more information.

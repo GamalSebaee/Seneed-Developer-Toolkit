@@ -329,7 +329,7 @@ rules:
     applies_to:
       technologies: [android]
       files: ["**/*.kt", "**/*.java", "**/*.xml", "**/*.gradle.kts", "**/*.gradle"]
-    guidance: Read platform_context in the context bundle and check only the points listed there for this target SDK, such as window insets and edge to edge, predictive back, foreground service types, notification and media permissions, and layouts on large screens. Do not report a version requirement that platform_context does not list.
+    guidance: Read the project description in the review task (platform_context) and check only the points listed there for this target SDK, such as window insets and edge to edge, predictive back, foreground service types, notification and media permissions, and layouts on large screens. Do not report a version requirement that platform_context does not list.
     version: 1.0.0
 
   - id: ANDROID-NAV-001

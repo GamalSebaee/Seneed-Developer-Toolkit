@@ -19,6 +19,7 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/ios-reviewer.md
+review_skip_files: ["**/Package.resolved", "**/*.pbxproj", "**/*.xcworkspacedata", "**/*.xcassets/**/Contents.json"]
 generated_files: ["**/Pods/**", "**/DerivedData/**", "**/*.generated.swift", "**/*.pb.swift", "**/*.g.swift", "**/.build/**", "**/Carthage/**"]
 tools:
   - id: swiftlint

@@ -62,7 +62,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 170 automated tests (unit 36, integration 124, regression 10), a deterministic review
+- Tests: 176 automated tests (unit 36, integration 130, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -111,6 +111,7 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 
 - Basic mode (AI only, without Node.js) has not been run with any live AI agent yet; measure it with
   `tests/evaluation/run-basic-eval.mjs`.
+- The one-reviewer default has not been compared with `--deep` on real pull requests: neither the tokens saved nor the findings missed.
 - AI review quality (recall, precision, review time saved) is **unmeasured**. The 50% manual
   review reduction target has not been evaluated.
 - The plugin has passed `claude plugin validate`, and the engine behind every skill command has

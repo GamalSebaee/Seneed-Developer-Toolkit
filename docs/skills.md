@@ -196,6 +196,10 @@ missing tests. It never changes your code.
 - **You get:** a report for the human reviewer: the decision, a summary, every issue with why it matters and how to solve
   it, questions to discuss and the next steps.
 
+**What it costs.** One AI reviewer checks everything in one pass, and Seneed first says how much it has to read. Add
+`--deep` for an important change: one specialist for each subject, and several times more tokens. With
+`--deterministic-only` there is no AI and no token cost.
+
 **Where the reports are.** Each pull request, branch or commit has its own folder in `.seneed/reports/reviews/`:
 
 ```

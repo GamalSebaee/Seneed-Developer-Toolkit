@@ -64,7 +64,7 @@ neither.
   untrusted code. Do not use `pull_request_target` with a checkout of the PR head.
 - Advisory: never a required check, never approves or requests changes. Unverified AI findings
   must not block merges.
-- **Cost:** every run uses Anthropic API tokens, roughly proportional to the changed code and the
-  number of agents selected. Use `concurrency` (included) and draft-PR skipping to limit runs.
+- **Cost:** every run uses Anthropic API tokens, roughly proportional to the changed code. One reviewer
+  runs by default; `--deep` runs several. Use `concurrency` (included) and draft-PR skipping to limit runs.
 
 Both templates fetch the toolkit from `GamalSebaee/Seneed-Developer-Toolkit`; pin a release tag or commit instead of the default branch for reproducible runs.

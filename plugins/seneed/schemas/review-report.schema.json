@@ -99,6 +99,7 @@
       "additionalProperties": false,
       "properties": {
         "status": { "type": "string", "enum": ["not_requested", "pending", "completed", "partially_completed", "failed", "skipped"] },
+        "estimated_tokens": { "type": "integer", "description": "The planned reviewers read at least about this many tokens." },
         "agents_planned": { "type": "array", "items": { "type": "object" } },
         "agents_completed": { "type": "array", "items": { "type": "string" } },
         "notes": { "type": "array", "items": { "type": "string" } }

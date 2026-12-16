@@ -120,6 +120,10 @@ function nextSteps(tool, json) {
   if (tool === 'seneed_review' && json?.ai_review?.status === 'pending') {
     return `NEXT: the AI phase is pending. Call seneed_instructions with name "review-workflow" and follow it, then call seneed_review_submit with review_id "${json.review_id ?? json.id ?? ''}".`;
   }
+  if (tool === 'seneed_review_submit' && json?.merge?.second_check) {
+    const { count, task } = json.merge.second_check;
+    return `NEXT: ${count} important or uncertain finding(s) need a second check. Read ${task}, follow seneed_instructions with name "findings-validator", then call seneed_review_submit again with review_id and checks only.`;
+  }
   if (tool === 'seneed_docs' && json?.pending_ai > 0 && json?.plan) {
     return `NEXT: ${json.pending_ai} section(s) need writing. Call seneed_instructions with name "docs-workflow" and follow it, then call seneed_docs_apply with plan "${json.plan}".`;
   }
@@ -209,27 +213,39 @@ const TOOLS = [
       filters: { type: 'array', items: { type: 'string', enum: ['style', 'architecture', 'business', 'security', 'performance', 'api', 'tests', 'accessibility', 'translations'] } },
       min_severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low', 'info'] },
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
+      deep: { type: 'boolean', description: 'One specialist for each subject (architecture, security, performance...) in place of one reviewer for all. Uses several times more tokens: only when the user asks for a deep review.' },
       ...EXISTING,
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...existing(a)],
+    args: (a) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('deep', a.deep), ...existing(a)],
   },
   {
     name: 'seneed_review_submit',
-    description: 'Submit the AI review results (one JSON object per role, see review-workflow) for a review. Seneed validates file paths, line ranges, quoted evidence, rules, references, duplicates and severity, merges what passes and updates the report.',
+    description: 'Submit the AI review results (one JSON object per role, see review-workflow) for a review. Seneed validates file paths, line ranges, quoted evidence, rules, references, duplicates and severity, merges what passes and updates the report. When the answer asks for a second check, call it again with checks.',
     inputSchema: schema(
       {
         review_id: { type: 'string' },
         results: { type: 'array', items: { type: 'object' }, description: 'Objects { agent, status, notes, findings } matching ai-findings.schema.json.' },
+        checks: { type: 'array', items: { type: 'object' }, description: 'Only for the second check, without results: objects { id, verdict: keep | change | remove, reason, and the corrected fields }.' },
       },
-      ['review_id', 'results'],
+      ['review_id'],
     ),
     annotations: WRITES_SENEED,
     prepare: (a, root) => {
       if (!/^[\w.-]+$/.test(a.review_id)) throw Object.assign(new Error('Invalid review_id.'), { code: 'E_ARGS' });
-      return a.results.map((r, i) => writeCacheJson(root, `.seneed/cache/reviews/${a.review_id}/${String(r?.agent ?? `role-${i + 1}`).replace(/^seneed:/, '').replace(/[^\w.-]/g, '_')}.json`, r));
+      if (Boolean(a.results) === Boolean(a.checks)) throw Object.assign(new Error('Give results, or checks for the second check, not both.'), { code: 'E_ARGS' });
+      const dir = `.seneed/cache/reviews/${a.review_id}`;
+      if (a.checks) return [writeCacheJson(root, `${dir}/second-check-answer.json`, { checks: a.checks })];
+      const used = new Set();
+      return a.results.map((r, i) => {
+        let name = String(r?.agent ?? `role-${i + 1}`).replace(/^seneed:/, '').replace(/[^\w.-]/g, '_');
+        // Two parts of one role can have the same name: the second must not overwrite the first.
+        if (used.has(name)) name += `-result-${i + 1}`;
+        used.add(name);
+        return writeCacheJson(root, `${dir}/${name}.json`, r);
+      });
     },
-    args: (a, files) => ['findings', 'merge', '--report', a.review_id, ...files.flatMap((f) => ['--input', f])],
+    args: (a, files) => ['findings', a.checks ? 'verify' : 'merge', '--report', a.review_id, ...files.flatMap((f) => ['--input', f])],
   },
   {
     name: 'seneed_report',

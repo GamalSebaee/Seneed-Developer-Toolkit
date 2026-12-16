@@ -144,7 +144,7 @@ test('AI findings merge: validates evidence, rejects fabricated findings, dedupe
   try {
     initApproved(dir);
     write(dir, 'lib/features/orders/presentation/widgets/order_summary.dart', "class OrderSummary {\n  OrderSummary(this.total);\n  final double total;\n  String get label => total.toString();\n}\n");
-    const r = cli(dir, ['review', 'performance']);
+    const r = cli(dir, ['review', 'performance', '--deep']);
     assert.equal(r.json.ai_review.status, 'pending');
     assert.ok(r.json.context_bundle);
     const bundle = JSON.parse(read(dir, r.json.context_bundle));

@@ -83,7 +83,7 @@ Install the plugin from the GitHub marketplace (inside Claude Code):
 /plugin install seneed@seneed-devkit
 ```
 
-Open Claude Code in your project and use the `/seneed:` commands: `/seneed:init`, `/seneed:review`, `/seneed:docs`, `/seneed:api`, `/seneed:config`, `/seneed:scan`, `/seneed:sync`, `/seneed:help`. Claude Code runs the AI review roles as parallel subagents.
+Open Claude Code in your project and use the `/seneed:` commands: `/seneed:init`, `/seneed:review`, `/seneed:docs`, `/seneed:api`, `/seneed:config`, `/seneed:scan`, `/seneed:sync`, `/seneed:help`. Claude Code runs the AI review in a separate agent (with `--deep`, several in parallel).
 
 To develop the plugin from a clone: `claude --plugin-dir /path/to/Seneed-Developer-Toolkit/plugins/seneed`. To use Seneed in Claude Code through MCP instead of the plugin, run `seneed setup claude` (writes `.mcp.json` and a `CLAUDE.md` import of `AGENTS.md`). Private repositories, updates and uninstalling: [docs/installation.md](installation.md).
 
@@ -191,19 +191,21 @@ the files. Every tool accepts `project_root`. Otherwise the server uses `SENEED_
 
 ## How the AI phases work outside Claude Code
 
-Seneed's deterministic phase is identical everywhere. Where Claude Code launches parallel
+Seneed's deterministic phase is identical everywhere. Where Claude Code launches
 subagents, other agents follow the portable workflows returned by `seneed_instructions`:
 
 1. `seneed_review` returns findings and, when AI review applies, `ai_review.status: "pending"`
-   with a context bundle and the planned roles (architecture, security, business, performance,
-   API, Flutter, Android, iOS).
+   with the planned role, a task file and one file with the changed code. Normally that is one role, `code-reviewer`.
+   With `deep: true` there is one role for each subject (architecture, security, business, performance, API, and the
+   platform).
 2. The agent reads each role's instructions (`seneed_instructions`), reviews the role's files and
    writes one JSON result per role. Agents that support sub-agents may delegate; others play the
    roles in turn.
-3. It checks its own findings in the `findings-validator` role, then calls
-   `seneed_review_submit`. Seneed validates every finding against the source (paths, line ranges,
+3. It calls `seneed_review_submit`. Seneed validates every finding against the source (paths, line ranges,
    verbatim evidence, rules, references, duplicates, severity) before merging: findings that
    quote code that is not there are rejected, whichever model wrote them.
+4. For critical, high and uncertain findings the answer asks for a second check in the `findings-validator` role. The agent
+   submits short corrections with `checks`.
 
 Documentation works the same way with `seneed_docs` → `docs-workflow` → `seneed_docs_apply`.
 

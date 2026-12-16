@@ -17,4 +17,5 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/node-reviewer.md
+review_skip_files: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/npm-shrinkwrap.json"]
 generated_files: ["**/dist/**", "**/coverage/**", "**/*.d.ts", "**/generated/**"]

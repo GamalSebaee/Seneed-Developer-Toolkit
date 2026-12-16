@@ -17,43 +17,43 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
 
 ## Steps
 
-1. **Read the context bundle**: the path is in `context_bundle` of the summary
-   (`.seneed/cache/reviews/<review_id>/context.json`). It lists the files in scope with the exact
-   command to read each one (`git show <sha>:<path>` for PR/branch reviews, working tree for local
-   reviews) and to diff it, the deterministic findings already reported, approved knowledge files,
-   AI-assisted rules with guidance, platform context, and the planned agents.
+Keep your own context small: the program already prepared everything. Do not read `context.json`, the task files or the
+changed code yourself.
 
-2. **Launch the planned agents in parallel**, one Agent call each, except `seneed:findings-validator`
-   (step 4). Use the `agent` value as the subagent type. For an entry whose agent is
-   `general-purpose` with a `prompt_file`, Read that file and use its body as the agent's
-   instructions, replacing the line `{{SENEED_REVIEW_CONTRACT}}` with the contents of
-   `modules/review/workflows/agent-contract.md`. Give each agent:
-   - the absolute path of the context bundle,
-   - its `focus` categories and its `files` (only those),
-   - the review scope and revisions,
-   - to the first agent only: "Also return `change_summary`: what the whole change does, in one to three plain
-     sentences",
-   - this instruction: "Return ONLY a JSON object matching
-     plugins/seneed/schemas/ai-findings.schema.json: `{ "agent": "<your agent name>", "status":
-     "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`. Do not
-     repeat the deterministic findings or known_issues listed in the bundle."
+1. **Say what it costs.** Tell the developer in one line how many reviewers start (the entries of
+   `ai_review.agents_planned` that have a `brief`) and that they read at least about `ai_review.estimated_tokens` tokens.
+   Do not wait for an answer.
 
-3. **Save each agent result** with the Write tool to
-   `.seneed/cache/reviews/<review_id>/<agent-name-without-prefix>.json` exactly as returned
-   (extract the JSON object if the agent wrapped it in prose). If an agent failed or returned
-   invalid JSON, save `{ "agent": "<name>", "status": "failed", "notes": ["<reason>"], "findings": [] }`.
+2. **Launch those reviewers**, one Agent call each, in parallel when there are several. Use the `agent` value as the
+   subagent type and this prompt, with the absolute path of its `brief`:
 
-4. **Validate**: launch `seneed:findings-validator` once with the context bundle path and the list
-   of saved result files. It rewrites nothing itself: it returns, per file, the corrected JSON
-   (unsupported findings removed, severities justified, duplicates dropped). Save each corrected
-   payload over its file. Keep `change_summary`, `fix_example` and `options`: the human report shows them.
+   > Your review task is in `<path>`. Read it and follow it. Return ONLY the JSON object of your output contract.
 
-5. **Merge** (deterministic validation: paths, line ranges, evidence, rules, references,
-   duplicates, severity justification):
+   - If that agent type does not exist (Seneed is not installed as a plugin), use a general-purpose agent and add: "First read
+     your instructions in `<plugin root>/agents/<agent without seneed:>.md`."
+   - For an entry with a `prompt_file`, use a general-purpose agent and add: "First read your instructions in
+     `<prompt_file>`, and your output contract in `<plugin root>/modules/review/workflows/agent-contract.md`."
+   - Never start reviewers that are not planned, and never a second one for the same task.
+
+3. **Save each result** with the Write tool to `.seneed/cache/reviews/<review_id>/<result_name>.json` exactly as returned
+   (extract the JSON object if the agent wrapped it in prose). Do not check the findings yourself. If an agent failed or
+   returned invalid JSON, save `{ "agent": "<result_name>", "status": "failed", "notes": ["<reason>"], "findings": [] }`.
+
+4. **Merge.** The program validates paths, lines, quotes, rules, references, duplicates and severity:
 
    ```
    $SENEED findings merge --report <review_id> --input <file1> --input <file2> ... --json
    ```
+
+5. **Second check**, only when `merge.second_check` is not null. Launch `seneed:findings-validator` once with: "Check the
+   findings in `<absolute path of merge.second_check.task>`. Return ONLY the JSON object." (If the type does not exist, do as
+   in step 2.) Save its answer to `.seneed/cache/reviews/<review_id>/second-check-answer.json` and apply it:
+
+   ```
+   $SENEED findings verify --report <review_id> --input <that file> --json
+   ```
+
+   The ids can change here. Use the ones of this last answer.
 
 6. **Present the result** (keep it short; the full report is on disk):
    - recommendation and status in one line,
@@ -66,6 +66,5 @@ Run this after the deterministic phase (`seneed.mjs review ... --json`) returned
 
 ## Large reviews
 
-If `agents_planned` contains batches (`batch: "1/3"`), run batches of the same agent sequentially
-or in parallel as budget allows. If you stop before every batch ran, merge what you have: the
-merge marks the AI review `partially_completed` and the report says which agents are missing.
+A large change has several entries with a `batch` ("1/3"): each reads only its own part. If you stop before every part
+ran, merge what you have: the merge marks the AI review `partially_completed` and the report says what is missing.

@@ -174,6 +174,13 @@ test('mcp: review AI phase from any agent: pending, instructions, submit, valida
     assert.ok(report.findings.some((x) => x.title === 'Hard-coded text'), 'finding with real evidence merged');
     assert.ok(!report.findings.some((x) => x.title === 'Token logged'), 'fabricated evidence rejected');
     assert.equal(fs.readdirSync(path.join(dir, '.seneed/cache/reviews', r.json.review_id)).filter((x) => x.endsWith('.json') && x !== 'context.json').length, 2);
+    const again = await call(s, 'seneed_review_submit', { project_root: dir, review_id: r.json.review_id, results: [{ agent: 'code-reviewer', status: 'completed', notes: [], findings: [f({ severity: 'high', title: 'Count can be negative', evidence: 'final int count;', line: 5, end_line: 5 })] }] });
+    assert.match(again.text, /NEXT: 1 important or uncertain finding/);
+    const id = JSON.parse(read(dir, r.json.reports.json)).findings.find((x) => x.title === 'Count can be negative').id;
+    const checked = await call(s, 'seneed_review_submit', { project_root: dir, review_id: r.json.review_id, checks: [{ id, verdict: 'change', severity: 'low' }] });
+    assert.equal(checked.isError, false, checked.text);
+    assert.equal(JSON.parse(read(dir, r.json.reports.json)).findings.find((x) => x.title === 'Count can be negative').severity, 'low');
+    assert.ok((await call(s, 'seneed_review_submit', { project_root: dir, review_id: r.json.review_id })).isError, 'results or checks are needed');
     assert.ok((await call(s, 'seneed_review_submit', { project_root: dir, review_id: '../escape', results: [] })).isError, 'review ids cannot escape .seneed');
   } finally {
     await s.close();

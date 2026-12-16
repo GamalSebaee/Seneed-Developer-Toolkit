@@ -19,35 +19,28 @@ same deterministic validation, whatever tool you are.
 
 ## Steps
 
-1. **Read the context bundle** at the path in `context_bundle`
-   (`.seneed/cache/reviews/<review_id>/context.json`). It lists the files in scope and the exact
-   command to read and diff each one (`git show <sha>:<path>` for PR and branch reviews, the
-   working tree for local reviews), the deterministic findings already reported, `known_issues` the team already accepted (do not
-   report them again), approved
-   knowledge files, AI-assisted rules, platform context and `agents_planned`.
+1. **Say what it costs.** `ai_review.agents_planned` lists the planned roles: the entries that have a `brief`. Tell the user in
+   one line how many there are and that they read at least about `ai_review.estimated_tokens` tokens. Usually there is one
+   role, `code-reviewer`. Do not wait for an answer.
 
-2. **Run each planned role** in `agents_planned`, except `findings-validator` (step 3). The role
-   name is the `agent` value without the `seneed:` prefix; for `general-purpose` entries it is the
-   file name of `prompt_file` without `.md` (for example `flutter-reviewer`). For each role:
-   - get its instructions with `seneed_instructions` (`name`: the role),
-   - review only that entry's `files`, for its `focus` categories,
+2. **Run each planned role.** For each entry with a `brief`:
+   - get its instructions with `seneed_instructions`. The `name` is the `agent` value without `seneed:`, or the
+     `prompt_file` when the entry has one,
+   - read the task file at `brief` and follow it. It names one file with the changed code: you do not need `context.json` or a
+     git command for each file,
    - produce exactly one JSON object
-     `{ "agent": "<role>", "status": "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`
-     following the output contract in the role's instructions. In the first role also set `change_summary`: what the
-     whole change does, in one to three plain sentences.
-   If your tool can delegate to sub-agents, you may give each role to its own sub-agent; otherwise
-   play the roles one after another, starting each with a fresh reading of its files.
-   If a role cannot be completed, return `{ "agent": "<role>", "status": "failed", "notes": ["<reason>"], "findings": [] }`.
+     `{ "agent": "<result_name>", "status": "completed" | "partially_completed" | "failed", "notes": [...], "findings": [...] }`
+     following the output contract. In the first one also set `change_summary` when the task asks for it.
+   If your tool can delegate to sub-agents, you may give each role to its own sub-agent; otherwise do them one after
+   another. If a role cannot be completed, return it with `"status": "failed"` and the reason in `notes`.
 
-3. **Validate your findings** in the `findings-validator` role (`seneed_instructions` with
-   `name: findings-validator`): re-read each cited location, drop findings whose evidence or line
-   range is wrong, justify or lower severities, and remove duplicates of each other and of the
-   deterministic findings. Keep the same JSON shape.
+3. **Submit** all results in one call: `seneed_review_submit` with `review_id` and `results` (the array of JSON objects). Seneed
+   validates paths, line ranges, evidence, rules, references, duplicates and severity, merges what passes, and updates the
+   report.
 
-4. **Submit** all role results in one call:
-   `seneed_review_submit` with `review_id` and `results` (the array of JSON objects). Seneed
-   validates paths, line ranges, evidence, rules, references, duplicates and severity
-   justification, merges what passes, and updates the report.
+4. **Second check**, only when the answer has `merge.second_check`. Read its `task` file (the important and uncertain
+   findings, with their code) and follow `seneed_instructions` with `name: findings-validator`. Then call
+   `seneed_review_submit` again with `review_id` and `checks` only.
 
 5. **Present the result** briefly: the recommendation and status, the confirmed defects
    introduced by the change (id, severity, `file:line`, title, one-line fix), counts of risks,
@@ -56,6 +49,5 @@ same deterministic validation, whatever tool you are.
 
 ## Large reviews
 
-If `agents_planned` contains batches (`batch: "1/3"`), run them in turn. If you stop early,
-submit what you have: the merge marks the AI review `partially_completed` and names the roles
-that are missing.
+A large change has several entries with a `batch` ("1/3"): each covers only its own part. If you stop early, submit what
+you have: the merge marks the AI review `partially_completed` and names the parts that are missing.

@@ -19,6 +19,7 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/android-reviewer.md
+review_skip_files: ["**/gradle/verification-metadata.xml", "**/*.lockfile"]
 generated_files: ["**/build/**", "**/generated/**", "**/*.pb.kt", "**/*.g.kt"]
 tools:
   - id: ktlint

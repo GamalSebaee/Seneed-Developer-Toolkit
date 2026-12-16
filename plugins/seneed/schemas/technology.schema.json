@@ -23,6 +23,7 @@
     "templates": { "type": "string" },
     "defaults": { "type": "string", "description": "Technology-relative default standards file." },
     "generated_files": { "type": "array", "items": { "type": "string" } },
+    "review_skip_files": { "type": "array", "items": { "type": "string" }, "description": "Files that rules check but AI reviewers do not read, such as lock files." },
     "tools": {
       "type": "array",
       "items": {
