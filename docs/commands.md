@@ -79,7 +79,10 @@ Use `--no-earlier` to switch this off, for example to compare two reviews of the
 **What was really read.** Each reviewer names code that it followed in every changed code file. Seneed checks that the names exist.
 Files without one are listed under "Not checked, and good to know": look at those yourself.
 
-**Tokens.** Some AI tools show how many tokens a reviewer used. Then the workflow passes it on with
+**Weak points.** Each reviewer names the places where the change is most likely to go wrong. They are findings, or doubts that get a
+second check. When code makes one safe, the full report says why.
+
+**Tokens.** Every reviewer needs about 40,000 to 55,000 tokens to start and work, also for a small change. Some AI tools show how many tokens a reviewer used. Then the workflow passes it on with
 `findings merge ... --tokens <number>`, and after three such reviews the estimate comes from your own project.
 
 Flags: `--deep`, `--fast`, `--no-earlier`, `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`

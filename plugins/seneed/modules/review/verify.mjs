@@ -151,8 +151,8 @@ export function applySecondCheck({ projectRoot, reportFile, checks, readerOf, to
     report.ai_review.notes.push(`Second check: ${summary.confirmed} confirmed, ${summary.changed} corrected, ${gone.size} removed.`, ...summary.removed.map((x) => `Removed after the second check: ${x.title} (${x.reason})`));
     if (!report.ai_review.agents_completed.includes('seneed:findings-validator')) report.ai_review.agents_completed.push('seneed:findings-validator');
   }
-  recordTokens(projectRoot, report, tokens, { secondCheck: true });
   const left = prepareSecondCheck(projectRoot, report, readerOf(report));
+  recordTokens(projectRoot, report, tokens, { secondCheck: true, waiting: Boolean(left) });
   finalizeReport(report);
   report.execution.status = report.status;
   writeReport(projectRoot, report);

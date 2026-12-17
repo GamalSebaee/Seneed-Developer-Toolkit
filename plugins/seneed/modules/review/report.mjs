@@ -143,6 +143,7 @@ export function renderMarkdown(r) {
   if (r.ai_review.agents_completed?.length) out.push(`Completed: ${r.ai_review.agents_completed.join(', ')}`);
   else if (r.ai_review.agents_planned?.length) out.push(`Planned: ${[...new Set(r.ai_review.agents_planned.map((a) => a.agent))].join(', ')}`);
   if (r.ai_review.actual_tokens) out.push(`Tokens used: ${r.ai_review.actual_tokens.toLocaleString('en-US')} (estimate: ${r.ai_review.estimated_cost})`);
+  else if (r.ai_review.token_use?.reviewers) out.push(`Tokens used: ${r.ai_review.token_use.reviewers.toLocaleString('en-US')}, without the second check (estimate: ${r.ai_review.estimated_cost})`);
   for (const c of r.ai_review.coverage ?? []) if (!c.missing.length) out.push(`- ${c.reviewer} named code that it followed in all ${c.files} changed code files.`);
   for (const g of coverageGaps(r)) out.push(`- ${g}`);
   for (const n of r.ai_review.notes ?? []) out.push(`- ${n}`);

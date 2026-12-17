@@ -336,7 +336,7 @@ async function main() {
 
   if (command === 'findings') {
     const [sub, ...args] = rest;
-    if (!['merge', 'verify'].includes(sub)) fail('Usage: seneed findings merge|verify --report <review-id|latest|path> --input <file> [--input <file>...] [--tokens <number>]', 1);
+    if (!['merge', 'verify', 'tokens'].includes(sub)) fail('Usage: seneed findings merge|verify --report <review-id|latest|path> --input <file> [--input <file>...] [--tokens <number>], or findings tokens --report <review-id> --tokens <number>', 1);
     let reportArg = 'latest';
     let tokens = null;
     const inputs = [];
@@ -346,10 +346,20 @@ async function main() {
       else if (args[i] === '--tokens') tokens = Number(String(args[++i] ?? '').replace(/[,_]/g, '') || NaN);
     }
     if (tokens !== null && !(Number.isSafeInteger(tokens) && tokens > 0)) fail('--tokens needs the number of tokens that the reviewers used, such as 125000. Leave it out when your tool does not say it.', 1);
-    if (!inputs.length) fail('Give at least one --input file with agent findings.', 1);
+    if (sub === 'tokens' && !tokens) fail('findings tokens needs --tokens <number>.', 1);
+    if (!inputs.length && sub !== 'tokens') fail('Give at least one --input file with agent findings.', 1);
     const found = reportArg.endsWith('.json') ? null : findReview(projectRoot, reportArg);
     const reportFile = found ? path.join(projectRoot, reportPaths(found).json) : path.resolve(projectRoot, reportArg);
     if (!exists(reportFile) || !reportFile.endsWith('.json')) fail(`Review report not found: ${reportArg}`, 1);
+    if (sub === 'tokens') {
+      const { addSecondCheckTokens } = await import('../modules/review/token-use.mjs');
+      const { writeReport } = await import('../modules/review/report.mjs');
+      const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+      if (!addSecondCheckTokens(projectRoot, report, tokens)) fail('This review is not waiting for the tokens of a second check.', 1);
+      writeReport(projectRoot, report);
+      print({ status: 'completed', review_id: report.review_id, actual_tokens: report.ai_review.actual_tokens }, `Tokens of the review: ${report.ai_review.actual_tokens.toLocaleString('en-US')}`);
+      return 0;
+    }
     const payloads = [];
     for (const f of inputs) {
       let data;

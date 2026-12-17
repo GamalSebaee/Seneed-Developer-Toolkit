@@ -237,6 +237,8 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs, token
     summary.agents.push(payload.agent);
     const name = planned?.label ?? payload.agent;
     if (!done.includes(name)) done.push(name);
+    for (const w of payload.weak_points ?? []) report.ai_review.notes.push(redact(`${payload.agent}: looked at ${w.file}${w.line ? `:${w.line}` : ''} and found it safe: ${w.question} ${w.why_safe}`).replace(/\s+/g, ' ').slice(0, 600));
+    if (planned?.entry.brief && payload.status !== 'failed' && !payload.weak_points?.length && !payload.findings.some((f) => f.confidence === 'low')) report.ai_review.notes.push(`${payload.agent}: reported no doubts and named no weak points, so problems that it could not prove may be missing.`);
     for (const n of payload.notes ?? []) report.ai_review.notes.push(`${payload.agent}: ${redact(n)}`);
   }
   summary.doubts_left_out = limitDoubts(report).map((f) => ({ title: f.title, file: f.file, line: f.line }));
@@ -249,8 +251,8 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs, token
   if (missing.length) report.ai_review.notes.push(`Planned agents with no merged result: ${missing.join(', ')}.`);
   if (summary.rejected.length) report.ai_review.notes.push(`${summary.rejected.length} AI finding(s) rejected by validation.`);
   if (summary.duplicates) report.ai_review.notes.push(`${summary.duplicates} duplicate AI finding(s) removed.`);
-  recordTokens(projectRoot, report, tokens);
   summary.second_check = prepareSecondCheck(projectRoot, report, readers(projectRoot, report).read);
+  recordTokens(projectRoot, report, tokens, { waiting: Boolean(summary.second_check) });
   finalizeReport(report);
   report.execution.warnings.push(...summary.schema_errors);
   report.execution.status = report.status === 'skipped' ? 'skipped' : report.status;

@@ -125,24 +125,22 @@ test('tokens: after three measured reviews the estimate comes from them, and hal
     write(dir, 'Store/T.swift', 'struct Tango {}\n');
     commitAll(dir);
     const review = () => cli(dir, ['review', 'branch', 'develop', '--new-version']).json;
-    const measured = (times) => {
-      const r = review();
-      return send(dir, r.review_id, answer(), ['--tokens', String(r.ai_review.estimated_tokens * times)]).json;
-    };
+    const measured = (tokens) => send(dir, review().review_id, answer(), ['--tokens', String(tokens)]).json;
     const guess = review();
     assert.ok(!guess.ai_review.estimated_cost.includes('from your last'));
+    const [, low, high] = guess.ai_review.estimated_cost.match(/^about (\d+)–(\d+)k tokens$/).map(Number);
+    assert.ok(low >= 40 && high >= 110, 'a small change also pays for the start of each reviewer');
     assert.equal(send(dir, guess.review_id, answer(), ['--tokens', 'many']).code, 1);
     assert.equal(send(dir, guess.review_id, answer()).json.ai_review.actual_tokens, null);
     assert.equal(send(dir, guess.review_id, answer(), ['--tokens', '9']).json.ai_review.actual_tokens, null, 'one step is unknown, so the total is');
 
-    const one = measured(4);
-    assert.equal(one.ai_review.actual_tokens, one.ai_review.estimated_tokens * 4);
+    const one = measured(90000);
+    assert.equal(one.ai_review.actual_tokens, 90000);
     assert.match(read(dir, one.reports.markdown), /Tokens used: [\d,]+ \(estimate: about/);
-    measured(6);
+    measured(150000);
     assert.ok(!review().ai_review.estimated_cost.includes('from your last'), 'two are not enough');
-    measured(5);
-    const { estimated_tokens: n, estimated_cost: cost } = review().ai_review;
-    assert.equal(cost, `about ${n * 4 >= 10000 ? Math.round((n * 4) / 10000) * 10 : Math.round((n * 4) / 1000)}–${n * 6 >= 10000 ? Math.round((n * 6) / 10000) * 10 : Math.round((n * 6) / 1000)}k tokens, from your last 3 reviews`);
+    measured(120000);
+    assert.equal(review().ai_review.estimated_cost, 'about 90–150k tokens, from your last 3 reviews');
     assert.ok(!cli(dir, ['review', 'branch', 'develop', '--deep', '--new-version']).json.ai_review.estimated_cost.includes('from your last'), '--deep is measured apart');
     assert.equal(git(dir, 'status', '--porcelain'), '');
   } finally {
@@ -161,6 +159,39 @@ test('the second check adds its own tokens', () => {
     const f = latestReview(dir).findings.find((x) => x.source === 'ai').id;
     const v = send(dir, id, { checks: [{ id: f, verdict: 'keep', reason: 'b can be nil.' }] }, ['--tokens', '7000'], 'verify');
     assert.equal(v.json.ai_review.actual_tokens, 57000);
+    const saved = () => (fs.existsSync(path.join(dir, '.seneed/cache/token-use.json')) ? JSON.parse(read(dir, '.seneed/cache/token-use.json')).reviews.map((r) => r.actual) : []);
+    assert.deepEqual(saved(), [57000]);
+
+    // The number of the second check can come late. Until then the total is unknown and nothing is learned from it.
+    const next = cli(dir, ['review', 'branch', 'develop', '--new-version']).json.review_id;
+    const doubt = answer({ findings: [finding('Store/S.swift', 1, 'let a = b!', 'It can crash', { confidence: 'low' })] });
+    send(dir, next, doubt, ['--tokens', '60000']);
+    assert.deepEqual(saved(), [57000], 'the second check is still missing');
+    const ids = latestReview(dir).findings.filter((x) => x.source === 'ai').map((x) => x.id);
+    assert.equal(send(dir, next, { checks: [{ id: ids[0], verdict: 'keep', reason: 'b can be nil.' }] }, [], 'verify').json.ai_review.actual_tokens, null);
+    assert.equal(cli(dir, ['findings', 'tokens', '--report', next, '--tokens', '45000']).json.actual_tokens, 105000);
+    assert.equal(cli(dir, ['findings', 'tokens', '--report', next, '--tokens', '45000']).code, 1, 'only once');
+    assert.deepEqual(saved(), [57000, 105000]);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('weak points: the task asks for them, the report shows why they are safe, and silence is noted', () => {
+  const dir = tempProject(IOS);
+  try {
+    git(dir, 'checkout', '-q', '-b', 'feature/weak');
+    write(dir, 'Store/W.swift', 'struct Whiskey { let a = b! }\n');
+    commitAll(dir);
+    const r = cli(dir, ['review', 'branch', 'develop']);
+    assert.match(read(dir, reviewers(r)[0].brief), /## Name the weak points[\s\S]*nothing calls it yet/);
+    const notes = (payload) => send(dir, r.json.review_id, answer(payload)).json.ai_review.notes.join('\n');
+    const silent = /code-reviewer: reported no doubts and named no weak points/;
+    assert.match(notes({}), silent);
+    const id = cli(dir, ['review', 'branch', 'develop', '--new-version']).json.review_id;
+    const m = send(dir, id, answer({ weak_points: [{ file: 'Store/W.swift', line: 1, question: 'Can b be nil?', why_safe: 'init sets it.' }] }));
+    assert.match(m.json.ai_review.notes.join('\n'), /looked at Store\/W\.swift:1 and found it safe: Can b be nil\? init sets it\./);
+    assert.ok(!silent.test(m.json.ai_review.notes.join('\n')));
   } finally {
     cleanup(dir);
   }

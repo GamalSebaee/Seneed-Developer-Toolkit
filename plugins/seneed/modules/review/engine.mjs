@@ -593,7 +593,7 @@ function writeContextBundle({ projectRoot, report, changeSet, registry, techs, c
     knowledge: [...knowledge, ...featureDocs],
     readHint: head ? `The reviewed version is not in the folder. Read a file with \`git show ${head}:${prefix}<path>\`.` : 'The files in the project folder are the reviewed version.',
   });
-  report.ai_review.estimated_cost = tokenRange(report.ai_review.estimated_tokens, learnedUse(projectRoot, plan.agents));
+  report.ai_review.estimated_cost = tokenRange(report.ai_review.estimated_tokens, plan.agents.filter((a) => a.brief).length, learnedUse(projectRoot, plan.agents));
   const bundle = {
     review_id: report.review_id,
     scope: report.scope,

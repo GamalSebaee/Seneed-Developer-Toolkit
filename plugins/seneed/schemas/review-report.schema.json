@@ -154,8 +154,14 @@
       "additionalProperties": false,
       "properties": {
         "status": { "type": "string", "enum": ["not_requested", "pending", "completed", "partially_completed", "failed", "skipped"] },
-        "estimated_tokens": { "type": "integer", "description": "The planned reviewers read at least about this many tokens." },
-        "estimated_cost": { "type": "string", "description": "The same as a range for people, such as \"about 40–100k tokens\"." },
+        "estimated_tokens": { "type": "integer", "description": "How many tokens of code and instructions the planned reviewers read. What they use is much more: see estimated_cost." },
+        "estimated_cost": { "type": "string", "description": "The same as a range for people, such as \"about 130–260k tokens\"." },
+        "token_use": {
+          "type": "object",
+          "description": "The parts of actual_tokens. Null: that part ran, but nobody said its tokens.",
+          "additionalProperties": false,
+          "properties": { "reviewers": { "type": ["integer", "null"] }, "second_check": { "type": ["integer", "null"] } }
+        },
         "actual_tokens": { "type": ["integer", "null"], "description": "What the AI tool says that the reviewers used. Null when a step did not say it." },
         "coverage": {
           "type": "array",

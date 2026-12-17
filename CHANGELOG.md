@@ -14,6 +14,8 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
   there or not sure. `--no-earlier` switches it off, to compare two reviews of the same change.
 - Coverage: a reviewer names code that it followed in each changed code file. Seneed looks for the names, and the report lists the
   files without one.
+- Reviewers name the weakest points of a change. Each one is a finding or a doubt, unless code makes it safe: then the report says why.
+  A reviewer without doubts and weak points is noted.
 - `findings merge` and `findings verify` accept `--tokens`, for AI tools that show how many tokens were used. After three such
   reviews the estimate comes from them.
 - AI reviewers report plausible problems that they cannot prove as doubts. Each one gets a second check and needs a reason to stay
@@ -89,6 +91,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
 
 ### Fixed
+- The estimate of a review was far too low: it left out what every reviewer needs to start, and the second check.
 - A linter that is not installed, or that cannot run for a pull request, no longer makes a review incomplete. The report still names it.
 - Azure DevOps without the Azure CLI: the name of the target is the branch that points to the compared commit. When there is none, or
   several, the report says that it is unknown. Before, it was the closest branch, which could be wrong.

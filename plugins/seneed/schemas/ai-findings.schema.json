@@ -24,6 +24,21 @@
         }
       }
     },
+    "weak_points": {
+      "type": "array",
+      "description": "Places that looked risky and that the code makes safe, so they are not findings.",
+      "items": {
+        "type": "object",
+        "required": ["file", "question", "why_safe"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": ["integer", "null"] },
+          "question": { "type": "string" },
+          "why_safe": { "type": "string" }
+        }
+      }
+    },
     "coverage": {
       "type": "array",
       "description": "The changed code files that the reviewer checked, each with names from the file whose code it followed.",

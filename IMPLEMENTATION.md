@@ -65,7 +65,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 200 automated tests (unit 40, integration 150, regression 10), a deterministic review
+- Tests: 201 automated tests (unit 40, integration 151, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -115,9 +115,10 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 - Basic mode (AI only, without Node.js) has not been run with any live AI agent yet; measure it with
   `tests/evaluation/run-basic-eval.mjs`.
 - The one-reviewer default has not been compared with `--deep` on real pull requests: neither the tokens saved nor the findings missed.
-- The specialists, the doubts, the coverage list and the range of tokens have not been measured on real pull requests yet. Until a
-  project has three measured reviews, the upper end of the range is a guess (`MOST` in `modules/review/material.mjs`).
-  `tests/evaluation/score-review.mjs` is made for this.
+- One real pull request was scored so far (iOS, 2026-12-17): 4 of 7 known problems, with 221,000 tokens. The reviewers reported no doubts.
+  The weak points and the questions about one large call, older values and lifetime came after that and are not measured yet.
+- Until a project has three measured reviews, the range of tokens comes from that one review in Claude Code (`START` and `READ` in
+  `modules/review/material.mjs`). Other AI tools can differ.
 - The signs that start a specialist were counted on packages of the Flutter cache (Swift, Kotlin, Java and Dart), not on apps. The signs
   for Node.js were not counted on real code.
 - Earlier findings are read from the reports in the project folder. They are missing on another computer, and after a squash merge

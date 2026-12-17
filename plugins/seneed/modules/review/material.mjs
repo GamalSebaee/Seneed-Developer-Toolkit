@@ -74,16 +74,26 @@ export function collectDiffs(projectRoot, changeSet, files) {
   return out;
 }
 
-/** Reviewers also open files and read their own earlier steps again. A guess until this project has measured reviews. */
-const MOST = 2.5;
+/**
+ * Every reviewer also pays for its own instructions and tools and reads its earlier steps again, also for a small change. From one
+ * measured review in Claude Code (2026-12-17): 108,000 tokens for 39,000 to read, 68,000 for 10,000, and 45,000 for the second check.
+ */
+const START = { low: 40_000, usual: 50_000, high: 55_000 };
+const READ = { low: 1, usual: 1.4, high: 2 };
 
-/** What the reviewers cost, for people: "about 40–100k tokens". `learned`: see token-use.mjs. */
-export function tokenRange(atLeast, learned = null) {
+/** What these reviewers usually use, to compare with what they really used. */
+export const usualTokens = (toRead, reviewers) => Math.round(reviewers * START.usual + toRead * READ.usual);
+
+/** What a review costs, for people: "about 130–260k tokens". The upper end has a second check. `learned`: see token-use.mjs. */
+export function tokenRange(toRead, reviewers, learned = null) {
   const round = (n) => (n >= 10_000 ? Math.round(n / 10_000) * 10 : Math.max(1, Math.round(n / 1000)));
-  const [low, high] = [round(atLeast * (learned?.low ?? 1)), round(atLeast * (learned?.high ?? MOST))];
+  const usual = usualTokens(toRead, reviewers);
+  const low = round(learned ? usual * learned.low : reviewers * START.low + toRead * READ.low);
+  const high = round(learned ? usual * learned.high : (reviewers + 1) * START.high + toRead * READ.high);
   return `about ${low}–${Math.max(high, low + 1)}k tokens${learned ? `, from your last ${learned.reviews} reviews` : ''}`;
 }
 
+const WEAK_POINTS = 3;
 /** More earlier findings than this are only named as already reported. */
 const MAX_EARLIER = 30;
 
@@ -170,6 +180,8 @@ export function writeMaterial({ projectRoot, report, changeSet, registry, agents
             'Add `"coverage"` to your answer: one entry for each code file of yours with changed lines, `{ "file": "<path>", "names": ["<function or type>"] }`, with one to three names from that file whose code you followed. Seneed looks for the names. Leave out a file that you did not really check: people then look at it themselves.',
           ]
         : []),
+      '## Name the weak points',
+      `Before you answer, pick the ${WEAK_POINTS} places in your files where this change is most likely to go wrong. Report each one as a finding, as a doubt (\`risk\`, confidence \`low\`) when you cannot prove it. Only when code that you read makes it safe, put it in \`"weak_points"\` of your answer in place of a finding: \`{ "file": "<path>", "line": 12, "question": "what could go wrong", "why_safe": "the code that prevents it" }\`. These do not make it safe: a comment or document says so, a test expects it, it is intended, or nothing calls it yet.`,
       ...(a.team_rules ? teamRulesTask(report.team_rules.rules) : []),
       ...(platform.length ? ['## The project', platform.join('\n\n')] : []),
       ...(knowledge.length ? ['## Approved knowledge', `Read one only when you need it: ${knowledge.map((k) => `\`${k}\``).join(', ')}`] : []),

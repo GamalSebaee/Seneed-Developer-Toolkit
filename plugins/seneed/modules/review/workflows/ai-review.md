@@ -56,7 +56,8 @@ changed code yourself.
    $SENEED findings verify --report <review_id> --input <that file> --json
    ```
 
-   Add `--tokens <number>` here too, with only the tokens of this agent.
+   Add `--tokens <number>` here too, with only the tokens of this agent. If you see that number only later, run
+   `$SENEED findings tokens --report <review_id> --tokens <number>`.
 
    The ids can change here. Use the ones of this last answer. If it is refused because a reason is missing, ask the same agent for it: never write
    one yourself.

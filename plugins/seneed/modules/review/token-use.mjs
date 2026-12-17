@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeInside } from '../../core/utilities/fs.mjs';
 import { KNOWLEDGE_DIR } from '../../core/utilities/toolkit.mjs';
+import { usualTokens } from './material.mjs';
 
 const FILE = `${KNOWLEDGE_DIR}/cache/token-use.json`;
 const KEEP = 30;
@@ -16,29 +17,49 @@ const modeOf = (planned) => (new Set(planned.filter((a) => a.brief && !a.special
 function load(projectRoot) {
   try {
     const rows = JSON.parse(fs.readFileSync(path.join(projectRoot, FILE), 'utf8')).reviews;
-    return rows.filter((r) => r.estimated > 0 && r.actual > 0);
+    return rows.filter((r) => r.usual > 0 && r.actual > 0);
   } catch {
     return [];
   }
 }
 
-/** { low, high, reviews }: how many times the estimate the last reviews used. Null until there are enough. */
+/** { low, high, reviews }: how the last reviews compare with the usual number. Null until there are enough. */
 export function learnedUse(projectRoot, planned) {
-  const ratios = load(projectRoot).filter((r) => r.mode === modeOf(planned)).slice(-USE).map((r) => r.actual / r.estimated);
+  const ratios = load(projectRoot).filter((r) => r.mode === modeOf(planned)).slice(-USE).map((r) => r.actual / r.usual);
   return ratios.length >= ENOUGH ? { low: Math.min(...ratios), high: Math.max(...ratios), reviews: ratios.length } : null;
 }
 
+/** A step without a number makes its part unknown (null): half a total would make the next estimate too low. */
+const add = (sum, n) => (sum === null || n == null ? null : (sum ?? 0) + n);
+
 /**
- * Adds the tokens of one step. When a step of the reviewers does not say its tokens, the total is unknown (null) and stays so:
- * half a number would make the next estimate too low.
+ * Adds the tokens of one step. The review is remembered for later estimates when every step, also the second check, has a number.
+ * `waiting`: a second check still has to come.
  */
-export function recordTokens(projectRoot, report, tokens, { secondCheck = false } = {}) {
+export function recordTokens(projectRoot, report, tokens, { secondCheck = false, waiting = false } = {}) {
   const ai = report.ai_review;
-  if (ai.actual_tokens === null || (secondCheck && ai.actual_tokens === undefined)) return;
-  if (tokens == null && secondCheck) return;
-  ai.actual_tokens = tokens == null ? null : (ai.actual_tokens ?? 0) + tokens;
-  if (!ai.actual_tokens || !ai.estimated_tokens || ai.status !== 'completed') return;
-  const row = { review: report.review_id, mode: modeOf(ai.agents_planned), estimated: ai.estimated_tokens, actual: ai.actual_tokens };
-  const reviews = [...load(projectRoot).filter((r) => r.review !== row.review), row].slice(-KEEP);
-  writeInside(projectRoot, FILE, JSON.stringify({ reviews }, null, 2) + '\n');
+  const use = (ai.token_use ??= {});
+  const part = secondCheck ? 'second_check' : 'reviewers';
+  use[part] = add(use[part], tokens);
+  remember(projectRoot, report, waiting);
+}
+
+/** Some tools show the tokens of the second check only after its answer was applied. */
+export function addSecondCheckTokens(projectRoot, report, tokens) {
+  const use = report.ai_review.token_use;
+  if (!use?.reviewers || use.second_check !== null) return false;
+  use.second_check = tokens;
+  remember(projectRoot, report, false);
+  return true;
+}
+
+function remember(projectRoot, report, waiting) {
+  const ai = report.ai_review;
+  const { reviewers, second_check: check } = ai.token_use;
+  ai.actual_tokens = reviewers == null || check === null ? null : reviewers + (check ?? 0);
+  const others = load(projectRoot).filter((r) => r.review !== report.review_id);
+  const known = ai.actual_tokens && ai.estimated_tokens && ai.status === 'completed' && !waiting;
+  if (!known && others.length === load(projectRoot).length) return;
+  const row = { review: report.review_id, mode: modeOf(ai.agents_planned), usual: usualTokens(ai.estimated_tokens, ai.agents_planned.filter((a) => a.brief).length), actual: ai.actual_tokens };
+  writeInside(projectRoot, FILE, JSON.stringify({ reviews: [...others, ...(known ? [row] : [])].slice(-KEEP) }, null, 2) + '\n');
 }

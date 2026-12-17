@@ -13,7 +13,16 @@ everything else.
    change. Find the tests of these types when they are not in your files.
 2. For each stream, lock, continuation and shared value, write down for yourself: who writes, who reads, on which thread or
    actor, what ends it, and what happens when it ends early, late, twice or never.
-3. Go through the list below for each of them. Follow one concrete order of events through the code before you decide.
+3. Answer the questions below for each of them, then go through the list. Follow one concrete order of events through the code before you decide.
+
+**Answer these for each stream, buffer, lock and shared value.** When only a comment, a habit of today's callers or nothing at all
+prevents the problem, it is a finding, also when no code does it yet:
+- **One large call:** can a single call or one burst add more than the limit? Who pays for it: only slow readers, or also the fast ones?
+- **An older value:** who may write? Can a caller write a value that it built earlier, so that an old state replaces a newer one? A
+  lock orders the calls, it does not make the values newer. What in the code allows only one writer or refuses an older value?
+- **The other side:** can a reader tell an overflow or an error from a normal end, and does it know what to do then?
+- **Lifetime in tests:** does a check depend on an object that is still alive, or already gone? Swift can release a local after its last use, so an
+  optimized build behaves differently from a debug build unless `withExtendedLifetime` keeps it.
 
 **Look for:**
 - **Limits and overflow:** buffers, queues and caches that grow without a limit, a buffering policy that silently drops what

@@ -25,7 +25,7 @@ file with the changed code. Do not open `context.json`: the task has what you ne
      requests that break released apps.
    - **Business:** only against the approved knowledge named in the task.
    - **Tests:** important new behaviour or a fixed bug without a test: one finding for each behaviour. Tests that can hang or wait
-     without a time limit, depend on timing (`sleep`, the real clock, the order of tasks), or pass without checking what their
+     without a time limit, depend on timing (`sleep`, the real clock, the order of tasks) or on when an object is released, or pass without checking what their
      name says.
    - **Comments and documents** in the change that promise more than the code does: limits, order, delivery, thread safety,
      cleanup, supported cases.
