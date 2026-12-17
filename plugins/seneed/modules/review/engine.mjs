@@ -21,12 +21,14 @@ import { SEVERITY_RANK, severityAtLeast, KNOWLEDGE_DIR } from '../../core/utilit
 import { COMMANDS } from '../../core/registry/commands.mjs';
 import { loadFeatures, indexStatus } from '../project-intelligence/scan.mjs';
 import { businessDocumented, selectAgents } from './agents.mjs';
-import { MAX_FILE_CHARS, collectDiffs, readableFiles, writeMaterial } from './material.mjs';
+import { MAX_FILE_CHARS, collectDiffs, readableFiles, tokenRange, writeMaterial } from './material.mjs';
 import { BASELINE_PATH, loadBaseline, applyBaseline } from './baseline.mjs';
 import { canAsk, existingReportChoice } from '../../core/project/dated.mjs';
 import { NO_STANDARD, finalizeReport, writeReport } from './report.mjs';
 import { reportFolder, todaysReview, newReviewId, reportPaths } from './report-store.mjs';
 import { toPosix } from '../../core/utilities/paths.mjs';
+import { earlierFindings } from './earlier.mjs';
+import { learnedUse } from './token-use.mjs';
 import { writeInside } from '../../core/utilities/fs.mjs';
 
 const DIFF_SCOPES = new Set(['local', 'staged', 'work', 'branch', 'pr', 'revisions', 'compare', 'commit', 'last', 'since']);
@@ -423,7 +425,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     if (!config.review.tools?.static_analysis) {
       skipped.push({ id: 'tools', name: 'Static analysis tools', status: 'skipped', reason: 'Disabled in configuration (review.tools.static_analysis: false).' });
     } else if (!WORKING_TREE_SCOPES.has(scope.type)) {
-      skipped.push({ id: 'tools', name: 'Static analysis tools', status: 'skipped', reason: `Not run for ${changeSet.scope} reviews: the reviewed revision is not checked out, and Seneed never switches branches. Run them in CI or after checking out the branch.` });
+      skipped.push({ id: 'tools', name: 'Static analysis tools', status: 'skipped', optional: true, reason: `Not run for ${changeSet.scope} reviews: the reviewed revision is not checked out, and Seneed never switches branches. Run them in CI or after checking out the branch.` });
     } else {
       await op.step('Run static analysis tools', async (detail) => {
         let n = 0;
@@ -435,7 +437,8 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
             skipped.push({ id: `${comp.technology}.tools`, name: `${comp.technology} static tools`, status: 'skipped', reason: r.reason });
             continue;
           }
-          for (const c of r.result.checks) (c.status === 'skipped' ? skipped : executed).push(c);
+          // An outside tool that did not run is a note: Seneed's own review is still complete.
+          for (const c of r.result.checks) c.status === 'skipped' ? skipped.push({ ...c, optional: true }) : executed.push(c);
           for (const f of r.result.findings) {
             if (!toolCats.includes(f.category)) continue;
             const rule = f.rule_id ? registry.rules.get(f.rule_id) : null;
@@ -475,7 +478,9 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     const { read: forAi, left } = readableFiles(reviewable, { patterns: techs.flatMap((t) => registry.technology(t).descriptor.review_skip_files ?? []), content: (p) => env.content(p) });
     diffs = collectDiffs(projectRoot, changeSet, forAi);
     const sizeOf = (p) => Math.min(MAX_FILE_CHARS, (diffs.get(p) ?? env.content(p) ?? '').length);
-    plan = selectAgents({ registry, techs, categories, filters, reviewable: forAi, config, projectRoot, deep: Boolean(route.flags?.deep), sizeOf });
+    // Removed lines count too: a lock that is gone is as risky as a new one.
+    const changedCode = (p) => (diffs.has(p) ? diffs.get(p).split('\n').filter((l) => /^[+-]/.test(l)).map((l) => l.slice(1)).join('\n') : env.content(p) ?? '');
+    plan = selectAgents({ registry, techs, categories, filters, reviewable: forAi, config, projectRoot, deep: Boolean(route.flags?.deep), fast: Boolean(route.flags?.fast), sizeOf, changedCode, contentOf: (p) => env.content(p) ?? '' });
     if (left.length && (plan.agents.length || !forAi.length)) plan.notes.push(`${left.length} file(s) were checked by the rules but not read by AI (${[...new Set(left.map((x) => x.reason))].join('; ')}): ${left.slice(0, 10).map((x) => x.path).join(', ')}${left.length > 10 ? ', ...' : ''}`);
   }
 
@@ -486,6 +491,8 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
   setup.not_checked = [...new Set(setup.not_checked)];
   if (setup.status !== 'approved') limitations.push(setupNote(setup, businessDocumented(projectRoot)));
 
+  // A review of one subject does not look at the others, so it cannot say what is fixed.
+  const earlier = filters.length || route.flags?.['no-earlier'] ? [] : earlierFindings({ projectRoot, changeSet, changes });
   const report = {
     schema_version: 1,
     review_id: target.id,
@@ -502,6 +509,7 @@ export async function runReview({ projectRoot, registry, route, op, prRunner, sc
     affected_features: affected,
     findings: kept,
     baselined_findings: baselined.map(({ rule_id, category, severity, file, line, end_line, title }) => ({ rule_id, category, severity, file, line, end_line, title })),
+    ...(earlier.length ? { earlier_findings: earlier } : {}),
     standards_changes: standardsChanges,
     setup,
     ...(team.rules ? { team_rules: { source: team.source, file: team.file, ...(team.changes ? { changes: team.changes } : {}), rules: team.rules.map((r) => ({ ...r, result: null, note: null })) } } : {}),
@@ -585,6 +593,7 @@ function writeContextBundle({ projectRoot, report, changeSet, registry, techs, c
     knowledge: [...knowledge, ...featureDocs],
     readHint: head ? `The reviewed version is not in the folder. Read a file with \`git show ${head}:${prefix}<path>\`.` : 'The files in the project folder are the reviewed version.',
   });
+  report.ai_review.estimated_cost = tokenRange(report.ai_review.estimated_tokens, learnedUse(projectRoot, plan.agents));
   const bundle = {
     review_id: report.review_id,
     scope: report.scope,

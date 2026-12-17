@@ -19,6 +19,27 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/ios-reviewer.md
+  - agents/ios-concurrency-reviewer.md
+review_specialists:
+  - id: concurrency
+    agent: agents/ios-concurrency-reviewer.md
+    filter: performance
+    focus: [concurrency, resource_management, performance, error_handling, tests, documentation]
+    # Only strong signs: common names such as DispatchQueue are in six times more files.
+    changed_code:
+      - '\bAsync(Throwing)?(Stream|Channel)\b'
+      - '\bwith(Checked|Unsafe)(Throwing)?Continuation\b|\b(Checked|Unsafe)Continuation\b'
+      - '\bNS(Recursive|Condition)?Lock\b|\bOSAllocatedUnfairLock\b|\bos_unfair_lock\w*|\bpthread_(mutex|rwlock)\w*|\bMutex\s*[<(]|\bDispatchSemaphore\b|\bManagedAtomic\b'
+      - '@unchecked\s+Sendable\b|\bnonisolated\(unsafe\)'
+  - id: security
+    agent: seneed:security-reviewer
+    filter: security
+    focus: [security]
+    changed_code:
+      - '\bSecItem(Add|Update|CopyMatching|Delete)\b|\bkSecAttrAccessible\w*'
+      - '\bSecTrust\w+|\bserverTrust\b|\bURLAuthenticationChallenge\b'
+      - '\bCCCrypt\w*|\bCC_(MD5|SHA1)\b|\bInsecure\.(MD5|SHA1)\b|\bAES\.(GCM|CBC)\b|\bChaChaPoly\b|\bSecKey(Create|Encrypt|Decrypt|Generate)\w*'
+      - '\bWKScriptMessageHandler\w*|\bLAContext\b|\bASWebAuthenticationSession\b'
 review_skip_files: ["**/Package.resolved", "**/*.pbxproj", "**/*.xcworkspacedata", "**/*.xcassets/**/Contents.json"]
 generated_files: ["**/Pods/**", "**/DerivedData/**", "**/*.generated.swift", "**/*.pb.swift", "**/*.g.swift", "**/.build/**", "**/Carthage/**"]
 tools:

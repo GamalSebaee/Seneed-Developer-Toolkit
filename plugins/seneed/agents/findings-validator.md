@@ -17,6 +17,9 @@ that the files, lines, quotes and rules exist and removed most duplicates: do no
 3. Is the severity right? `critical` is only for proven problems that can be exploited or lose data.
 4. Does the corrected code solve it, with names that exist? If not, set `fix_example` to null.
 5. Is it the same problem as another finding in the file? Keep the better one and remove the other.
+6. Is it marked **Doubt**? The reviewer could not prove it, so you decide. Follow the order of events through the code. Proven:
+   `change` its confidence, and its `kind` to `defect`. The code rules it out: `remove`. Still open: `keep`. Each of them needs a
+   `reason`. A test that expects the behaviour is no proof that the behaviour is right.
 
 **Output:** ONLY one JSON object, with one entry for each finding:
 

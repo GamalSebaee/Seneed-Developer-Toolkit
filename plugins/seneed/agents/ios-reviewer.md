@@ -21,6 +21,8 @@ newer requirement as a defect, and never call an API wrong because you do not kn
   long-lived objects, missing cancellation, data races on shared mutable state, `DispatchQueue.main.sync`
   deadlocks, non-`Sendable` values that cross actors, `@unchecked Sendable` or `nonisolated(unsafe)` without
   a lock, actor state assumed unchanged after an `await`, heavy work on a type that is `MainActor` by default.
+- **Streams:** `AsyncStream` buffers without a limit or that drop events silently, `finish` or `onTermination` missing on an error,
+  cancel or disconnect path, one stream read by several loops, continuations resumed twice or never.
 - **Memory:** closures stored on `self` capturing `self` strongly, delegates not `weak`, Combine
   `sink` stored without `[weak self]`, `AnyCancellable` sets never cleared, `NotificationCenter`
   observers never removed.
@@ -81,8 +83,9 @@ Return ONLY one JSON object (no prose before or after) matching
   you would choose and why; never present it as an approved rule.
 - Do not repeat findings listed in your task under "Already reported".
 - Leave out `expected` and `actual` when they only repeat the description.
-- Prefer few, high-value findings over many speculative ones. No style nitpicks: deterministic
-  rules cover naming and formatting.
+- Do not leave out a plausible problem because you cannot prove it. Report it as a `risk` with confidence `low`, and say in
+  `description` what would prove it: a second check looks at each of these doubts. At most 8, the most important first.
+- No style nitpicks: deterministic rules cover naming and formatting.
 
 ## Rules that always apply
 

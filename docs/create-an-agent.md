@@ -32,7 +32,11 @@ to its file too.
    `{{SENEED_REVIEW_CONTRACT}}`.
 2. List it in `technology.yaml` → `agents`.
    `code-reviewer` gets the text before that line as its checklist for the technology.
-3. Run `node plugins/seneed/scripts/sync-pack-agents.mjs`. This writes the packaged copy to
+3. For code that needs a closer look, add another agent to `agents` and describe it in `review_specialists`: its `focus`, and
+   `changed_code` with regular expressions. It joins `code-reviewer` only when a changed line of app code matches, and reads
+   only those files and their changed tests. With `filter: performance` it also joins a review of only that subject. `agent` can
+   also be a shared one, such as `seneed:security-reviewer`. Choose rare signs: each start costs tokens. Measure them on real code first.
+4. Run `node plugins/seneed/scripts/sync-pack-agents.mjs`. This writes the packaged copy to
    `plugins/seneed/agents/`, because Claude Code discovers plugin agents only there. CI runs
    `--check`.
 

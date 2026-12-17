@@ -263,6 +263,7 @@ function routeReview(given, flags) {
     if (flags[k] !== undefined && !SEVERITIES.includes(flags[k])) return error('review', `--${k} must be one of: ${SEVERITIES.join(', ')}${flags[k] === true ? '' : ` (got "${flags[k]}")`}.`);
   }
   if (flags.rules === true) return error('review', '--rules needs a value: saved, none, or a file with rules.');
+  if (flags.deep && flags.fast) return error('review', 'Use --deep or --fast, not both.');
   if (flags['save-rules'] && (flags.rules === undefined || ['saved', 'none'].includes(flags.rules))) return error('review', '--save-rules needs the file to save: --rules <file> --save-rules');
   let scope = null;
   const params = {};

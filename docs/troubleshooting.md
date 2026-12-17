@@ -23,7 +23,7 @@
 
 | Problem | What to do |
 |---|---|
-| Status `partially_completed` | Some checks were skipped, or the AI part did not finish. The report says which, and why |
+| Status `partially_completed` | Some checks failed, some files were left out, or the AI part did not finish. The report says which, and why. A linter that did not run is only a note |
 | Pack errors in `/seneed:help` | `/seneed:config validate` shows the file and the field to correct |
 | Internal error | Run the command in a terminal with `SENEED_DEBUG=1` to see the details. Logs are in `.seneed/cache/executions/` |
 

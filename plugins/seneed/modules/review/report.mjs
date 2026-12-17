@@ -5,6 +5,7 @@ import { SEVERITIES } from '../../core/utilities/toolkit.mjs';
 import { reportPaths, removeOldCopies } from './report-store.mjs';
 import { renderHumanReport } from './human-report.mjs';
 import { teamRuleResults } from './team-rules.mjs';
+import { coverageGaps } from './coverage.mjs';
 import { validate } from '../../core/validation/schemas.mjs';
 
 /** Why a rule did not run before the team approved its standards. Listed once for all of them, in the limitations. */
@@ -25,7 +26,7 @@ export function computeSummary(report) {
 export function finalizeReport(report) {
   report.summary = computeSummary(report);
   const errors = report.executed_checks.filter((c) => c.status === 'error').length + report.skipped_checks.filter((c) => c.status === 'error').length;
-  const importantSkips = report.skipped_checks.filter((c) => c.status === 'skipped' && !BENIGN_SKIP.test(c.reason ?? ''));
+  const importantSkips = report.skipped_checks.filter((c) => c.status === 'skipped' && !c.optional && !BENIGN_SKIP.test(c.reason ?? ''));
   const executedAny = report.executed_checks.length > 0;
   const aiIncomplete = ['pending', 'failed', 'partially_completed'].includes(report.ai_review.status);
 
@@ -119,6 +120,12 @@ export function renderMarkdown(r) {
   }
   if (!r.findings.length) out.push('## Findings', '', r.status === 'completed' ? 'No findings.' : 'No findings from the checks that ran. See skipped checks and limitations: this is not a clean bill of health.', '');
 
+  if (r.earlier_findings?.length) {
+    out.push(`## Findings of earlier reviews below this change (${r.earlier_findings.length})`, '');
+    for (const e of r.earlier_findings) out.push(`- ${e.state}: ${e.title}${e.file ? ` (\`${e.file}${e.line ? `:${e.line}` : ''}\`)` : ''} · ${e.severity} · ${e.from} ${e.finding}${e.note ? `. ${e.note}` : ''}`);
+    out.push('');
+  }
+
   if (r.standards_changes?.length) {
     out.push('## Changes to approved standards or knowledge', '', 'These files changed in the reviewed change. They were not applied to this review and need separate approval.', '');
     for (const c of r.standards_changes) out.push(`- \`${c.file}\` (${c.status})`);
@@ -135,6 +142,9 @@ export function renderMarkdown(r) {
   out.push('## AI review', '', `Status: \`${r.ai_review.status}\``);
   if (r.ai_review.agents_completed?.length) out.push(`Completed: ${r.ai_review.agents_completed.join(', ')}`);
   else if (r.ai_review.agents_planned?.length) out.push(`Planned: ${[...new Set(r.ai_review.agents_planned.map((a) => a.agent))].join(', ')}`);
+  if (r.ai_review.actual_tokens) out.push(`Tokens used: ${r.ai_review.actual_tokens.toLocaleString('en-US')} (estimate: ${r.ai_review.estimated_cost})`);
+  for (const c of r.ai_review.coverage ?? []) if (!c.missing.length) out.push(`- ${c.reviewer} named code that it followed in all ${c.files} changed code files.`);
+  for (const g of coverageGaps(r)) out.push(`- ${g}`);
   for (const n of r.ai_review.notes ?? []) out.push(`- ${n}`);
   out.push('');
 

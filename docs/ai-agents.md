@@ -196,6 +196,7 @@ subagents, other agents follow the portable workflows returned by `seneed_instru
 
 1. `seneed_review` returns findings and, when AI review applies, `ai_review.status: "pending"`
    with the planned role, a task file and one file with the changed code. Normally that is one role, `code-reviewer`.
+   Risky concurrency or security code adds one for only those files (`fast: true` leaves it out).
    With `deep: true` there is one role for each subject (architecture, security, business, performance, API, and the
    platform).
 2. The agent reads each role's instructions (`seneed_instructions`), reviews the role's files and

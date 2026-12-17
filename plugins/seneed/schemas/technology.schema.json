@@ -19,6 +19,22 @@
     },
     "rules": { "type": "string", "description": "Technology-relative directory of rule files." },
     "agents": { "type": "array", "items": { "type": "string" }, "description": "Technology-relative agent prompt files." },
+    "review_specialists": {
+      "type": "array",
+      "description": "Extra reviewers that join the default one only when a changed line of app code matches. They read only those files and their changed tests.",
+      "items": {
+        "type": "object",
+        "required": ["id", "agent", "focus", "changed_code"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "agent": { "type": "string", "description": "One of the files in agents, but not the first: that one is the checklist of the technology. Or a shared agent of Seneed, such as seneed:security-reviewer." },
+          "filter": { "type": "string", "description": "It also joins a review with only this filter, such as performance." },
+          "focus": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "changed_code": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Regular expressions. Comments and texts in quotes are not searched." }
+        }
+      }
+    },
     "workflows": { "type": "array", "items": { "type": "string" } },
     "templates": { "type": "string" },
     "defaults": { "type": "string", "description": "Technology-relative default standards file." },

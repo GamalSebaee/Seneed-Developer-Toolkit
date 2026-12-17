@@ -211,9 +211,12 @@ the file yourself, and commit it to share it with your team. The report shows th
 
 AI checks these rules, so a review without AI, such as a pipeline or a git hook, lists them as not checked. It never asks.
 
-**What it costs.** One AI reviewer checks everything in one pass, and Seneed first says how much it has to read. Add
-`--deep` for an important change: one specialist for each subject, and several times more tokens. With
+**What it costs.** One AI reviewer checks everything in one pass, and Seneed first gives an estimate in tokens. Changed
+code with locks, streams, encryption or sign-in gets one more reviewer for only those files: `--fast` leaves it out. Add `--deep` for an important change: one specialist for each subject, and several times more tokens. With
 `--deterministic-only` there is no AI and no token cost.
+
+**Branches on top of each other.** When your branch starts from another one that you reviewed, the report also says which of those
+findings are fixed and which are still there.
 
 **Where the reports are.** Each pull request, branch or commit has its own folder in `.seneed/reports/reviews/`:
 

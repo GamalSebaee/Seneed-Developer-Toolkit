@@ -67,7 +67,22 @@ AI review: one reviewer checks every subject in one pass. `--deep` uses one spec
 security, performance, API, platform) and several times more tokens. Very large changes are split between reviewers, and
 each reads only its own part. Critical, high and uncertain findings get a second check.
 
-Flags: `--deep`, `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
+Risky code gets one more reviewer, which reads only those files and their changed tests. `--fast` leaves it out. There are two:
+
+- **Concurrency** (iOS, Android, Flutter): streams, channels, continuations, completers, locks, `@unchecked Sendable`
+- **Security** (also Node.js): keys and secure storage, certificates, encryption, sign-in, bridges to web pages, shell commands
+
+**Stacked branches.** When your branch starts from another branch that was reviewed in this folder, Seneed follows the findings of that
+review: up to 5 branches down. The report says which are fixed, still there or not sure, and does not report them again.
+Use `--no-earlier` to switch this off, for example to compare two reviews of the same change.
+
+**What was really read.** Each reviewer names code that it followed in every changed code file. Seneed checks that the names exist.
+Files without one are listed under "Not checked, and good to know": look at those yourself.
+
+**Tokens.** Some AI tools show how many tokens a reviewer used. Then the workflow passes it on with
+`findings merge ... --tokens <number>`, and after three such reviews the estimate comes from your own project.
+
+Flags: `--deep`, `--fast`, `--no-earlier`, `--min-severity <level>`, `--deterministic-only` (skip AI, for CI), `--fail-on <severity>`
 (CLI exit code 3 when an introduced finding is at or above it), `--no-baseline` (also list the
 known issues in `.seneed/review-baseline.json`), `--rules saved|none|<file>` (the team's own rules; without it Seneed asks,
 and where nobody can answer it uses the saved rules of the base branch), `--save-rules` (save that file as

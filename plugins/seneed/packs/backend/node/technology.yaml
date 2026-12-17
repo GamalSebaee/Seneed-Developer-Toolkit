@@ -17,5 +17,16 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/node-reviewer.md
+review_specialists:
+  - id: security
+    agent: seneed:security-reviewer
+    filter: security
+    focus: [security]
+    changed_code:
+      - '\bjwt\.(sign|verify|decode)\b|\bJwtService\b|\bpassport\.use\b'
+      - '\b(createCipheriv|createDecipheriv|createHmac|createHash|timingSafeEqual|scrypt|pbkdf2)(Sync)?\b|\bbcrypt\b|\bargon2\b'
+      - '\brejectUnauthorized\b|\bNODE_TLS_REJECT_UNAUTHORIZED\b'
+      - '\bchild_process\b|\bexecSync\b|\bspawnSync\b|\bnew Function\s*\(|(?<![.\w])eval\s*\('
+      - '\$(queryRaw|executeRaw)Unsafe\b|\bsequelize\.literal\b|\bknex\.raw\b'
 review_skip_files: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/npm-shrinkwrap.json"]
 generated_files: ["**/dist/**", "**/coverage/**", "**/*.d.ts", "**/generated/**"]

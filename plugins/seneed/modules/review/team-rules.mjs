@@ -165,7 +165,7 @@ export function chooseTeamRules({ projectRoot, changeSet, flags, needsAi }) {
 
 /** The reviewers that check the team's rules: the role that sees the most files, so that nobody does it twice. */
 export function assignTeamRules(agents) {
-  const reviewers = agents.filter((a) => a.agent !== 'seneed:findings-validator');
+  const reviewers = agents.filter((a) => a.agent !== 'seneed:findings-validator' && !a.specialist);
   const role = (a) => a.prompt_file ?? a.agent;
   const count = new Map();
   for (const a of reviewers) count.set(role(a), (count.get(role(a)) ?? 0) + a.files.length);

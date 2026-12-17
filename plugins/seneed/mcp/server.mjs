@@ -218,6 +218,8 @@ const TOOLS = [
       min_severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low', 'info'] },
       deterministic_only: { type: 'boolean', description: 'Skip the AI phase.' },
       deep: { type: 'boolean', description: 'One specialist for each subject (architecture, security, performance...) in place of one reviewer for all. Uses several times more tokens: only when the user asks for a deep review.' },
+      fast: { type: 'boolean', description: 'Leave out the extra reviewers that risky concurrency or security code gets. Only when the user asks for a fast or cheap review.' },
+      no_earlier: { type: 'boolean', description: 'Do not carry over the findings of reviews of the branches below this one. Only to compare two reviews of the same change.' },
       rules: { type: 'string', enum: ['saved', 'none'], description: "Only after the user answered: use the team's saved review rules, or none." },
       rules_text: { type: 'string', description: 'All rules of the team for this review, as Markdown (see team-rules-workflow), after the user confirmed them.' },
       save_rules: { type: 'boolean', description: 'With rules_text: save them for the next reviews. Only when the user chose that.' },
@@ -231,7 +233,7 @@ const TOOLS = [
       fs.writeFileSync(path.join(root, rel), a.rules_text);
       return [rel];
     },
-    args: (a, files) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('deep', a.deep), ...(files[0] ? opt('rules', files[0]) : opt('rules', a.rules)), ...flag('save-rules', files[0] && a.save_rules), ...existing(a)],
+    args: (a, files) => ['review', ...(str(a.scope) ? [a.scope] : []), ...(str(a.target) ? [a.target] : []), ...(str(a.against) ? [...(a.scope === 'compare' ? [] : ['against']), a.against] : []), ...(a.filters ?? []), ...opt('min-severity', a.min_severity), ...flag('deterministic-only', a.deterministic_only), ...flag('deep', a.deep), ...flag('fast', a.fast), ...flag('no-earlier', a.no_earlier), ...(files[0] ? opt('rules', files[0]) : opt('rules', a.rules)), ...flag('save-rules', files[0] && a.save_rules), ...existing(a)],
   },
   {
     name: 'seneed_review_submit',
@@ -241,6 +243,7 @@ const TOOLS = [
         review_id: { type: 'string' },
         results: { type: 'array', items: { type: 'object' }, description: 'Objects { agent, status, notes, findings } matching ai-findings.schema.json.' },
         checks: { type: 'array', items: { type: 'object' }, description: 'Only for the second check, without results: objects { id, verdict: keep | change | remove, reason, and the corrected fields }.' },
+        tokens: { type: 'integer', description: 'How many tokens these reviewers used together. Only when your tool shows it: never estimate it.' },
       },
       ['review_id'],
     ),
@@ -259,7 +262,7 @@ const TOOLS = [
         return writeCacheJson(root, `${dir}/${name}.json`, r);
       });
     },
-    args: (a, files) => ['findings', a.checks ? 'verify' : 'merge', '--report', a.review_id, ...files.flatMap((f) => ['--input', f])],
+    args: (a, files) => ['findings', a.checks ? 'verify' : 'merge', '--report', a.review_id, ...files.flatMap((f) => ['--input', f]), ...opt('tokens', a.tokens)],
   },
   {
     name: 'seneed_report',

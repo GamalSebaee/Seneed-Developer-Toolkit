@@ -24,6 +24,33 @@
         }
       }
     },
+    "coverage": {
+      "type": "array",
+      "description": "The changed code files that the reviewer checked, each with names from the file whose code it followed.",
+      "items": {
+        "type": "object",
+        "required": ["file", "names"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "names": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "earlier": {
+      "type": "array",
+      "description": "For each earlier finding that the task asks about: is it still there? Fixed needs a note.",
+      "items": {
+        "type": "object",
+        "required": ["id", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "result": { "type": "string", "enum": ["open", "fixed", "unclear"] },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    },
     "findings": {
       "type": "array",
       "items": {

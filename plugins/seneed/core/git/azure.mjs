@@ -100,4 +100,18 @@ export function azureCommitsByRef(cwd, number, remote = 'origin') {
   return base && head ? { base_sha: base, head_sha: head } : null;
 }
 
+/**
+ * The branch that points to this commit, or null when there is none or it could be several. The server is asked first: the
+ * branches of a local copy are only as new as the last fetch.
+ */
+export function branchAt(cwd, sha, remote, isBase) {
+  const names = (args, prefix) => (runGit(cwd, args, { allowFail: true }) ?? '').split('\n').filter((l) => l.startsWith(sha)).map((l) => l.split(/\s/)[1]).filter((r) => r?.startsWith(prefix)).map((r) => r.slice(prefix.length)).filter((n) => n !== 'HEAD');
+  const live = names(['ls-remote', '--heads', remote], 'refs/heads/');
+  const all = live.length ? live : names(['for-each-ref', '--format=%(objectname) %(refname)', `refs/remotes/${remote}`], `refs/remotes/${remote}/`);
+  // A new branch without commits of its own also points here. Changes go into a base branch.
+  const bases = all.filter(isBase);
+  const found = bases.length ? bases : all;
+  return found.length === 1 ? found[0] : null;
+}
+
 export const AZURE_HINT = `With the Azure CLI (az), Seneed finds the pull request and its real target. ${INSTALL}.`;

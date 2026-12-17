@@ -6,6 +6,20 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- iOS, Android and Flutter: changed code with strong signs of risky concurrency, such as streams, channels, locks or completers, gets
+  one more AI reviewer. Code that handles keys, certificates, encryption or sign-in gets the security reviewer, also in Node.js. They
+  read only those files and their changed tests, and Seneed says what it costs before they start. `--fast` leaves them out. Packs can
+  add their own with `review_specialists` in `technology.yaml`.
+- Stacked branches: findings of earlier reviews of the branches below are not reported again. The report says which are fixed, still
+  there or not sure. `--no-earlier` switches it off, to compare two reviews of the same change.
+- Coverage: a reviewer names code that it followed in each changed code file. Seneed looks for the names, and the report lists the
+  files without one.
+- `findings merge` and `findings verify` accept `--tokens`, for AI tools that show how many tokens were used. After three such
+  reviews the estimate comes from them.
+- AI reviewers report plausible problems that they cannot prove as doubts. Each one gets a second check and needs a reason to stay
+  or go. A review keeps the 8 most important and names the others.
+- The AI review looks for tests that can hang or depend on timing, and for comments and documents that promise more than the code does.
+- `tests/evaluation/score-review.mjs`: scores a review against the known findings of the same change. The lists stay on your computer.
 - `/seneed:review` asks if the project has its own review rules. Write them in your own words, and save them in
   `.seneed/context/review-rules.md` or use them once. The report shows the result of every rule. `--rules saved|none|<file>` and
   `--save-rules` answer in advance; pipelines and git hooks never ask.
@@ -18,7 +32,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - A review without approved rules says which checks could not run and what to do, also in the report for people. It also says
   when the rules exist but are not in the base branch yet.
 - `/seneed:review --deep`: one AI specialist for each subject, as before. It uses several times more tokens than the new default.
-- A review says how many reviewers start and how much they read at least, before they start.
+- A review says how many reviewers start and what they cost, as a range, before they start.
 - `seneed findings verify`, and `checks` in `seneed_review_submit`: the answers of the second check.
 - `/seneed:review` finds the branches by itself (`auto`, the new default): the open pull request and its own target, whatever
   branch you are on, or your branch and its closest base. With several possible changes it shows a list to pick from.
@@ -75,6 +89,11 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and
 - MCP tools `seneed_ui` and `seneed_plan`, with matching prompts and commands for other agents.
 
 ### Fixed
+- A linter that is not installed, or that cannot run for a pull request, no longer makes a review incomplete. The report still names it.
+- Azure DevOps without the Azure CLI: the name of the target is the branch that points to the compared commit. When there is none, or
+  several, the report says that it is unknown. Before, it was the closest branch, which could be wrong.
+- Two different problems that one reviewer found in the same lines are no longer merged into one.
+- A finding that cites a document of the reviewed branch was marked unverified when that branch was not checked out.
 - Rules that need an approved standard were listed as passed when the project had none. They are now listed as skipped.
 - A review was "partially completed" when agents wrote their name without `seneed:`, and "completed" when only one part of a
   large review was merged.

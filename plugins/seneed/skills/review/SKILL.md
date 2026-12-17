@@ -1,7 +1,7 @@
 ---
 name: review
 description: Review code with Seneed DevKit against the project's approved standards (read-only). Finds the open pull request or branch and its target by itself; also uncommitted changes (local), any branch (branch feature/login against develop), two branches, tags or commits (compare v1.0 v1.1), pull and merge requests by number or link, one commit, the last commits, features, files, folders or the whole project, with optional filters style, architecture, business, security, performance, api, tests, accessibility, translations. Use when the user asks to review changes, a PR or a branch with Seneed.
-argument-hint: "[auto | local | branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters] [--deep]"
+argument-hint: "[auto | local | branch <name> [against <base>] | compare <a> <b> | pr <n or link> | commit <id> | last <n> | since <tag> | staged | feature <name> | file <path> | dir <path> | all] [filters] [--deep | --fast]"
 allowed-tools: Read, Write, Grep, Glob, Bash(node:*), Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git merge-base:*)
 ---
 
@@ -31,6 +31,8 @@ branches, or post anything to GitHub.
    | "review the last commit", "commit a1b2c3" | `last 1`, `commit a1b2c3` |
    | "everything since the last release" | `since <tag>` (find it with `git log --tags`) |
    | "deep review", "use the full team" | add `--deep`. It uses several times more tokens: never add it yourself |
+   | "a fast review", "use fewer tokens" | add `--fast`: no extra reviewer for risky concurrency or security code. Never add it yourself |
+   | "compare this with the earlier review" of the same change | add `--no-earlier`: findings of the branches below are not carried over |
 
    Never ask for branch names, and never take the branch that is checked out as the target: a developer on
    `main` can want the pull request from `feature/login` into `dev`. Seneed finds the branches without

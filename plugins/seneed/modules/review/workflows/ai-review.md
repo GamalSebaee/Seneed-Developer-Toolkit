@@ -21,8 +21,8 @@ Keep your own context small: the program already prepared everything. Do not rea
 changed code yourself.
 
 1. **Say what it costs.** Tell the developer in one line how many reviewers start (the entries of
-   `ai_review.agents_planned` that have a `brief`) and that they read at least about `ai_review.estimated_tokens` tokens.
-   Do not wait for an answer.
+   `ai_review.agents_planned` that have a `brief`) and that they use `ai_review.estimated_cost`, an estimate. When one of
+   them has a `specialist`, say why, from its `reason`. Do not wait for an answer.
 
 2. **Launch those reviewers**, one Agent call each, in parallel when there are several. Use the `agent` value as the
    subagent type and this prompt, with the absolute path of its `brief`:
@@ -45,6 +45,9 @@ changed code yourself.
    $SENEED findings merge --report <review_id> --input <file1> --input <file2> ... --json
    ```
 
+   When the results of the Agent calls say how many tokens they used, add `--tokens <the sum of all of them>`: the next estimates
+   then come from real reviews. Leave it out when one of them does not say it. Never estimate it.
+
 5. **Second check**, only when `merge.second_check` is not null. Launch `seneed:findings-validator` once with: "Check the
    findings in `<absolute path of merge.second_check.task>`. Return ONLY the JSON object." (If the type does not exist, do as
    in step 2.) Save its answer to `.seneed/cache/reviews/<review_id>/second-check-answer.json` and apply it:
@@ -53,12 +56,17 @@ changed code yourself.
    $SENEED findings verify --report <review_id> --input <that file> --json
    ```
 
-   The ids can change here. Use the ones of this last answer.
+   Add `--tokens <number>` here too, with only the tokens of this agent.
+
+   The ids can change here. Use the ones of this last answer. If it is refused because a reason is missing, ask the same agent for it: never write
+   one yourself.
 
 6. **Present the result** (keep it short; the full report is on disk):
    - recommendation and status in one line,
    - the confirmed defects introduced by the change (id, severity, `file:line`, title, one-line fix),
    - when there are `team_rules`: every rule with its result, in a small table,
+   - when there are `earlier_findings`: how many findings of earlier reviews are fixed, still there and not sure,
+   - changed code files in `ai_review.coverage` that a reviewer did not show it checked,
    - counts of potential risks, clarification requests and pre-existing issues,
    - skipped checks and limitations that matter (never call a review clean when checks were skipped),
    - the path of the report for the human reviewer (`reports.human`), first, and of the full one.

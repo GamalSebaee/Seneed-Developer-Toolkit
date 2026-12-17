@@ -20,6 +20,26 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/flutter-reviewer.md
+  - agents/flutter-concurrency-reviewer.md
+review_specialists:
+  - id: concurrency
+    agent: agents/flutter-concurrency-reviewer.md
+    filter: performance
+    focus: [concurrency, resource_management, performance, error_handling, tests, documentation]
+    # Only strong signs: Future, Stream and StreamSubscription are in almost every feature.
+    changed_code:
+      - '\bStreamController\b|\bCompleter\s*[<(]'
+      - '\bIsolate\.(spawn|run)\w*|\b(Receive|Send)Port\b'
+      - '(?<![.\w])(Mutex|Semaphore|Lock)\s*\(\s*\)'
+  - id: security
+    agent: seneed:security-reviewer
+    filter: security
+    focus: [security]
+    changed_code:
+      - '\bbadCertificateCallback\b|\bSecurityContext\b'
+      - '\bFlutterSecureStorage\b|\bLocalAuthentication\b'
+      - '(?<![.\w])(AES|RSA|Encrypter|Hmac)\s*\(|\b(md5|sha1)\.convert\b'
+      - '\baddJavaScriptChannel\b|\bJavascriptChannel\b|\baddJavaScriptHandler\b'
 generated_files:
   - "**/*.g.dart"
   - "**/*.freezed.dart"

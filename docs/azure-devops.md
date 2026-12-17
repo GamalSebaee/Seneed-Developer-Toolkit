@@ -12,7 +12,7 @@ A link to the pull request works too. Seneed sees from the address of `origin` t
 
 | | Without the Azure CLI | With the Azure CLI |
 |---|---|---|
-| `review pr 242` | ✅ The exact commits of both sides. The name of the target branch is a guess | ✅ Also the title, branch names and link |
+| `review pr 242` | ✅ The exact commits of both sides. The target's name is the branch that points to the compared commit, or unknown | ✅ Also the title, branch names and link |
 | `review pr 242` with merge conflicts | ❌ Name the branches: `review branch feature/login against develop` | ✅ |
 | `review` finds your open pull request by itself | ❌ It compares your branch with the closest base branch | ✅ |
 

@@ -2,6 +2,7 @@
 // solve it, what to discuss, and what to do next. The full report (report.mjs) keeps every technical detail.
 import { SETUP_STEPS } from './setup-note.mjs';
 import { teamRuleResults } from './team-rules.mjs';
+import { coverageGaps } from './coverage.mjs';
 import path from 'node:path';
 
 const MAX_ITEMS = 30;
@@ -180,7 +181,24 @@ export function renderHumanReport(r, { fullReport, benignSkip }) {
     });
   }
 
-  // 5. What was there before is not the author's fault
+  // 5. What reviews of the branches below this one found
+  const before = r.earlier_findings ?? [];
+  if (before.length) {
+    const state = { open: '🟡 Still there', unclear: '❔ Not sure', fixed: '✅ Fixed' };
+    const count = (s) => before.filter((e) => e.state === s).length;
+    // A problem in a file that this change does not touch is only counted.
+    const shown = before.filter((e) => e.touched || e.state === 'fixed').sort((a, b) => Object.keys(state).indexOf(a.state) - Object.keys(state).indexOf(b.state));
+    const rest = before.length - shown.length;
+    out.push('## From earlier reviews', '', `This change builds on work that was reviewed before. Of ${plural(before.length, 'finding')} there: ${count('fixed')} fixed, ${count('open')} still there, ${count('unclear')} not sure. They are not counted above.`, '');
+    if (shown.length) {
+      out.push('| Now | Finding | Where | Why |', '|---|---|---|---|');
+      for (const e of shown.slice(0, MAX_ITEMS)) out.push(`| ${state[e.state]} | ${cell(e.title)} | ${cell(shortPlace(e))} | ${cell(e.note ?? (e.state === 'open' ? 'The code is the same' : ''))} |`);
+      out.push('');
+    }
+    if (rest || shown.length > MAX_ITEMS) out.push(`${plural(rest + Math.max(0, shown.length - MAX_ITEMS), 'more finding')}${rest ? ', mostly in files that this change does not touch,' : ''} in the [full report](${fullReport}).`, '');
+  }
+
+  // 6. What was there before is not the author's fault
   if (older.length) {
     out.push('## Older problems, not from this change', '', 'These were in the code before. They do not block this change.', '');
     for (const f of older.slice(0, 10)) out.push(`- ${text(f.title)} (${place(f)})`);
@@ -188,7 +206,7 @@ export function renderHumanReport(r, { fullReport, benignSkip }) {
     out.push('');
   }
 
-  // 6. Next steps
+  // 7. Next steps
   const ai = r.ai_review?.status;
   const steps = [];
   if (must.length) steps.push(`**Fix ${numbers(must)}**${merge ? ' before merging' : ' first'}.`);
@@ -203,11 +221,12 @@ export function renderHumanReport(r, { fullReport, benignSkip }) {
   if (setup) steps.push(`**Once for this project, so that more is checked next time:** ${setup}`);
   if (steps.length) out.push('## ✅ Final recommendation', '', ...steps.map((s, i) => `${i + 1}. ${s}`), '');
 
-  // 7. Never look more complete than it is
+  // 8. Never look more complete than it is
   const gaps = [];
   if (ai === 'pending') gaps.push('The AI review has not finished: only the fixed checks ran.');
   if (ai === 'not_requested') gaps.push('The AI review was not requested: only the fixed checks ran.');
   if (ai === 'failed' || ai === 'partially_completed') gaps.push('Parts of the AI review did not finish. The full report names them.');
+  for (const g of coverageGaps(r)) gaps.push(text(g));
   for (const c of r.skipped_checks ?? []) if (c.status === 'error' || !benignSkip.test(c.reason ?? '')) gaps.push(`${text(c.name ?? c.id)}: ${text(c.reason)}`);
   if (r.summary.below_threshold) gaps.push(`${plural(r.summary.below_threshold, 'finding')} below the minimum severity ${r.summary.below_threshold === 1 ? 'is' : 'are'} not listed.`);
   for (const l of r.limitations ?? []) gaps.push(text(l));

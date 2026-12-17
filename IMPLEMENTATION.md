@@ -44,8 +44,11 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Static tools: dart format (check), dart analyze, ktlint, SwiftLint; missing tools reported as skipped
 - Reports: JSON (schema-validated) and Markdown; introduced vs pre-existing; standards changes;
   executed and skipped checks; limitations; execution steps
-- AI orchestration: deterministic agent selection, context bundle, 8 shared + 3 platform
-  agents, findings validator agent, deterministic merge validation
+- AI orchestration: deterministic agent selection, context bundle, shared and platform
+  agents, specialists for risky concurrency (iOS, Android, Flutter) and security code, findings validator agent,
+  deterministic merge validation
+- Findings of earlier reviews followed across stacked branches, coverage list checked against the source, token estimates
+  learned from measured reviews
 - GitHub Actions templates, CI, release workflow, issue and PR templates
 - Documentation module: facts from the index and adapters (`documentationFacts`), document
   specs, marker-based merge with hand-edit detection, AI plans and validated `docs-apply`
@@ -62,7 +65,7 @@ _Last updated: 2026-12-16 · toolkit 0.2.0_
 - Adoption: review baseline, SARIF and annotation exports, pre-commit hook, reusable GitHub Action
 - Missing tests, upgrade plans (`upgrades.yaml` per technology, official sources) and release checks
 - Node.js backend pack, app against backend, GraphQL checks, design comparison
-- Tests: 187 automated tests (unit 36, integration 141, regression 10), a deterministic review
+- Tests: 200 automated tests (unit 40, integration 150, regression 10), a deterministic review
   evaluation and an API change evaluation
 
 ## Pending tasks
@@ -112,6 +115,13 @@ See [docs/engineering-packs.md](docs/engineering-packs.md#current-support) and
 - Basic mode (AI only, without Node.js) has not been run with any live AI agent yet; measure it with
   `tests/evaluation/run-basic-eval.mjs`.
 - The one-reviewer default has not been compared with `--deep` on real pull requests: neither the tokens saved nor the findings missed.
+- The specialists, the doubts, the coverage list and the range of tokens have not been measured on real pull requests yet. Until a
+  project has three measured reviews, the upper end of the range is a guess (`MOST` in `modules/review/material.mjs`).
+  `tests/evaluation/score-review.mjs` is made for this.
+- The signs that start a specialist were counted on packages of the Flutter cache (Swift, Kotlin, Java and Dart), not on apps. The signs
+  for Node.js were not counted on real code.
+- Earlier findings are read from the reports in the project folder. They are missing on another computer, and after a squash merge
+  of the branch below.
 - AI review quality (recall, precision, review time saved) is **unmeasured**. The 50% manual
   review reduction target has not been evaluated.
 - The plugin has passed `claude plugin validate`, and the engine behind every skill command has

@@ -21,7 +21,7 @@ import {
   runGit,
 } from './git.mjs';
 import { fetchPullRequest, ensureCommits } from './github.mjs';
-import { AZURE_HINT, azureCommitsByRef, azureMergeRef, fetchAzurePullRequest, isAzure } from './azure.mjs';
+import { AZURE_HINT, azureCommitsByRef, branchAt, azureMergeRef, fetchAzurePullRequest, isAzure } from './azure.mjs';
 import { closestBase, isBaseBranch } from './detect.mjs';
 import { toPosix } from '../utilities/paths.mjs';
 
@@ -208,9 +208,10 @@ function azurePullRequestByRef(projectRoot, g, scope, remote, reason) {
   if (!pr) {
     throw new ScopeError(`Pull request ${scope.number} could not be read (${reason}), and its commits could not be fetched from ${remote}. It may have conflicts, or you may not have access. Name the branches: review branch <source> against <target>. ${AZURE_HINT}`);
   }
-  const base = scope.base ?? closestBase(g.gitRoot, pr.base_sha, { remote, configured: scope.default_base })?.name ?? 'its target branch';
+  const target = scope.base ?? branchAt(g.gitRoot, pr.base_sha, remote, (name) => isBaseBranch(name, scope.default_base));
+  const base = target ?? 'unknown target';
   const cs = revisionChanges(projectRoot, g, scope.base ? resolveRef(g, scope.base, remote, 'Base branch') : pr.base_sha, pr.head_sha);
-  cs.limitations.push(`The title and the branch names of the pull request could not be read (${reason}). Its commits are exact.${scope.base ? '' : ` The name of the target, ${base}, is a guess.`} ${AZURE_HINT}`);
+  cs.limitations.push(`The title and the branch names of the pull request could not be read (${reason}). Its commits are exact.${scope.base ? '' : target ? ` The target is ${base}: that branch points to the compared commit.` : ' The name of the target is unknown: no single branch points to the compared commit.'} ${AZURE_HINT}`);
   return { ...cs, scope: 'pull_request', details: { pr: { number: scope.number, title: null, url: null, base_ref: base, head_ref: azureMergeRef(scope.number) }, fetched: [azureMergeRef(scope.number)] } };
 }
 

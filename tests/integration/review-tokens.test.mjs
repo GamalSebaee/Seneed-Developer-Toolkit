@@ -192,3 +192,101 @@ test('a large change is split by size, and every part must be merged', async () 
     cleanup(dir);
   }
 });
+
+const FEED = `import Foundation
+
+final class Feed: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func events() -> AsyncStream<Int> { AsyncStream { $0.yield(self.count) } }
+    func add() { lock.lock(); let now = count; lock.unlock(); lock.lock(); count = now + 1; lock.unlock() }
+}
+`;
+
+test('risky concurrency code gets one more reviewer that reads only those files; a UI change does not', () => {
+  const dir = tempProject(IOS);
+  try {
+    const view = 'Store/Features/Products/Badge.swift';
+    git(dir, 'checkout', '-q', '-b', 'feature/feed');
+    write(dir, view, 'import SwiftUI\n// AsyncStream and NSLock are only named here\nstruct Badge: View {\n    var body: some View { Text("NSLock") }\n}\n');
+    write(dir, 'StoreTests/MockTests.swift', 'final class Mock: @unchecked Sendable {}\n');
+    commitAll(dir);
+    const plan = (...args) => reviewers(cli(dir, ['review', 'branch', 'develop', ...args]));
+    assert.deepEqual(plan().map((a) => a.agent), ['seneed:code-reviewer'], 'comments, texts and test doubles do not count');
+
+    write(dir, 'Store/Feed.swift', FEED);
+    write(dir, 'StoreTests/FeedTests.swift', 'func testAdd() async { for await _ in Feed().events() {} }\n');
+    commitAll(dir);
+    const r = cli(dir, ['review', 'branch', 'develop', '--rules', 'none']);
+    const [all, risky] = reviewers(r);
+    assert.deepEqual([all.agent, risky.agent, risky.specialist, risky.file_count], ['seneed:code-reviewer', 'seneed:ios-concurrency-reviewer', 'concurrency', 2]);
+    const code = read(dir, risky.diff);
+    assert.ok(code.includes('Feed.swift') && code.includes('FeedTests.swift') && !code.includes('Badge.swift') && !code.includes('MockTests'));
+    assert.match(read(dir, risky.brief), /Then read each of your files completely, once/);
+    assert.ok(risky.estimated_tokens < all.estimated_tokens);
+    assert.match(r.json.ai_review.estimated_cost, /^about \d+–\d+k tokens$/);
+
+    assert.deepEqual(plan('--fast').map((a) => a.agent), ['seneed:code-reviewer']);
+    assert.match(latestReview(dir).ai_review.notes.join('\n'), /--fast: the concurrency reviewer was left out, although 1 changed file/);
+    assert.ok(!plan('--deep').some((a) => a.specialist), '--deep stays as it was');
+    assert.deepEqual(plan('security').map((a) => a.agent), ['seneed:security-reviewer']);
+    assert.equal(cli(dir, ['review', 'branch', 'develop', '--deep', '--fast']).code, 1);
+
+    // Two different problems in the same lines are both kept, and the second check compares them.
+    const id = r.json.review_id;
+    const at = (title, over) => finding({ file: 'Store/Feed.swift', line: 7, evidence: 'func add() { lock.lock(); let now = count;', category: 'concurrency', severity: 'medium', title, ...over });
+    merge(dir, id, 'a', { agent: 'code-reviewer', status: 'completed', findings: [at('The counter needs a test')] });
+    const m = merge(dir, id, 'b', { agent: 'ios-concurrency-reviewer', status: 'completed', findings: [at('Two callers can lose an update'), at('The lock is taken twice for one change')] });
+    assert.deepEqual([m.json.merge.accepted, m.json.merge.duplicates, m.json.merge.second_check.count, m.json.ai_review.status], [2, 0, 3, 'completed']);
+
+    // Removing a lock is as risky as adding one.
+    write(dir, 'Store/Feed.swift', FEED.replace('    private let lock = NSLock()\n', ''));
+    assert.ok(reviewers(cli(dir, ['review', 'local'])).some((a) => a.specialist));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('doubts: every one gets a second check with a reason, and only the 8 most important stay', () => {
+  const dir = tempProject(IOS);
+  try {
+    git(dir, 'checkout', '-q', '-b', 'feature/doubts');
+    const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet'];
+    write(dir, 'Store/Doubts.swift', words.map((w) => `func ${w}() { run("${w}") }`).join('\n\n\n\n') + '\n');
+    commitAll(dir);
+    const id = cli(dir, ['review', 'branch', 'develop']).json.review_id;
+    const doubt = (w, i) => finding({ kind: 'risk', confidence: 'low', severity: i === 9 ? 'medium' : 'low', category: 'performance', title: `${w} may be slow`, file: 'Store/Doubts.swift', line: i * 4 + 1, evidence: `func ${w}() { run("${w}") }` });
+    const m = merge(dir, id, 'code-reviewer', { agent: 'code-reviewer', status: 'completed', findings: words.map(doubt) });
+    assert.equal(m.json.merge.second_check.count, 8, 'also the low ones');
+    assert.deepEqual(m.json.merge.doubts_left_out.map((x) => x.title), ['hotel may be slow', 'india may be slow'], 'the medium one stays');
+    assert.match(latestReview(dir).ai_review.notes.join('\n'), /Only the 8 most important doubts were kept\. Left out, not proven: hotel may be slow \(Store\/Doubts\.swift:29\)/);
+    assert.match(read(dir, m.json.merge.second_check.task), /\*\*Doubt:\*\* the reviewer could not prove this/);
+
+    const ids = latestReview(dir).findings.filter((f) => f.source === 'ai').map((f) => f.id);
+    assert.equal(merge(dir, id, 'no', { checks: [{ id: ids[0], verdict: 'keep' }] }, 'verify').code, 1, 'a doubt needs a reason');
+    const v = merge(dir, id, 'yes', { checks: ids.map((x, i) => (i ? { id: x, verdict: 'remove', reason: 'It runs once.' } : { id: x, verdict: 'change', confidence: 'high', kind: 'defect', reason: 'It is called for each row.' })) }, 'verify');
+    assert.equal(v.code, 0, v.stdout);
+    const left = latestReview(dir).findings.filter((f) => f.source === 'ai');
+    assert.deepEqual(left.map((f) => [f.title, f.kind, f.confidence]), [['juliet may be slow', 'defect', 'high']]);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('an outside tool that did not run does not make a review incomplete, but the report still names it', () => {
+  const dir = tempProject(IOS);
+  try {
+    git(dir, 'checkout', '-q', '-b', 'feature/small');
+    write(dir, 'Store/Small.swift', 'struct Small {}\n');
+    commitAll(dir);
+    const r = cli(dir, ['review', 'branch', 'develop', '--deterministic-only']).json;
+    assert.equal(r.status, 'completed', JSON.stringify(r.skipped_checks));
+    assert.match(read(dir, r.reports.human), /Static analysis tools: Not run for branch reviews/);
+    write(dir, 'Store/Small.swift', 'struct Small { let a = 1 }\n');
+    const local = cli(dir, ['review', 'local', '--deterministic-only'], { env: { PATH: path.dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0]) } }).json;
+    assert.equal(local.status, 'completed', JSON.stringify(local.skipped_checks));
+    assert.match(read(dir, local.reports.human), /SwiftLint: swiftlint is not installed/);
+  } finally {
+    cleanup(dir);
+  }
+});

@@ -24,9 +24,15 @@ file with the changed code. Do not open `context.json`: the task has what you ne
    - **API:** field names that do not match, values that can be missing, errors and timeouts without handling, changed
      requests that break released apps.
    - **Business:** only against the approved knowledge named in the task.
-   - **Tests:** important new behaviour or a fixed bug without a test. One finding for the whole change is enough.
+   - **Tests:** important new behaviour or a fixed bug without a test: one finding for each behaviour. Tests that can hang or wait
+     without a time limit, depend on timing (`sleep`, the real clock, the order of tasks), or pass without checking what their
+     name says.
+   - **Comments and documents** in the change that promise more than the code does: limits, order, delivery, thread safety,
+     cleanup, supported cases.
    - **The platform checklist** in the task.
-3. Before you report a finding, try to prove it wrong. Open a whole file or search for callers only for that. Report one
+3. Before you report a finding, look for what would prove it wrong, such as a guard or a caller. Open a whole file or search for
+   callers only for that. Drop it only when the code shows that it is wrong. When you cannot tell, report it as a doubt: a
+   `risk` with confidence `low`. A test that expects a behaviour does not prove that the behaviour is right. Report one
    problem once, in the category that fits best.
 
 **Keep it small:** read several files in one step when you need them, and never read a file twice.
@@ -79,8 +85,9 @@ Return ONLY one JSON object (no prose before or after) matching
   you would choose and why; never present it as an approved rule.
 - Do not repeat findings listed in your task under "Already reported".
 - Leave out `expected` and `actual` when they only repeat the description.
-- Prefer few, high-value findings over many speculative ones. No style nitpicks: deterministic
-  rules cover naming and formatting.
+- Do not leave out a plausible problem because you cannot prove it. Report it as a `risk` with confidence `low`, and say in
+  `description` what would prove it: a second check looks at each of these doubts. At most 8, the most important first.
+- No style nitpicks: deterministic rules cover naming and formatting.
 
 ## Rules that always apply
 

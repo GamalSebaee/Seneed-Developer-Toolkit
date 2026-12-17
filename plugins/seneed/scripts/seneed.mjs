@@ -282,7 +282,8 @@ function reviewSummary(report, contextBundle) {
     ...(report.team_rules ? { team_rules: { ...report.team_rules, rules: teamRuleResults(report).map((x) => ({ id: x.rule.id, title: x.rule.title, importance: x.rule.importance, result: x.state, problems: x.findings.map((f) => f.id), note: x.note })) } } : {}),
     skipped_checks: report.skipped_checks.filter((c) => !/disabled|No approved standard/i.test(c.reason ?? '')),
     limitations: report.limitations,
-    ai_review: { ...report.ai_review, agents_planned: report.ai_review.agents_planned.map(({ files, ...a }) => ({ ...a, file_count: files?.length ?? 0 })) },
+    ...(report.earlier_findings?.length ? { earlier_findings: Object.fromEntries(['open', 'fixed', 'unclear'].map((s) => [s, report.earlier_findings.filter((e) => e.state === s).length])) } : {}),
+    ai_review: { ...report.ai_review, agents_planned: report.ai_review.agents_planned.map(({ files, cover, earlier, ...a }) => ({ ...a, file_count: files?.length ?? 0 })) },
     context_bundle: contextBundle,
     reports: reportPaths(report.review_id),
   };
@@ -295,7 +296,8 @@ function reviewText(s) {
   lines.push(`Files reviewed ${s.summary.files_reviewed}/${s.summary.files_in_scope} | critical ${s.summary.critical} high ${s.summary.high} medium ${s.summary.medium} low ${s.summary.low} info ${s.summary.info} | introduced ${s.summary.introduced}, pre-existing ${s.summary.pre_existing}${s.summary.baselined ? `, known ${s.summary.baselined}` : ''}`);
   for (const f of s.findings) lines.push(`  ${f.id} ${f.severity.toUpperCase().padEnd(8)} ${f.location ?? '(project)'}  ${f.title}${f.introduced === false ? '  [pre-existing]' : ''}`);
   if (s.more_findings) lines.push(`  ... ${s.more_findings} more in the report`);
-  if (s.ai_review.status === 'pending') lines.push(`AI review: ${s.ai_review.agents_planned.filter((a) => a.brief).length} reviewer(s), at least about ${s.ai_review.estimated_tokens.toLocaleString('en-US')} tokens to read`);
+  if (s.ai_review.status === 'pending') lines.push(`AI review: ${s.ai_review.agents_planned.filter((a) => a.brief).length} reviewer(s), ${s.ai_review.estimated_cost}`);
+  if (s.earlier_findings) lines.push(`  earlier reviews below this change: ${s.earlier_findings.fixed} fixed, ${s.earlier_findings.open} still there, ${s.earlier_findings.unclear} not sure`);
   for (const r of s.team_rules?.rules ?? []) lines.push(`  rule ${r.id} ${r.result.replace(/_/g, ' ')}${r.problems.length ? ` (${r.problems.join(', ')})` : ''}: ${r.title}`);
   for (const c of s.skipped_checks) lines.push(`  skipped: ${c.id}: ${c.reason}`);
   for (const l of s.limitations) lines.push(`  note: ${l}`);
@@ -334,13 +336,16 @@ async function main() {
 
   if (command === 'findings') {
     const [sub, ...args] = rest;
-    if (!['merge', 'verify'].includes(sub)) fail('Usage: seneed findings merge|verify --report <review-id|latest|path> --input <file> [--input <file>...]', 1);
+    if (!['merge', 'verify'].includes(sub)) fail('Usage: seneed findings merge|verify --report <review-id|latest|path> --input <file> [--input <file>...] [--tokens <number>]', 1);
     let reportArg = 'latest';
+    let tokens = null;
     const inputs = [];
     for (let i = 0; i < args.length; i++) {
       if (args[i] === '--report') reportArg = args[++i];
       else if (args[i] === '--input') inputs.push(args[++i]);
+      else if (args[i] === '--tokens') tokens = Number(String(args[++i] ?? '').replace(/[,_]/g, '') || NaN);
     }
+    if (tokens !== null && !(Number.isSafeInteger(tokens) && tokens > 0)) fail('--tokens needs the number of tokens that the reviewers used, such as 125000. Leave it out when your tool does not say it.', 1);
     if (!inputs.length) fail('Give at least one --input file with agent findings.', 1);
     const found = reportArg.endsWith('.json') ? null : findReview(projectRoot, reportArg);
     const reportFile = found ? path.join(projectRoot, reportPaths(found).json) : path.resolve(projectRoot, reportArg);
@@ -360,7 +365,7 @@ async function main() {
       const { applySecondCheck } = await import('../modules/review/verify.mjs');
       let res;
       try {
-        res = applySecondCheck({ projectRoot, reportFile, checks: payloads.flatMap((p) => p?.checks ?? p), readerOf: (r) => readers(projectRoot, r).read });
+        res = applySecondCheck({ projectRoot, reportFile, checks: payloads.flatMap((p) => p?.checks ?? p), readerOf: (r) => readers(projectRoot, r).read, tokens });
       } catch (e) {
         fail(e.message, 1);
       }
@@ -369,7 +374,7 @@ async function main() {
       return 0;
     }
     const reg = await registryFor(projectRoot);
-    const { report, summary } = mergeFindings({ projectRoot, registry: reg, reportFile, inputs: payloads });
+    const { report, summary } = mergeFindings({ projectRoot, registry: reg, reportFile, inputs: payloads, tokens });
     const s = reviewSummary(report, null);
     print({ ...s, merge: summary }, `${reviewText(s)}\nMerged: ${summary.accepted} accepted, ${summary.duplicates} duplicates, ${summary.rejected.length} rejected.${summary.second_check ? ` ${summary.second_check.count} need a second check: ${summary.second_check.task}` : ''}`);
     return 0;

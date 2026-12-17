@@ -69,6 +69,19 @@ export function newReviewId(projectRoot, folder) {
   return id;
 }
 
+const byTime = (a, b) => a.at - b.at || a.id.localeCompare(b.id);
+const reviewsIn = (dir, prefix) =>
+  jsonFiles(dir)
+    .filter((f) => f !== 'latest.json' && ID.test(prefix + f.slice(0, -5)))
+    .map((f) => ({ id: prefix + f.slice(0, -5), at: fs.statSync(path.join(dir, f)).mtimeMs }));
+
+/** Every saved review, [{ id, at }], the newest last. */
+export function allReviews(projectRoot) {
+  const root = path.join(projectRoot, REPORT_DIR);
+  const folders = fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()) : [];
+  return [...reviewsIn(root, ''), ...folders.flatMap((d) => reviewsIn(path.join(root, d.name), `${d.name}.`))].sort(byTime);
+}
+
 /**
  * The id that a person means: an id, its path (pr-42/REV-20261216), a folder (pr-42: its newest review), or
  * "latest": the last review that was written. Null when there is none.
@@ -81,15 +94,7 @@ export function findReview(projectRoot, name = 'latest') {
     if (fs.existsSync(path.join(projectRoot, reportPaths(id).json))) return id;
     if (id.includes('.')) return null;
   }
-  const all = [];
-  const add = (dir, prefix) => {
-    for (const f of jsonFiles(dir)) if (f !== 'latest.json' && ID.test(prefix + f.slice(0, -5))) all.push({ id: prefix + f.slice(0, -5), at: fs.statSync(path.join(dir, f)).mtimeMs });
-  };
-  if (id === 'latest') {
-    add(root, '');
-    for (const d of fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }) : []) if (d.isDirectory()) add(path.join(root, d.name), `${d.name}.`);
-  } else add(path.join(root, id), `${id}.`);
-  return all.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).at(-1)?.id ?? null;
+  return (id === 'latest' ? allReviews(projectRoot) : reviewsIn(path.join(root, id), `${id}.`).sort(byTime)).at(-1)?.id ?? null;
 }
 
 /** Earlier versions also wrote copies of the last review as latest.*. Removes them when the review itself is there. */

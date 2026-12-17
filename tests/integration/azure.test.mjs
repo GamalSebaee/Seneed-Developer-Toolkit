@@ -87,6 +87,16 @@ test('without az: the exact commits come from the test merge, and a clear messag
     assert.deepEqual([report.revisions.base, report.revisions.head], [p.base, p.head]);
     assert.equal(report.scope_details.pr.base_ref, 'develop');
     assert.match(report.limitations.join('\n'), /the Azure CLI is not installed\)\. Its commits are exact/);
+    assert.match(report.limitations.join('\n'), /The target is develop: that branch points to the compared commit/);
+
+    // The name comes from the compared commit, not from the closest branch.
+    git(p.dir, 'push', '-q', '-f', 'origin', `${p.base}:refs/heads/release/9.0`, `${p.head}:refs/heads/develop`);
+    assert.equal((await review(copy, 'pr 242', none)).report.scope_details.pr.base_ref, 'release/9.0');
+    git(p.dir, 'push', '-q', 'origin', `${p.base}:refs/heads/stage`);
+    const two = (await review(copy, 'pr 242', none)).report;
+    assert.equal(two.scope_details.pr.base_ref, 'unknown target', 'two branches point to it');
+    assert.match(two.limitations.join('\n'), /The name of the target is unknown/);
+    assert.deepEqual(changed(two), ['Store/Login.swift'], 'the commits stay exact');
     assert.equal(git(copy, 'status', '--porcelain'), '');
     assert.equal(git(copy, 'branch', '--show-current').trim(), 'develop');
     await assert.rejects(review(copy, 'pr 99', none), /may have conflicts.*review branch <source> against <target>/s);

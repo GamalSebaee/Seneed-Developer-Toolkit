@@ -22,6 +22,21 @@ fields the app actually reads and sends. It reports correctly classified, miscla
 unexpected changes and fails on any of them. CI runs it on every change. Like the review cases, these
 are synthetic: they pin the classification rules, they do not measure real-world accuracy.
 
+## Scoring an AI review of a real change (manual, local)
+
+Shows what a new version of Seneed finds, misses and adds on a change whose problems you already know:
+
+1. `node tests/evaluation/score-review.mjs init <report.json> --name pr-242` makes the list of known findings from a saved review, in
+   `results/known/`. Git ignores that folder, and the script refuses to write where git does not.
+2. Set `mark` of each finding: `real`, `not_important` or `wrong`. Add real problems that the review missed.
+3. Review the same commits again with `--no-earlier`, so that no known problem is left out as already reported. Score the new report:
+   `node tests/evaluation/score-review.mjs <new report.json> --known pr-242 --tokens 130000 --minutes 9`
+   Without `--tokens` it uses the number in the report, if the AI tool gave one.
+4. Decide the unclear matches with `--same K2=FIND-004` or `--different K2=FIND-004`. The list remembers it.
+
+Findings match by file, place (10 lines) and words. Only `real` ones count for the result. Look at the matches before you quote a
+number, and run a review more than once: results vary. Keep one change aside that you never use to improve the instructions.
+
 ## AI-assisted and end-to-end evaluation (manual protocol)
 
 The goal of reducing manual review effort by about 50% can only be measured on real work:

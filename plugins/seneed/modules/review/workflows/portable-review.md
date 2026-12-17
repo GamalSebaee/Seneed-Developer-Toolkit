@@ -20,8 +20,9 @@ same deterministic validation, whatever tool you are.
 ## Steps
 
 1. **Say what it costs.** `ai_review.agents_planned` lists the planned roles: the entries that have a `brief`. Tell the user in
-   one line how many there are and that they read at least about `ai_review.estimated_tokens` tokens. Usually there is one
-   role, `code-reviewer`. Do not wait for an answer.
+   one line how many there are and that they use `ai_review.estimated_cost`, an estimate. Usually there is one role,
+   `code-reviewer`. Risky code, such as locks, streams or encryption, adds one with a `specialist`: say why, from its `reason`. Do not
+   wait for an answer.
 
 2. **Run each planned role.** For each entry with a `brief`:
    - get its instructions with `seneed_instructions`. The `name` is the `agent` value without `seneed:`, or the
@@ -36,7 +37,7 @@ same deterministic validation, whatever tool you are.
 
 3. **Submit** all results in one call: `seneed_review_submit` with `review_id` and `results` (the array of JSON objects). Seneed
    validates paths, line ranges, evidence, rules, references, duplicates and severity, merges what passes, and updates the
-   report.
+   report. Only when your tool shows how many tokens all of these reviews used, add it as `tokens`. Never estimate it.
 
 4. **Second check**, only when the answer has `merge.second_check`. Read its `task` file (the important and uncertain
    findings, with their code) and follow `seneed_instructions` with `name: findings-validator`. Then call
@@ -44,7 +45,8 @@ same deterministic validation, whatever tool you are.
 
 5. **Present the result** briefly: the recommendation and status, the confirmed defects
    introduced by the change (id, severity, `file:line`, title, one-line fix), counts of risks,
-   clarifications and pre-existing issues, every rule in `team_rules` with its result, skipped checks and limitations (never call a review
+   clarifications and pre-existing issues, findings of earlier reviews (`earlier_findings`), changed code files that nobody showed
+   to have checked (`ai_review.coverage`), every rule in `team_rules` with its result, skipped checks and limitations (never call a review
    clean when checks were skipped), and the report for the human reviewer (`reports.human`). Do not paste the whole report.
 
 ## Large reviews

@@ -66,6 +66,24 @@
     "change_summary": { "type": "string", "description": "What the change does, written by the AI review." },
     "affected_features": { "type": "array", "items": { "type": "string" } },
     "findings": { "type": "array", "items": { "$ref": "finding" } },
+    "earlier_findings": {
+      "type": "array",
+      "description": "Findings from reviews of the branches below this one, and if they are still there. Not counted in the summary.",
+      "items": {
+        "type": "object",
+        "required": ["id", "from", "finding", "title", "state"],
+        "properties": {
+          "id": { "type": "string" },
+          "from": { "type": "string", "description": "The id of that review." },
+          "finding": { "type": "string", "description": "The id of the finding in that review." },
+          "title": { "type": "string" },
+          "state": { "type": "string", "enum": ["open", "fixed", "unclear"] },
+          "note": { "type": ["string", "null"] },
+          "touched": { "type": "boolean", "description": "This change also changes the file." },
+          "answered": { "type": "boolean", "description": "A reviewer decided the state, not only the program." }
+        }
+      }
+    },
     "baselined_findings": {
       "type": "array",
       "description": "Known issues hidden by the review baseline, without their evidence.",
@@ -137,6 +155,22 @@
       "properties": {
         "status": { "type": "string", "enum": ["not_requested", "pending", "completed", "partially_completed", "failed", "skipped"] },
         "estimated_tokens": { "type": "integer", "description": "The planned reviewers read at least about this many tokens." },
+        "estimated_cost": { "type": "string", "description": "The same as a range for people, such as \"about 40–100k tokens\"." },
+        "actual_tokens": { "type": ["integer", "null"], "description": "What the AI tool says that the reviewers used. Null when a step did not say it." },
+        "coverage": {
+          "type": "array",
+          "description": "For each reviewer: the changed code files it had to check, and those without a confirmed entry in its coverage list.",
+          "items": {
+            "type": "object",
+            "required": ["reviewer", "files", "missing"],
+            "additionalProperties": false,
+            "properties": {
+              "reviewer": { "type": "string" },
+              "files": { "type": "integer" },
+              "missing": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
         "agents_planned": { "type": "array", "items": { "type": "object" } },
         "agents_completed": { "type": "array", "items": { "type": "string" } },
         "notes": { "type": "array", "items": { "type": "string" } }
@@ -155,7 +189,8 @@
         "status": { "type": "string", "enum": ["passed", "failed", "skipped", "error"] },
         "reason": { "type": ["string", "null"] },
         "findings": { "type": "integer" },
-        "files": { "type": "integer" }
+        "files": { "type": "integer" },
+        "optional": { "type": "boolean", "description": "An outside tool that did not run. The review is complete without it." }
       }
     }
   }

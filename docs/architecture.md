@@ -72,7 +72,7 @@ deterministic phase, and for reviews orchestrates AI agents:
                  resolve scope → trusted config → revisions & changes → features
                  → rules via registry → static tools → dedupe → classify → report
                  → AI plan + a task file and the changed code, prepared once (.seneed/cache/reviews/<id>/)
-           ─► code-reviewer agent (--deep: one specialist per subject; large changes: one per part)
+           ─► code-reviewer agent (risky code: plus a specialist; --deep: one per subject; large changes: one per part)
            ─► seneed.mjs findings merge ...             (deterministic validation + merge)
            ─► findings-validator agent ─► seneed.mjs findings verify ...   (only important or uncertain findings)
            ─► concise summary; full report in .seneed/reports/reviews/
@@ -89,6 +89,9 @@ schemas can therefore be reused from other AI tools or from CI (see `integration
 | Plain JS (ESM) instead of TypeScript | Packs are loaded dynamically from any folder; contributors drop in `.mjs` files without compiling. |
 | Skills are thin; logic lives in the CLI | Arguments, rules and reports are deterministic and unit-testable. |
 | One AI reviewer by default, with the code prepared by the program | Every extra reviewer reads the same code again, so cost grows with the number of reviewers, not with the change. Specialists stay available with `--deep`. |
+| Risky code starts a specialist, chosen by words in the changed lines | Locks, streams and encryption need a slower look at whole files. Only strong signs count, so most reviews keep one reviewer. |
+| Earlier findings are compared by their quoted code | The program can say "still there" or "the code changed". Only a reviewer who saw the fix, or a deleted file, makes it "fixed". |
+| Reviewers name code in each file, and the program looks for the names | A reviewer can say "checked" without looking. A name is a sign, not a proof, so a gap is shown and never blocks. |
 | Pack agents are copied into `agents/` at build time | Claude Code discovers plugin agents in `agents/`, not in nested pack folders. `sync-pack-agents.mjs --check` runs in CI. External packs' agents are used as prompt files for general-purpose agents. |
 | Reviews read revisions with `git show`, never checkout | Never touches the developer's working tree or branch; PR content is never executed. |
 | Standards come from the PR base revision | A PR cannot weaken the rules it is reviewed against. |

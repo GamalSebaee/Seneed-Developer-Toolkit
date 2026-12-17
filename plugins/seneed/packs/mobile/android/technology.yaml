@@ -19,6 +19,27 @@ rules: rules
 defaults: defaults/standards.yaml
 agents:
   - agents/android-reviewer.md
+  - agents/android-concurrency-reviewer.md
+review_specialists:
+  - id: concurrency
+    agent: agents/android-concurrency-reviewer.md
+    filter: performance
+    focus: [concurrency, resource_management, performance, error_handling, tests, documentation]
+    # Only strong signs: StateFlow, launch and withContext are in almost every app file.
+    changed_code:
+      - '\b(callbackFlow|channelFlow)\b|\bsuspend(Cancellable)?Coroutine\b'
+      - '\bMutableSharedFlow\s*[<(]|(?<![.\w])Channel\s*(<[^>\n]*>)?\s*\('
+      - '\bReentrant(ReadWrite)?Lock\b|(?<![.\w])(Mutex|Semaphore)\s*\(|\bsynchronized\s*\(|@Synchronized\b|@Volatile\b|\bCountDownLatch\b'
+      - '\bAtomic(Integer|Long|Boolean|Reference)\b|\bGlobalScope\b|\brunBlocking\b'
+  - id: security
+    agent: seneed:security-reviewer
+    filter: security
+    focus: [security]
+    changed_code:
+      - '\bKeyGenParameterSpec\b|\bKeyStore\.getInstance\b|\bEncryptedSharedPreferences\b'
+      - '\bX509TrustManager\b|\bHostnameVerifier\b|\bonReceivedSslError\b|\bCertificatePinner\b'
+      - '\b(Cipher|MessageDigest|Mac)\.getInstance\b|\bSecretKeySpec\b'
+      - '\baddJavascriptInterface\b|\ballowUniversalAccessFromFileURLs\b|\bsetAllowUniversalAccessFromFileURLs\b|\bBiometricPrompt\b'
 review_skip_files: ["**/gradle/verification-metadata.xml", "**/*.lockfile"]
 generated_files: ["**/build/**", "**/generated/**", "**/*.pb.kt", "**/*.g.kt"]
 tools:

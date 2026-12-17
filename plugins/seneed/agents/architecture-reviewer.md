@@ -70,8 +70,9 @@ Return ONLY one JSON object (no prose before or after) matching
   you would choose and why; never present it as an approved rule.
 - Do not repeat findings listed in your task under "Already reported".
 - Leave out `expected` and `actual` when they only repeat the description.
-- Prefer few, high-value findings over many speculative ones. No style nitpicks: deterministic
-  rules cover naming and formatting.
+- Do not leave out a plausible problem because you cannot prove it. Report it as a `risk` with confidence `low`, and say in
+  `description` what would prove it: a second check looks at each of these doubts. At most 8, the most important first.
+- No style nitpicks: deterministic rules cover naming and formatting.
 
 ## Rules that always apply
 

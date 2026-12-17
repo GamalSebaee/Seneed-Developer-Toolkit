@@ -13,11 +13,13 @@ import { SEVERITY_RANK, severityAtLeast } from '../../core/utilities/toolkit.mjs
 import { finalizeReport, writeReport } from './report.mjs';
 import { sortFindings, numberFindings } from './engine.mjs';
 import { missingReviewers, plannedReviewer } from './agents.mjs';
-import { prepareSecondCheck } from './verify.mjs';
+import { MAX_DOUBTS, limitDoubts, prepareSecondCheck } from './verify.mjs';
 import { recordAnswers, teamRuleOf } from './team-rules.mjs';
+import { locate, norm, overlaps, similarTitle } from './places.mjs';
+import { recordCoverage } from './coverage.mjs';
+import { knownEarlier, recordEarlier } from './earlier.mjs';
+import { recordTokens } from './token-use.mjs';
 import { loadConfig, fsReader } from '../../core/configuration/config.mjs';
-
-const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 export function readers(projectRoot, report) {
   const g = repoRoot(projectRoot);
@@ -37,35 +39,6 @@ export function readers(projectRoot, report) {
   return { read, readBase };
 }
 
-/** Where the quoted code really is: the place nearest to the line the agent gave. Counting lines in a diff goes wrong easily. */
-function locate(lines, evidence, line) {
-  const ev = norm(evidence);
-  const n = evidence.trim().split(/\r?\n/).length;
-  let best = null;
-  for (let i = 0; i + n <= lines.length; i++) {
-    if (best && Math.abs(i + 1 - line) >= Math.abs(best.line - line)) continue;
-    if (norm(lines.slice(i, i + n).join('\n')).includes(ev)) best = { line: i + 1, end_line: i + n };
-  }
-  return best;
-}
-
-/** `gap`: how many lines apart two findings can be and still be at the same place. */
-function overlaps(a, b, gap = 2) {
-  if (a.file !== b.file) return false;
-  if (a.line == null || b.line == null) return a.line == null && b.line == null && a.category === b.category;
-  const a2 = a.end_line ?? a.line;
-  const b2 = b.end_line ?? b.line;
-  return a.line <= b2 + gap && b.line <= a2 + gap;
-}
-
-function similarTitle(a, b) {
-  const wa = new Set(norm(a).toLowerCase().split(' '));
-  const wb = new Set(norm(b).toLowerCase().split(' '));
-  let common = 0;
-  for (const w of wa) if (wb.has(w)) common++;
-  return common / Math.max(wa.size, wb.size) >= 0.6;
-}
-
 /**
  * Validates one agent payload against a report. Returns
  * { accepted: Finding[], rejected: [{ title, reasons }], duplicates: n }.
@@ -76,6 +49,10 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
   let duplicates = 0;
   const { read, readBase } = readers(projectRoot, report);
   const inScope = new Map(report.changes.filter((c) => c.reviewed).map((c) => [c.path, c]));
+  const planned = report.ai_review?.agents_planned ?? [];
+  const nameOf = (name) => plannedReviewer(planned, name)?.agent ?? name;
+  const reviewer = nameOf(payload.agent);
+  const specialists = new Set(planned.filter((a) => a.specialist).map((a) => nameOf(a.result_name)));
   const diffScope = ['local', 'staged', 'branch', 'pull_request', 'compare', 'commit'].includes(report.scope);
 
   for (const raw of payload.findings) {
@@ -149,9 +126,12 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
     }
     for (const ref of f.references ?? []) {
       if (/^(rule:|https?:)/.test(ref)) continue;
-      const p = ref.split('#')[0];
+      // Agents also write "docs/A.md:12" and "docs/A.md (section 5)".
+      const p = ref.split('#')[0].replace(/\s+\(.*\)\s*$/, '').replace(/:\d+(-\d+)?$/, '').trim();
       try {
-        if (!fs.existsSync(path.join(projectRoot, normalizeRelative(p)))) {
+        const file = normalizeRelative(p);
+        // The reviewed version can be on a branch that is not in the folder.
+        if (!fs.existsSync(path.join(projectRoot, file)) && read(file) == null) {
           notes.push(`Referenced document ${p} does not exist.`);
           status = 'unverified';
         }
@@ -174,13 +154,15 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
     }
 
     // A known issue hides an AI finding only when it is clearly the same one: the developer does not see it listed.
-    if ((report.baselined_findings ?? []).some((o) => overlaps(o, f) && similarTitle(o.title, f.title))) {
+    if ((report.baselined_findings ?? []).some((o) => overlaps(o, f) && similarTitle(o.title, f.title)) || knownEarlier(report, f)) {
       duplicates++;
       continue;
     }
     const existing = [...report.findings, ...accepted];
-    // Next to each other is not enough: two different problems of one category can be on neighbouring lines.
-    const dup = existing.find((o) => (overlaps(o, f, 0) && o.category === f.category) || (overlaps(o, f) && similarTitle(o.title, f.title)));
+    // Next to each other is not enough: two different problems of one category can be on neighbouring lines. One reviewer
+    // reports one problem once, and a specialist looks for several in the same lines: there the title decides too.
+    const ownPlace = (o) => accepted.includes(o) || (o.source === 'ai' && (specialists.has(o.agent) || specialists.has(reviewer)));
+    const dup = existing.find((o) => (overlaps(o, f, 0) && o.category === f.category && !ownPlace(o)) || (overlaps(o, f) && similarTitle(o.title, f.title)));
     if (dup) {
       duplicates++;
       if (teamRule && dup.rule_id !== teamRule.id) dup.references = [...new Set([...(dup.references ?? []), `rule:${teamRule.id}`])];
@@ -212,7 +194,7 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
       technology: f.file ? inScope.get(f.file)?.technology ?? null : null,
       feature: f.feature ?? (f.file ? inScope.get(f.file)?.feature ?? null : null),
       source: 'ai',
-      agent: plannedReviewer(report.ai_review?.agents_planned ?? [], payload.agent)?.agent ?? payload.agent,
+      agent: reviewer,
       validation: { status, notes },
     });
   }
@@ -221,9 +203,9 @@ export function validateAgentFindings({ projectRoot, report, payload, registry }
 
 /**
  * Merges AI findings files into a stored report and rewrites JSON + Markdown.
- * inputs: [{ agent, status, notes, findings }]
+ * inputs: [{ agent, status, notes, findings }], tokens: what the AI tool says that these reviewers used, or null.
  */
-export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
+export function mergeFindings({ projectRoot, registry, reportFile, inputs, tokens = null }) {
   const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
   const { config } = loadConfig(fsReader(projectRoot));
   const minSeverity = config.review?.minimum_severity ?? 'low';
@@ -238,6 +220,12 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
     }
     if (payload.status === 'failed') failedAgents++;
     recordAnswers(report, payload.team_rules ?? []);
+    const done = report.ai_review.agents_completed;
+    const planned = plannedReviewer(report.ai_review.agents_planned, payload.agent, done);
+    if (payload.status !== 'failed' && planned) {
+      recordEarlier(report, payload.earlier, planned.entry.earlier);
+      recordCoverage(report, { label: planned.label, cover: planned.entry.cover }, payload.coverage, readers(projectRoot, report).read);
+    }
     if (payload.change_summary?.trim()) report.change_summary ??= redact(payload.change_summary).slice(0, 1000);
     const r = validateAgentFindings({ projectRoot, report, payload, registry });
     const kept = r.accepted.filter((f) => severityAtLeast(f.severity, minSeverity));
@@ -247,11 +235,12 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
     summary.duplicates += r.duplicates;
     summary.rejected.push(...r.rejected.map((x) => ({ agent: payload.agent, ...x })));
     summary.agents.push(payload.agent);
-    const done = report.ai_review.agents_completed;
-    const name = plannedReviewer(report.ai_review.agents_planned, payload.agent, done)?.label ?? payload.agent;
+    const name = planned?.label ?? payload.agent;
     if (!done.includes(name)) done.push(name);
     for (const n of payload.notes ?? []) report.ai_review.notes.push(`${payload.agent}: ${redact(n)}`);
   }
+  summary.doubts_left_out = limitDoubts(report).map((f) => ({ title: f.title, file: f.file, line: f.line }));
+  if (summary.doubts_left_out.length) report.ai_review.notes.push(`Only the ${MAX_DOUBTS} most important doubts were kept. Left out, not proven: ${summary.doubts_left_out.map((f) => `${f.title} (${f.file}${f.line ? `:${f.line}` : ''})`).join('; ')}.`);
   report.summary.below_threshold = (report.summary.below_threshold ?? 0) + summary.below_threshold;
   numberFindings(sortFindings(report.findings));
   const missing = missingReviewers(report.ai_review.agents_planned, report.ai_review.agents_completed);
@@ -260,6 +249,7 @@ export function mergeFindings({ projectRoot, registry, reportFile, inputs }) {
   if (missing.length) report.ai_review.notes.push(`Planned agents with no merged result: ${missing.join(', ')}.`);
   if (summary.rejected.length) report.ai_review.notes.push(`${summary.rejected.length} AI finding(s) rejected by validation.`);
   if (summary.duplicates) report.ai_review.notes.push(`${summary.duplicates} duplicate AI finding(s) removed.`);
+  recordTokens(projectRoot, report, tokens);
   summary.second_check = prepareSecondCheck(projectRoot, report, readers(projectRoot, report).read);
   finalizeReport(report);
   report.execution.warnings.push(...summary.schema_errors);

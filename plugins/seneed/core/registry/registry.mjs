@@ -160,6 +160,21 @@ export class Registry {
       this.errors.push(`${label}/${techId}: technology "${techId}" is already registered by pack ${this.technologies.get(techId).pack}; ignored.`);
       return null;
     }
+    for (const s of desc.review_specialists ?? []) {
+      const shared = s.agent.match(/^seneed:([\w-]+)$/)?.[1];
+      let problem = shared
+        ? fs.existsSync(path.join(PLUGIN_ROOT, 'agents', `${shared}.md`)) ? null : `${s.agent} does not exist`
+        : (desc.agents ?? []).indexOf(s.agent) > 0 ? null : `${s.agent} must be in agents, after the first one`;
+      try {
+        s.changed_code.forEach((x) => new RegExp(x));
+      } catch (e) {
+        problem = e.message;
+      }
+      if (problem) {
+        this.errors.push(`${label}/${techId}: review_specialists "${s.id}": ${problem}`);
+        return null;
+      }
+    }
     let adapter;
     try {
       const mod = await import(pathToFileURL(path.join(techDir, desc.adapter)).href);
