@@ -12,13 +12,16 @@ export const CLI = path.join(PLUGIN_ROOT, 'scripts', 'seneed.mjs');
 export const FLUTTER_EXAMPLE = path.join(REPO_ROOT, 'examples', 'flutter', 'orders_app');
 export const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures');
 
+// The git settings of the person who runs the tests must not change a result: a build server has none.
+process.env.GIT_CONFIG_GLOBAL = path.join(os.tmpdir(), 'seneed-test-no-gitconfig');
+process.env.GIT_CONFIG_NOSYSTEM = '1';
+
 const GIT_ENV = {
   ...process.env,
   GIT_AUTHOR_NAME: 'Seneed Test',
   GIT_AUTHOR_EMAIL: 'test@example.invalid',
   GIT_COMMITTER_NAME: 'Seneed Test',
   GIT_COMMITTER_EMAIL: 'test@example.invalid',
-  GIT_CONFIG_NOSYSTEM: '1',
 };
 
 export function git(cwd, ...args) {

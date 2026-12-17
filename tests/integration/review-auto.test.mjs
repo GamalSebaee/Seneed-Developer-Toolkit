@@ -150,12 +150,22 @@ test('each pull request, branch or commit has its own folder, with a file for ea
   }
 });
 
-test('a second review on the same day asks: replace, or a new version', async (t) => {
+test('a second review on the same day asks: replace, or a new version', async () => {
   const dir = gitFlow();
-  const at = (d, h) => t.mock.timers.setTime(new Date(2026, 0, d, h, 4, 5).getTime());
+  // Not the fake clock of node:test: Node 18 cannot change Date with it.
+  const RealDate = Date;
+  let now = 0;
+  const at = (d, h) => (now = new RealDate(2026, 0, d, h, 4, 5).getTime());
   const ci = process.env.CI;
   delete process.env.CI;
-  t.mock.timers.enable({ apis: ['Date'] });
+  globalThis.Date = class extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [now]));
+    }
+    static now() {
+      return now;
+    }
+  };
   const prs = [prOf(dir, 4, 'feature/login', 'dev'), prOf(dir, 5, 'dev', 'main')];
   const registry = await loadRegistry();
   const run = async (n, flags = {}) => runReview({ projectRoot: dir, registry, route: { ...route('review', `pr ${n}`), flags: { 'deterministic-only': true, ...flags } }, op: new Operation('review', []), prRunner: gh(prs) });
@@ -184,6 +194,7 @@ test('a second review on the same day asks: replace, or a new version', async (t
     at(3, 9);
     assert.equal((await run(4)).report.review_id, 'pr-4.REV-20260103', 'a new day, a new file, no question');
   } finally {
+    globalThis.Date = RealDate;
     if (ci !== undefined) process.env.CI = ci;
     cleanup(dir);
   }

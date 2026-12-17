@@ -173,7 +173,7 @@ test('node: init, rules, tests and docs of a backend project', () => {
     assert.deepEqual(init.json.project.technologies, ['node']);
     assert.deepEqual(init.json.facts.detected['node.features'].sort(), ['orders', 'users']);
     assert.equal(init.json.proposed_standards.naming.suffixes.service, '.service.ts');
-    cli(dir, ['config', 'approve']);
+    assert.equal(cli(dir, ['config', 'approve', '--by', 'Test Lead']).code, 0);
     commitAll(dir);
     write(dir, 'src/orders/bad.service.ts', "export class BadService {\n  a(id) { return db.query(`SELECT * FROM o WHERE id = ${id}`); }\n  b = process.env.JWT_SECRET || 'secret-1';\n  c() { console.log('x'); }\n}\n");
     write(dir, 'src/orders/good.service.ts', "// eval(x)\nexport class GoodService {\n  a(id) { return db.query('SELECT * FROM o WHERE id = $1', [id]); }\n  b = process.env.JWT_SECRET;\n  c() { logger.log(`console.log(${this.b.length})`); }\n}\n");

@@ -111,7 +111,7 @@ test('android: platform rules find real problems and leave good code alone', () 
   const dir = tempProject(path.join(FIXTURES, 'android_modern'));
   try {
     cli(dir, ['init']);
-    cli(dir, ['config', 'approve']);
+    assert.equal(cli(dir, ['config', 'approve', '--by', 'Test Lead']).code, 0);
     commitAll(dir);
     const src = 'app/src/main/kotlin/com/acme/shop';
     write(dir, `${src}/Bad.kt`, `package com.acme.shop
@@ -231,7 +231,7 @@ test('ios: platform rules find real problems and leave good code alone', () => {
     write(dir, 'Store/Domain/Order.swift', 'import Foundation\nstruct Order { let id: String }\n');
     commitAll(dir);
     cli(dir, ['init']);
-    cli(dir, ['config', 'approve']);
+    assert.equal(cli(dir, ['config', 'approve', '--by', 'Test Lead']).code, 0);
     commitAll(dir);
     write(dir, 'Store/Bad.swift', `import UIKit
 final class Bad: @unchecked Sendable {
